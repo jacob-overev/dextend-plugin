@@ -138,13 +138,17 @@ start_slot() {
         { [ "$service" = AAP ] && [ "$peer" = "$aa_peer" ]; }; then
         return 0
     fi
-    # Keep the destination fixed. Let the OEM worker discover the iPhone
-    # service as it does when resuming a saved phone. AAP has a known profile.
+    # Known iPhones use OEM discovery. For an unknown bond, the requested
+    # profile is only a probe; the channel that opens selects the receiver.
     profile=AUTO
-    if [ "$service" = AAP ] || { [ "$service" = AUTO ] && [ "$next_profile" = AAP ]; }; then
-        profile=AAP
+    case "$service" in
+        AAP) profile=AAP ;;
+        AUTO) case "$next_profile" in
+            AAP|IAP2) profile=$next_profile; debug "priority_probe candidate=$candidate profile=$profile" ;;
+        esac ;;
+    esac
+    if [ "$profile" = AAP ]; then
         acl_before=$(peer_acl_handle) || acl_before=skip
-        [ "$service" != AUTO ] || debug "priority_probe candidate=$candidate profile=AAP"
     fi
     if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$profile" >/dev/null 2>&1; then
         debug "bluetooth_connect_accepted service=$service"
@@ -199,10 +203,11 @@ delay_retry() {
     if [ -f "priority-retry-$peer" ]; then read -r failures unused <"priority-retry-$peer" || failures=0; fi
     [ "$failures" -ge 6 ] || failures=$((failures + 1))
     delay=$(retry_delay "$failures")
-    # Alternate discovery and directed AAP on this bond's normal turns.
-    # The actual incoming channel still determines the receiver.
     next_profile=AUTO
-    if [ "$service" = AUTO ] && [ "$profile" = AUTO ]; then next_profile=AAP; fi
+    case "$service:$profile" in
+        AUTO:AUTO) next_profile=AAP ;;
+        AUTO:AAP) next_profile=IAP2 ;;
+    esac
     printf '%s %s %s\n' "$failures" "$((now + delay))" "$next_profile" >priority-retry.new
     mv -f priority-retry.new "priority-retry-$peer"
     debug "priority_backoff service=$service failures=$failures seconds=$delay"
