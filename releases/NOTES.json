@@ -1,8 +1,10 @@
 {
   "pl": [
-    "Instalator USB zapisuje kolejne etapy do DEXTEND-RESULT.txt na pendrivie. Raport po sukcesie zawiera cały przebieg. Przy ponowieniu instalator zachowuje poprzedni raport w katalogu dextend-log.*."
+    "Po starcie dongiel próbuje łączyć się z zapamiętanymi telefonami zgodnie z priorytetem. Po nieudanej próbie przechodzi do kolejnego telefonu i stopniowo wydłuża przerwę dla tego samego urządzenia.",
+    "Dongiel może przyjąć połączenie rozpoczęte na telefonie podczas przerwy. Przy ponownym uruchomieniu odbiornika CarPlay może raz wznowić negocjację na otwartym kanale iPhone’a. Poprawiono obsługę pierwszego obrazu Android Auto i diagnostykę projekcji."
   ],
   "en": [
-    "The USB installer writes each stage to DEXTEND-RESULT.txt on the drive, including completed installations. A new attempt preserves the previous report in a dextend-log.* directory."
+    "At startup the adapter tries paired phones in priority order. After an unsuccessful attempt it moves on to the next phone and gradually increases the delay before retrying the same device.",
+    "The adapter can accept a connection initiated by the phone during the delay. If the CarPlay receiver restarts, it can resume negotiation once on the iPhone’s open channel. This version also improves Android Auto first-frame handling and projection diagnostics."
   ]
 }

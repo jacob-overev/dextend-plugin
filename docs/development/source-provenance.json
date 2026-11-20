@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "57216b7cb6b7da23a1dacb47174fb36b8d5c3c8de69449fe9b48910bdd919e36"
+      "current_sha256": "015df4965eadd8fdcc9d6a8ef0281065d3cfc199d69efdee4cf77c6f379f6c28"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "c417c7770fb63f0cf5bae0cdc342b410bbf9f262efbc8ce2534a9a0a7cb7b9b4"
+      "current_sha256": "f0e353b8e18c9d21c76b1c96d0e7c892449680b66567edf36ae125276d4aaede"
     },
     {
       "path": "tools/build-musl.sh",
@@ -195,7 +195,7 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "5889ce27e7dd730850378cdc1ce153dd4632d5fd6c5178612266b7e691ff637a"
+      "current_sha256": "43674c1d4d5c6087c81e94de01903515380472f475bb6cd1e510cad1b96d9c58"
     },
     {
       "path": "packaging/native-boot.sh.in",
