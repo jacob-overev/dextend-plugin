@@ -158,6 +158,12 @@ run_receiver() {
     shift
     rc=0
     /tmp/yamaha-sdl/receiver-native --phone-audio "$@" || rc=$?
+    if [ "$family" = iap2 ] && [ "${YAMAHA_PHONE_AUTO:-0}" = 1 ] &&
+        { [ "$rc" = 0 ] || [ "$rc" = 141 ]; } && [ -n "${allowed:-}" ] &&
+        [ "$(cat priority-carplay 2>/dev/null || true)" = "$allowed" ]; then
+        printf '%s\n' "$allowed" >priority-iap2-ended.new
+        mv -f priority-iap2-ended.new priority-iap2-ended
+    fi
     debug "wireless_process_exit receiver=$family exit=$rc"
 }
 if ! pidof AppleCarPlay >/dev/null; then
@@ -174,7 +180,7 @@ if ! pidof AppleCarPlay >/dev/null; then
         [ "$(cat priority-iap2-failed 2>/dev/null || true)" != "$allowed" ] &&
         [ "$(cat priority-iap2-rearmed 2>/dev/null || true)" != "$allowed" ]; then
         printf '%s\n' "$allowed" >priority-iap2-rearmed
-        rm -f priority-iap2-started
+        rm -f priority-iap2-started priority-iap2-ended
         debug 'priority_iap2_resume reason=receiver_replaced'
     fi
     # A Wi-Fi iAP2 process belongs to the old receiver. Leaving it alive

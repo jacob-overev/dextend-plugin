@@ -21,7 +21,7 @@
       "path": "src/native/bluetooth-autoconnect.c",
       "origin": "dongle-sdl/bluetooth-autoconnect.c",
       "import_sha256": "2274b0d882f83c6a7b68b640e0e71581abae25dc0e40e26542a771eccbd44958",
-      "current_sha256": "90b927b17b24c22313b85f7204569ef67c1d5c702b4cb09a304d035fe26273dc"
+      "current_sha256": "f8e365666fad23a59abd9642235ee93b641b566d1fc16d1d230652a1ca0049ad"
     },
     {
       "path": "src/native/receiver-native.c",
@@ -81,7 +81,7 @@
       "path": "tests/test_bluetooth_autoconnect.py",
       "origin": "dongle-sdl/test_bluetooth_autoconnect.py",
       "import_sha256": "93d04ab5e8c02e20f12e7e282ea5c51b136df7ffd3a95eda0495946c6b00f7ce",
-      "current_sha256": "e5dab3360b99fb3461dbf07e5e3ea96e3b766ffb116d177ecac765a9ddbedbf3"
+      "current_sha256": "2ca101bb3a976870daf9e3b631e57190abb269818684f292a4e9d8555ef3c1f0"
     },
     {
       "path": "tests/test_receiver_native.py",
@@ -195,7 +195,7 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "43674c1d4d5c6087c81e94de01903515380472f475bb6cd1e510cad1b96d9c58"
+      "current_sha256": "c79e9d5c43170f14691af972a11b3c5d094ca087910eb98b1ea090d3906411da"
     },
     {
       "path": "packaging/native-boot.sh.in",

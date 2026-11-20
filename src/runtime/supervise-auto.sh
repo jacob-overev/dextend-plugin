@@ -6,10 +6,10 @@
 set -eu
 cd /tmp/yamaha-sdl
 . ./debug-log.sh
-child= mode= selected= retry=0 listen_at=0 bt_pid=
-candidate=0 last_pair= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
+child= mode= selected= retry=0 next_listen=0 bt_pid=
+candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
-history_attempts=0 history_due=0
+handover_due=0
 stop_receiver() {
     if [ -n "$child" ]; then
         kill -TERM "-$child" 2>/dev/null || true
@@ -81,28 +81,6 @@ clear_slot() {
     peer= service= negotiating=0 deadline=0 grant=
     allow_carplay pending
 }
-# Use OEM history while the paired-phone list is empty.
-boot_autoconnect() {
-    [ "$now" -ge "$history_due" ] && [ ! -f manual-pairing ] &&
-        [ ! -e /tmp/rfcomm_IAP2 ] && [ ! -e /tmp/rfcomm_AAP ] &&
-        [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
-        [ ! -f phone-restart ] && [ -s wireless-receiver-at ] || return 0
-    read -r started <wireless-receiver-at || return 0
-    case "$started" in ''|*[!0-9]*) return 0 ;; esac
-    [ "$((now - started))" -ge 4 ] && pidof AppleCarPlay >/dev/null || return 0
-    links=$(timeout 3 hcitool con 2>/dev/null) || return 0
-    case "$links" in *ACL*) return 0 ;; *Connections:*) ;; *) return 0 ;; esac
-    [ "$history_attempts" -ge 6 ] || history_attempts=$((history_attempts + 1))
-    delay=$(retry_delay "$history_attempts")
-    # Allow ten seconds for a reply before the quiet period.
-    history_due=$((now + 10 + delay))
-    debug "history_autoconnect attempt=$history_attempts quiet=$delay"
-    if timeout 8 ./bluetooth-autoconnect >/dev/null 2>&1; then
-        debug 'boot_autoconnect_accepted'
-    else
-        debug "boot_autoconnect_failed exit=$?"
-    fi
-}
 start_slot() {
     ./phone-policy --candidates >phone-candidates.new || return 0
     # Append live peers missing from the OEM service cache.
@@ -115,10 +93,10 @@ start_slot() {
     if ! cmp -s phone-candidates.new phone-candidates; then
         mv -f phone-candidates.new phone-candidates
         # Keep our place if a later candidate appeared or disappeared.
-        candidate=$(awk -v pair="$last_pair" '$0==pair {print NR; exit}' phone-candidates)
+        candidate=$(awk -v addr="$last_peer" '$1==addr {print NR; exit}' phone-candidates)
         candidate=${candidate:-0}
     fi
-    [ "$total" -gt 0 ] || { allow_carplay any; boot_autoconnect; return 0; }
+    [ "$total" -gt 0 ] && [ ! -f manual-pairing ] || { allow_carplay any; return 0; }
     checked=0
     index=$candidate
     while [ "$checked" -lt "$total" ]; do
@@ -132,8 +110,13 @@ start_slot() {
             continue
         fi
         candidate=$index
-        last_pair=$pair
-        begin_slot "$address" "${pair##* }" "$candidate"
+        last_peer=$address
+        profile=${pair##* }
+        if [ "$profile" = AUTO ]; then
+            if [ "$address" = "$cp_peer" ]; then profile=IAP2
+            elif [ "$address" = "$aa_peer" ]; then profile=AAP; fi
+        fi
+        begin_slot "$address" "$profile" "$candidate"
         debug "priority_attempt candidate=$candidate total=$total service=$service"
         break
     done
@@ -142,14 +125,22 @@ start_slot() {
         { [ "$service" = AAP ] && [ "$peer" = "$aa_peer" ]; }; then
         return 0
     fi
-    if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$service" >/dev/null 2>&1; then
+    # Keep the destination fixed. Let the OEM worker discover the iPhone
+    # service as it does when resuming a saved phone. AAP has a known profile.
+    profile=AUTO
+    [ "$service" != AAP ] || profile=AAP
+    if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$profile" >/dev/null 2>&1; then
         debug "bluetooth_connect_accepted service=$service"
     else
-        debug "bluetooth_connect_failed service=$service exit=$?"
+        rc=$?
+        debug "bluetooth_connect_failed service=$service exit=$rc"
+        # If the method was sent but its reply was lost, keep listening
+        # for this phone until the original deadline.
+        case "$rc" in 2|3|4|5) finish_slot request_failed ;; esac
     fi
 }
 begin_slot() {
-    peer=$1 service=$2 slot_label=$3 negotiating=0
+    peer=$1 service=$2 slot_label=$3 negotiating=0 handover_due=0
     generation=$((generation + 1))
     grant="$peer $$-$generation"
     if [ "$service" = IAP2 ]; then allow_carplay "$grant"; else allow_carplay pending; fi
@@ -188,7 +179,7 @@ finish_slot() {
     debug "priority_finished candidate=$slot_label service=$service reason=$1"
     allow_carplay pending
     # Release only the failed peer so the next phone can connect.
-    if links=$(timeout 3 hcitool con 2>/dev/null) &&
+    if [ "$1" != request_failed ] && links=$(timeout 3 hcitool con 2>/dev/null) &&
         printf '%s\n' "$links" | awk -v peer="$peer" '$2=="ACL" && toupper($3)==peer {found=1} END {exit !found}'; then
         timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
     fi
@@ -207,29 +198,30 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         rm -f /tmp/bluetoothdaemon_running
         bluetoothDaemon -n >/dev/null 2>&1 </dev/null &
         bt_pid=
-        listen_at=0
+        next_listen=0
     elif [ "$pid" != "$bt_pid" ]; then
         bt_pid=$pid
-        listen_at=0
+        next_listen=0
     fi
     # Serialize Bluetooth control with explicit forgetting in the panel.
     exec 8>phone-control.lock
     flock -n 8 || continue
     # Listen must run after the factory daemon is ready. Success is acceptance,
     # not a connected phone. Retry errors; never disturb an active session.
-    if [ "$listen_at" = 0 ] || [ "$((now - listen_at))" -ge 30 ]; then
+    if [ -n "$pid" ] && [ "$now" -ge "$next_listen" ]; then
         if [ "$(cat phone-state 2>/dev/null || true)" != ready ] &&
             [ ! -e /tmp/rfcomm_IAP2 ] && [ ! -e /tmp/rfcomm_AAP ] &&
             [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
             ! timeout 3 hcitool con 2>/dev/null | grep -q ACL; then
             debug 'bluetooth_listen_start'
             if timeout 8 ./bluetooth-autoconnect --listen >/dev/null 2>&1; then
+                next_listen=$((now + 30))
                 debug 'bluetooth_listen_accepted'
             else
                 debug "bluetooth_listen_failed exit=$?"
+                next_listen=$((now + 5))
             fi
             timeout 3 hciconfig hci0 piscan >/dev/null 2>&1 || true
-            listen_at=$now
         fi
     fi
     aa_peer=$(rfcomm_peer /tmp/rfcomm_AAP || true)
@@ -257,7 +249,6 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     fi
     if [ "$ready" = ready ] && [ "$exited" = 0 ]; then
         if [ "$was_ready" = 0 ] && [ -n "$peer" ]; then rm -f "priority-retry-$peer"; fi
-        history_attempts=0 history_due=0
         was_ready=1
         incoming_cp= incoming_aa=
     elif [ -z "$ready" ] && [ "$was_ready" = 1 ] && [ "$exited" = 0 ]; then
@@ -265,7 +256,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     else
         if [ "$was_ready" = 1 ]; then
             clear_slot
-            candidate=0 last_pair=
+            candidate=0 last_peer=
             next_slot=$now
             select_mode carplay ''
             was_ready=0
@@ -274,6 +265,14 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         # Prefer the phone already answering our current attempt. Otherwise a
         # fresh incoming link may take an idle receiver or interrupt a dial
         # that has not begun negotiation. Never displace wired/active work.
+        if [ "$service" = AUTO ]; then
+            if [ "$peer" = "$cp_peer" ]; then
+                service=IAP2
+                allow_carplay "$grant"
+            elif [ "$peer" = "$aa_peer" ]; then
+                service=AAP
+            fi
+        fi
         if [ -z "$usb" ] && [ "$mode" = carplay ] && [ "$negotiating" = 0 ] &&
             [ -n "$incoming_cp$incoming_aa" ] &&
             ! slot_link_present; then
@@ -294,8 +293,17 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         if [ -n "$peer" ]; then
             if [ "$exited" = 1 ]; then
                 finish_slot receiver_exit
-            elif [ "$service" = IAP2 ] && [ -f priority-iap2-failed ] &&
-                [ "$(cat priority-iap2-failed)" = "$grant" ]; then
+            elif [ "$service" = IAP2 ] && [ "$(cat priority-iap2-ended 2>/dev/null || true)" = "$grant" ] &&
+                [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ]; then
+                # Bluetooth can finish between two ticks, before Wi-Fi starts.
+                if [ "$handover_due" = 0 ]; then
+                    handover_due=$((now + 15))
+                    if [ "$negotiating" = 0 ]; then negotiating=1; deadline=$((now + 45)); fi
+                    debug 'priority_waiting_for_wifi'
+                fi
+                if [ "$now" -ge "$handover_due" ] || [ "$now" -ge "$deadline" ]; then finish_slot iap2_exit; fi
+            elif [ "$service" = IAP2 ] && [ "$(cat priority-iap2-failed 2>/dev/null || true)" = "$grant" ] &&
+                [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ]; then
                 finish_slot iap2_exit
             elif [ "$negotiating" = 0 ] && slot_link_present; then
                 if [ "$service" = AAP ]; then select_mode aa-wireless "$peer"; fi
@@ -308,11 +316,11 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         fi
         if [ -n "$usb" ] && [ "$negotiating" = 0 ]; then
             if [ -n "$peer" ]; then clear_slot; fi
-            candidate=0 last_pair=
+            candidate=0 last_peer=
             if [ "$mode" != "$usb" ]; then select_mode "$usb" ''; fi
         elif [ -z "$usb" ] && [ -z "$peer" ]; then
             if [ "$mode" = aa-usb ]; then select_mode carplay ''; fi
-            if [ -n "$child" ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
+            if [ -n "$pid" ] && [ -n "$child" ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
                 next_slot=$((now + 3))
                 start_slot
             fi

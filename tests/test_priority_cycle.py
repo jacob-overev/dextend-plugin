@@ -95,42 +95,121 @@ esac
                                check=True, timeout=90)
             return (root / ("tmp/timed" if timed else "tmp/events")).read_text().splitlines()
 
-    def cold_replay(self, phones, steps, ticks):
-        steps = dict(steps)
-        steps[1] = 'echo 101 >wireless-receiver-at; ' + steps.get(1, ':')
-        return self.replay(phones, steps, ticks, timed=True)
+    def test_first_attempt_and_wrap_follow_platform_preference(self):
+        phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
+        iphone = f"bt --connect {IPHONE} AUTO"
+        android = f"bt --connect {ANDROID} AAP"
+        for preference, order in [("carplay", [iphone, android]),
+                                  ("android-auto", [android, iphone]),
+                                  ("none", [android, iphone])]:
+            with self.subTest(preference=preference):
+                events = self.replay(phones, {}, 45, preference=preference)
+                calls = [e for e in events if e.startswith("bt ") and e != "bt --listen"]
+                self.assertEqual(calls[:4], order * 2)
 
-    def test_unanswered_history_then_phone_returns(self):
-        for profile, channel in [('AAP', AAP), ('IAP2', IAP2)]:
-            with self.subTest(profile=profile):
-                events = self.cold_replay([], {220:channel, 224:'echo ready >phone-state'}, 260)
-                calls = [x.split() for x in events if ' history_autoconnect ' in x]
-                self.assertEqual([x[-1] for x in calls[:7]],
-                                 ['quiet=5','quiet=10','quiet=15','quiet=20','quiet=20','quiet=30','quiet=30'])
-                self.assertGreaterEqual(len(calls), 8)
-                self.assertLess(int(calls[-1][0]), 220)
-                for call, following in zip(calls, calls[1:]):
-                    gap = int(following[0]) - int(call[0])
-                    self.assertIn(gap - 10 - int(call[-1].split('=')[1]), range(3))
-                self.assertIn('220 priority_incoming service=' + profile, events)
+    def test_empty_bonds_listens_until_a_phone_calls_or_bonds_are_restored(self):
+        phones = [(IPHONE, "IAP2")]
+        hide = "mv /tmp/bluetooth/*/linkkeys /tmp/bonds"
+        restore = "mv /tmp/bonds /tmp/bluetooth/02:00:00:00:AA:01/linkkeys"
+        events = self.replay(phones, {1: hide, 20: restore}, 34)
+        self.assertIn("bt --listen", events)
+        self.assertNotIn("bt ", events)
+        self.assertEqual(events.count(f"bt --connect {IPHONE} AUTO"), 1)
+        timed = self.replay(phones, {1: hide, 20: AAP, 24: "echo ready >phone-state"}, 32,
+                            timed=True)
+        self.assertFalse(any("priority_attempt" in e for e in timed))
+        self.assertIn("20 priority_incoming service=AAP", timed)
 
-    def test_late_registry_resumes_priority_loop(self):
-        phones = [(ANDROID,'AAP'), (IPHONE,'IAP2')]
-        events = self.cold_replay(phones, {
-            1:'mv /tmp/bluetooth/services /tmp/cache',
-            80:'mv /tmp/cache /tmp/bluetooth/services',
-        }, 145)
-        self.assertGreater(sum(' history_autoconnect ' in e for e in events), 1)
-        self.assertFalse(any(' history_autoconnect ' in e and int(e.split()[0]) >= 80 for e in events))
-        turns = [e.split()[-1] for e in events if ' priority_attempt ' in e]
-        self.assertEqual(turns[:4], ['service=IAP2','service=AAP'] * 2)
+    def test_delayed_profile_is_discovered_for_the_selected_bond(self):
+        phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
+        events = self.replay(phones, {
+            1: "mv /tmp/bluetooth/services /tmp/svc",
+            12: "mv /tmp/svc /tmp/bluetooth/services",
+        }, 35, preference="none")
+        calls = [e for e in events if e.startswith("bt --connect")]
+        self.assertEqual(calls, [f"bt --connect {IPHONE} AUTO",
+                                 f"bt --connect {ANDROID} AAP",
+                                 f"bt --connect {IPHONE} AUTO",
+                                 f"bt --connect {ANDROID} AAP"])
+        self.assertNotIn("bt ", events)
 
-    def test_no_generic_during_manual_or_active_radio(self):
-        for guard in ['touch manual-pairing','touch iap2-wifi-request',
-                      "echo '> ACL 02:00:00:00:00:11 handle 1' >/tmp/acl"]:
-            with self.subTest(guard=guard):
-                events = self.cold_replay([], {2:guard}, 55)
-                self.assertFalse(any(' history_autoconnect ' in e for e in events))
+    def test_missing_profile_can_answer_on_android(self):
+        events = self.replay([(ANDROID, "")], {7: AAP, 12: "echo ready >phone-state"}, 29)
+        self.assertIn(f"bt --connect {ANDROID} AUTO", events)
+        self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)
+        self.assertEqual(sum(e.startswith("bt --connect") for e in events), 1)
+
+    def test_rejected_request_releases_turn_without_waiting_for_timeout(self):
+        phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
+        events = self.replay(phones, {3: "echo 'exit 5' >>bluetooth-autoconnect"}, 18, timed=True)
+        self.assertIn("5 priority_finished candidate=1 service=IAP2 reason=request_failed", events)
+        self.assertIn("6 priority_attempt candidate=2 total=2 service=AAP", events)
+
+    def test_wait_for_wifi_after_bluetooth_helper_ends(self):
+        phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
+        ended = "cp priority-carplay priority-iap2-ended; cp priority-carplay priority-iap2-failed"
+        events = self.replay(phones, {1: IAP2, 9: ended, 18: "touch iap2-wifi-request",
+                                      22: "echo ready >phone-state"}, 60, timed=True)
+        self.assertIn("9 priority_waiting_for_wifi", events)
+        self.assertFalse(any("priority_finished" in e for e in events))
+        events = self.replay(phones, {1: IAP2, 9: ended}, 28, timed=True)
+        self.assertIn("24 priority_finished candidate=1 service=IAP2 reason=iap2_exit", events)
+        self.assertIn("27 priority_attempt candidate=2 total=2 service=AAP", events)
+
+    def test_unavailable_bluetooth_at_start_does_not_consume_first_turn(self):
+        events = self.replay([(ANDROID, "AAP"), (IPHONE, "IAP2")], {
+            1: "sed -i '2c exit 1' /opt/pidof; "
+               "printf '#!/bin/sh\nexit 0\n' >/opt/bluetoothDaemon; chmod +x /opt/bluetoothDaemon",
+            12: "sed -i '2c echo 31' /opt/pidof",
+        }, 19, preference="android-auto", timed=True)
+        self.assertEqual([e for e in events if "priority_attempt" in e],
+                         ["12 priority_attempt candidate=1 total=2 service=AAP"])
+
+    def test_listener_retries_after_failure_while_the_list_is_empty(self):
+        events = self.replay([], {
+            1: "echo 'test -e /tmp/radio-ready' >>bluetooth-autoconnect",
+            4: "touch /tmp/radio-ready",
+        }, 12, timed=True)
+        self.assertIn("1 bluetooth_listen_failed exit=1", events)
+        self.assertIn("6 bluetooth_listen_accepted", events)
+        self.assertFalse(any("priority_attempt" in e for e in events))
+
+    def test_lost_control_reply_allows_the_selected_phone_to_answer(self):
+        phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
+        events = self.replay(phones, {3: "echo 'exit 6' >>bluetooth-autoconnect",
+                                      8: IAP2, 12: "echo ready >phone-state"}, 24, timed=True)
+        self.assertIn("8 priority_negotiating candidate=1 service=IAP2", events)
+        self.assertFalse(any("priority_finished" in e for e in events))
+
+    def test_fast_bluetooth_exit_and_link_removal_before_wifi(self):
+        events = self.replay([(IPHONE, "IAP2")], {
+            1: IAP2, 6: "cp priority-carplay priority-iap2-ended; rm /tmp/rfcomm_IAP2",
+            18: "touch iap2-wifi-active", 22: "echo ready >phone-state",
+        }, 35, timed=True)
+        self.assertIn("6 priority_waiting_for_wifi", events)
+        self.assertFalse(any("priority_finished" in e for e in events))
+
+    def test_wired_phone_leaves_wireless_queue_at_the_top_on_unplug(self):
+        phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
+        events = self.replay(phones, {
+            1: "mkdir -p /sys/class/android_usb/android0; echo CONFIGURED >/sys/class/android_usb/android0/state",
+            15: "rm /sys/class/android_usb/android0/state",
+        }, 19, timed=True)
+        self.assertEqual([e for e in events if "priority_attempt" in e],
+                         ["15 priority_attempt candidate=1 total=2 service=IAP2"])
+
+    def test_two_iphones_are_targeted_by_address_in_saved_order(self):
+        phones = [(SECOND_ANDROID, "IAP2"), (IPHONE, "IAP2"), (ANDROID, "AAP")]
+        events = self.replay(phones, {}, 39)
+        self.assertEqual([e for e in events if e.startswith("bt --connect")],
+                         [f"bt --connect {SECOND_ANDROID} AUTO", f"bt --connect {IPHONE} AUTO",
+                          f"bt --connect {ANDROID} AAP", f"bt --connect {SECOND_ANDROID} AUTO"])
+
+    def test_manual_pairing_pauses_dials_but_accepts_an_incoming_phone(self):
+        events = self.replay([(IPHONE, "IAP2")], {2: "touch manual-pairing", 19: AAP,
+                                                  23: "echo ready >phone-state"}, 30)
+        self.assertFalse(any(e.startswith("bt --connect") for e in events))
+        self.assertIn("priority_incoming service=AAP", events)
 
     def test_quiet_period_after_each_failure(self):
         events = self.replay([(IPHONE, "IAP2")], {}, 222, timed=True)
@@ -158,7 +237,7 @@ esac
         }, 30)
         self.assertIn("priority_incoming service=AAP", events)
         self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)
-        self.assertEqual(events.count(f"bt --connect {IPHONE} IAP2"), 1)
+        self.assertEqual(events.count(f"bt --connect {IPHONE} AUTO"), 1)
         self.assertNotIn("priority_incoming service=IAP2", events)
 
     def test_incoming_iphone_waits_for_android_negotiation(self):
@@ -192,7 +271,7 @@ esac
         }, 119)
         turns = [line.split()[-1] for line in events if line.startswith("priority_attempt ")]
         self.assertEqual(turns, ["service=IAP2", "service=AAP", "service=IAP2"])
-        self.assertEqual(events.count(f"bt --connect {IPHONE} IAP2"), 2)
+        self.assertEqual(events.count(f"bt --connect {IPHONE} AUTO"), 2)
         self.assertIn("priority_negotiating candidate=1 service=IAP2", events)
 
     def test_receiver_exit_and_session_end(self):
@@ -210,7 +289,7 @@ esac
             1: AAP, 21: "touch phone-restart",
         }, 33)
         self.assertIn("priority_finished candidate=2 service=AAP reason=receiver_failed", events)
-        self.assertEqual(events.count(f"bt --connect {IPHONE} IAP2"), 2)
+        self.assertEqual(events.count(f"bt --connect {IPHONE} AUTO"), 2)
         self.assertEqual(events.count("auto_receiver_start platform=aa-wireless"), 1)
 
     def test_one_handset_exposing_two_profiles_has_one_turn(self):

@@ -31,7 +31,8 @@ for name in receiver-native phone-policy; do
         -Wl,--gc-sections -std=c11 -Wall -Wextra -Werror -o "$out/$name" "$src/src/native/$name.c"
 done
 "$cc" -static "$page_size" -Os -std=c11 -Wall -Wextra -Werror -o "$out/waiting-frame" "$src/src/native/waiting-frame.c"
-"$cc" -static "$page_size" -Os -std=c11 -ffunction-sections -fdata-sections -Wl,--gc-sections -Wall -Wextra -Werror \
+# Use the same ARMv7-A Thumb-2 target for the update verifier.
+"$cc" -static "$page_size" -Os -march=armv7-a -mthumb -std=c11 -ffunction-sections -fdata-sections -Wl,--gc-sections -Wall -Wextra -Werror \
     -I"$src/src/native/third-party/monocypher" -o "$out/updater-http" "$src/src/native/updater-http.c" \
     "$src/src/native/third-party/monocypher/monocypher.c" "$src/src/native/third-party/monocypher/monocypher-ed25519.c"
 "$cc" -static "$page_size" -Os -Wall -Wextra -Werror -o "$out/service-key" "$src/src/native/service-key.c"
