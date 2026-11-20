@@ -140,6 +140,27 @@ esac
         self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)
         self.assertEqual(sum(e.startswith("bt --connect") for e in events), 1)
 
+    def test_missing_profile_retries_aap_on_its_own_turn_after_two_iphones(self):
+        phones = [(ANDROID, ""), (IPHONE, "IAP2"), (SECOND_ANDROID, "IAP2")]
+        events = self.replay(phones, {38: AAP, 42: "echo ready >phone-state"}, 51, preference="none")
+        self.assertEqual([e for e in events if e.startswith("bt --connect")], [
+            f"bt --connect {ANDROID} AUTO", f"bt --connect {IPHONE} AUTO",
+            f"bt --connect {SECOND_ANDROID} AUTO", f"bt --connect {ANDROID} AAP"])
+        self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)
+
+    def test_unknown_phone_can_answer_with_iap2_during_directed_aap_retry(self):
+        events = self.replay([(IPHONE, "")], {23: IAP2, 26: "echo ready >phone-state"}, 36)
+        self.assertEqual([e for e in events if e.startswith("bt --connect")],
+                         [f"bt --connect {IPHONE} AUTO", f"bt --connect {IPHONE} AAP"])
+        self.assertIn("priority_negotiating candidate=1 service=IAP2", events)
+        self.assertNotIn("STAGE AUTO_SELECT platform=aa-wireless", events)
+
+    def test_unanswered_unknown_phone_returns_to_discovery(self):
+        events = self.replay([(ANDROID, "")], {}, 47)
+        self.assertEqual([e for e in events if e.startswith("bt --connect")],
+                         [f"bt --connect {ANDROID} AUTO", f"bt --connect {ANDROID} AAP",
+                          f"bt --connect {ANDROID} AUTO"])
+
     def test_rejected_request_releases_turn_without_waiting_for_timeout(self):
         phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
         events = self.replay(phones, {3: "echo 'exit 5' >>bluetooth-autoconnect"}, 18, timed=True)

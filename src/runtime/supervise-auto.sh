@@ -116,8 +116,9 @@ start_slot() {
         checked=$((checked + 1))
         pair=$(sed -n "${index}p" phone-candidates)
         address=${pair% *}
+        next_profile=
         if [ -f "priority-retry-$address" ] &&
-            read -r failures until_time <"priority-retry-$address" && [ "$now" -lt "$until_time" ]; then
+            read -r failures until_time next_profile <"priority-retry-$address" && [ "$now" -lt "$until_time" ]; then
             [ "$until_time" -ge "$next_slot" ] || next_slot=$until_time
             continue
         fi
@@ -140,9 +141,10 @@ start_slot() {
     # Keep the destination fixed. Let the OEM worker discover the iPhone
     # service as it does when resuming a saved phone. AAP has a known profile.
     profile=AUTO
-    if [ "$service" = AAP ]; then
+    if [ "$service" = AAP ] || { [ "$service" = AUTO ] && [ "$next_profile" = AAP ]; }; then
         profile=AAP
         acl_before=$(peer_acl_handle) || acl_before=skip
+        [ "$service" != AUTO ] || debug "priority_probe candidate=$candidate profile=AAP"
     fi
     if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$profile" >/dev/null 2>&1; then
         debug "bluetooth_connect_accepted service=$service"
@@ -170,7 +172,8 @@ peer_acl_handle() {
     }'
 }
 extend_android_slot() {
-    [ "$service" = AAP ] && [ "$negotiating" = 0 ] && [ "$android_grace" = 0 ] &&
+    case "$service" in AAP|AUTO) ;; *) return 1 ;; esac
+    [ "$negotiating" = 0 ] && [ "$android_grace" = 0 ] &&
         [ "$acl_before" != skip ] && [ "$now" -lt "$((deadline + 5))" ] || return 1
     acl_now=$(peer_acl_handle) || return 1
     [ -n "$acl_now" ] && [ "$acl_now" != "$acl_before" ] || return 1
@@ -196,7 +199,11 @@ delay_retry() {
     if [ -f "priority-retry-$peer" ]; then read -r failures unused <"priority-retry-$peer" || failures=0; fi
     [ "$failures" -ge 6 ] || failures=$((failures + 1))
     delay=$(retry_delay "$failures")
-    printf '%s %s\n' "$failures" "$((now + delay))" >priority-retry.new
+    # Alternate discovery and directed AAP on this bond's normal turns.
+    # The actual incoming channel still determines the receiver.
+    next_profile=AUTO
+    if [ "$service" = AUTO ] && [ "$profile" = AUTO ]; then next_profile=AAP; fi
+    printf '%s %s %s\n' "$failures" "$((now + delay))" "$next_profile" >priority-retry.new
     mv -f priority-retry.new "priority-retry-$peer"
     debug "priority_backoff service=$service failures=$failures seconds=$delay"
 }
