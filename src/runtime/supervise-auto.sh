@@ -10,6 +10,7 @@ child= mode= selected= retry=0 next_listen=0 bt_pid=
 candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
 handover_due=0 last_woken=
+acl_before=skip android_grace=0
 mkdir -p carplay-wakeup || true
 stop_receiver() {
     if [ -n "$child" ]; then
@@ -79,7 +80,7 @@ allow_carplay() {
     mv -f priority-carplay.new priority-carplay
 }
 clear_slot() {
-    peer= service= negotiating=0 deadline=0 grant=
+    peer= service= negotiating=0 deadline=0 grant= android_grace=0
     allow_carplay pending
 }
 start_slot() {
@@ -129,7 +130,10 @@ start_slot() {
     # Keep the destination fixed. Let the OEM worker discover the iPhone
     # service as it does when resuming a saved phone. AAP has a known profile.
     profile=AUTO
-    [ "$service" != AAP ] || profile=AAP
+    if [ "$service" = AAP ]; then
+        profile=AAP
+        acl_before=$(peer_acl_handle) || acl_before=skip
+    fi
     if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$profile" >/dev/null 2>&1; then
         debug "bluetooth_connect_accepted service=$service"
     else
@@ -142,11 +146,28 @@ start_slot() {
 }
 begin_slot() {
     peer=$1 service=$2 slot_label=$3 negotiating=0 handover_due=0
+    acl_before=skip android_grace=0
     generation=$((generation + 1))
     grant="$peer $$-$generation"
     if [ "$service" = IAP2 ]; then allow_carplay "$grant"; else allow_carplay pending; fi
     deadline=$((now + 10))
     next_slot=$deadline
+}
+peer_acl_handle() {
+    links=$(timeout 3 hcitool con 2>/dev/null) || return 1
+    printf '%s\n' "$links" | awk -v peer="$peer" '$2=="ACL" && toupper($3)==peer {
+        print ($4=="handle" && $5 ~ /^[0-9]+$/) ? $5 : "present"; exit
+    }'
+}
+extend_android_slot() {
+    [ "$service" = AAP ] && [ "$negotiating" = 0 ] && [ "$android_grace" = 0 ] &&
+        [ "$acl_before" != skip ] && [ "$now" -lt "$((deadline + 5))" ] || return 1
+    acl_now=$(peer_acl_handle) || return 1
+    [ -n "$acl_now" ] && [ "$acl_now" != "$acl_before" ] || return 1
+    # A fresh Bluetooth link to this phone can precede its AAP channel.
+    android_grace=1
+    deadline=$((deadline + 5))
+    debug "priority_waiting_for_android_profile candidate=$slot_label seconds=5"
 }
 slot_link_present() {
     case "$service" in
@@ -180,8 +201,7 @@ finish_slot() {
     debug "priority_finished candidate=$slot_label service=$service reason=$1"
     allow_carplay pending
     # Release only the failed peer so the next phone can connect.
-    if [ "$1" != request_failed ] && links=$(timeout 3 hcitool con 2>/dev/null) &&
-        printf '%s\n' "$links" | awk -v peer="$peer" '$2=="ACL" && toupper($3)==peer {found=1} END {exit !found}'; then
+    if [ "$1" != request_failed ] && acl_now=$(peer_acl_handle) && [ -n "$acl_now" ]; then
         timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
     fi
     if [ "$mode" = aa-wireless ] || [ "$negotiating" = 1 ]; then select_mode carplay ''; fi
@@ -209,7 +229,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     flock -n 8 || continue
     # Listen must run after the factory daemon is ready. Success is acceptance,
     # not a connected phone. Retry errors; never disturb an active session.
-    if [ -n "$pid" ] && [ "$now" -ge "$next_listen" ]; then
+    if [ "$was_ready" = 0 ] && [ -n "$pid" ] && [ "$now" -ge "$next_listen" ]; then
         if [ "$(cat phone-state 2>/dev/null || true)" != ready ] &&
             [ ! -e /tmp/rfcomm_IAP2 ] && [ ! -e /tmp/rfcomm_AAP ] &&
             [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
@@ -274,8 +294,11 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
                 service=AAP
             fi
         fi
+        if [ "$now" -ge "$deadline" ] && [ -z "$usb" ] && [ "$exited" = 0 ] && ! slot_link_present; then
+            extend_android_slot || :
+        fi
         if [ -z "$usb" ] && [ "$mode" = carplay ] && [ "$negotiating" = 0 ] &&
-            [ -n "$incoming_cp$incoming_aa" ] &&
+            [ "$android_grace" = 0 ] && [ -n "$incoming_cp$incoming_aa" ] &&
             ! slot_link_present; then
             choice=carplay
             if [ -z "$incoming_cp" ]; then choice=aa-wireless

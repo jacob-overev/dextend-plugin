@@ -326,14 +326,65 @@ esac
                     self.assertIn("16 priority_incoming service=AAP", events)
                     self.assertTrue(any("AUTO_SELECT platform=aa-wireless" in e for e in events))
 
-    def test_android_acl_alone_can_be_disconnected_on_each_timeout(self):
+    def test_android_profile_after_ten_seconds_keeps_its_original_turn(self):
+        phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
+        events = self.replay(phones, {
+            14: f"echo '> ACL {ANDROID} handle 0' >/tmp/acl",
+            15: IAP2, 16: AAP, 54: "echo ready >phone-state",
+        }, 90, preference="android-auto", timed=True)
+        self.assertIn("15 priority_waiting_for_android_profile candidate=1 seconds=5", events)
+        self.assertTrue(any("priority_negotiating candidate=1 service=AAP" in e for e in events))
+        self.assertEqual(sum("priority_attempt" in e for e in events), 1)
+        self.assertFalse(any("priority_finished" in e or "priority_incoming" in e for e in events))
+
+    def test_android_grace_expires_once_and_releases_the_next_phone(self):
+        phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
+        steps = {8: f"echo '> ACL {ANDROID} handle 1' >/tmp/acl"}
+        for incoming in [False, True]:
+            with self.subTest(incoming=incoming):
+                events = self.replay(phones, {**steps, **({17: IAP2} if incoming else {})},
+                                     28, preference="android-auto", timed=True)
+                self.assertEqual(sum("priority_waiting_for_android_profile" in e for e in events), 1)
+                self.assertIn("20 priority_finished candidate=1 service=AAP reason=timeout", events)
+                expected = ("21 priority_incoming service=IAP2" if incoming else
+                            "20 priority_attempt candidate=2 total=2 service=IAP2")
+                self.assertIn(expected, events)
+
+    def test_android_gets_grace_on_a_retry_after_an_unanswered_first_attempt(self):
         events = self.replay([(ANDROID, "AAP")], {
-            6: f"echo '> ACL {ANDROID} handle 1' >/tmp/acl",
-            16: "rm /tmp/acl",
-            21: f"echo '> ACL {ANDROID} handle 2' >/tmp/acl",
-        }, 32, preference="android-auto")
-        self.assertEqual(events.count(f"dc {ANDROID}"), 2)
-        self.assertEqual(events.count(f"bt --connect {ANDROID} AAP"), 2)
+            29: f"echo '> ACL {ANDROID} handle 2' >/tmp/acl",
+            31: AAP, 38: "echo ready >phone-state",
+        }, 48, preference="android-auto", timed=True)
+        self.assertIn("15 priority_finished candidate=1 service=AAP reason=timeout", events)
+        self.assertIn("20 priority_attempt candidate=1 total=1 service=AAP", events)
+        self.assertIn("30 priority_waiting_for_android_profile candidate=1 seconds=5", events)
+        self.assertTrue(any("priority_negotiating candidate=1 service=AAP" in e for e in events))
+        self.assertEqual(sum("priority_finished" in e for e in events), 1)
+
+    def test_stale_or_unrelated_acl_does_not_extend_android(self):
+        phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
+        for tick, address in [(1, ANDROID), (12, SECOND_ANDROID)]:
+            with self.subTest(address=address):
+                events = self.replay(phones, {tick: f"echo '> ACL {address} handle 1' >/tmp/acl"},
+                                     19, preference="android-auto", timed=True)
+                self.assertFalse(any("priority_waiting_for_android_profile" in e for e in events))
+                self.assertIn("15 priority_attempt candidate=2 total=2 service=IAP2", events)
+
+    def test_active_session_survives_another_phone_and_resumes_queue_on_disconnect(self):
+        phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
+        for pref, channel, other in [("android-auto", AAP, IAP2), ("carplay", IAP2, AAP)]:
+            with self.subTest(pref=pref):
+                events = self.replay(phones, {7: channel, 12: "echo ready >phone-state",
+                                     20: other, 25: "rm /tmp/rfcomm_*", 30: "rm -f phone-state",
+                                     34: "echo ready >phone-state", 80: "echo waiting >phone-state"},
+                                     89, preference=pref, timed=True)
+                self.assertFalse(any(12 <= int(e.split()[0]) < 80 and
+                                     any(name in e for name in ["priority_", "bluetooth_connect",
+                                         "bluetooth_listen", "AUTO_SELECT", "auto_receiver_start"])
+                                     for e in events))
+                self.assertTrue(any("priority_restart reason=session_ended" in e for e in events))
+                self.assertTrue(any(int(e.split()[0]) >= 80 and "priority_attempt candidate=1" in e
+                                    for e in events))
 
     def test_first_pairing_with_empty_list(self):
         events = self.replay([], {3: AAP, 12: "echo ready >phone-state"}, 25)
