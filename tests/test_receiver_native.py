@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / "src/native/receiver-native.c"
@@ -112,6 +113,30 @@ class ConfigTests(unittest.TestCase):
             run = self.run_config(data)
             self.assertNotEqual(run.returncode, 0, data)
             self.assertEqual(run.stdout, b"")
+
+
+class CarPlayWakeTests(unittest.TestCase):
+    def test_pending_and_new_grant_wake_the_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root / "receiver-native"
+            subprocess.run(["cc", "-Os", str(SOURCE), "-o", binary], check=True)
+            wake = root / "carplay-wakeup"
+            wake.mkdir()
+            pending = wake / "pending"
+            cmd = [binary, "--wait-carplay"]
+            pending.touch()
+            subprocess.run(cmd, cwd=root, timeout=1, check=True)
+            self.assertFalse(pending.exists())
+            with subprocess.Popen(cmd, cwd=root) as worker:
+                time.sleep(0.1)
+                self.assertIsNone(worker.poll())
+                pending.touch()
+                self.assertEqual(worker.wait(timeout=1), 0)
+            self.assertFalse(pending.exists())
+            start = time.monotonic()
+            subprocess.run(cmd, cwd=root, timeout=5, check=True)
+            self.assertGreaterEqual(time.monotonic() - start, 1.9)
 
 
 class WirelessLifecycleTests(unittest.TestCase):

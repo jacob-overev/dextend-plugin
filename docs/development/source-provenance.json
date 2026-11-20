@@ -27,7 +27,7 @@
       "path": "src/native/receiver-native.c",
       "origin": "dongle-sdl/commercial/receiver-native.c",
       "import_sha256": "e7d39ec2a7ac9fa802973a67f5c532c9a3b6bac41d6e4c204d8542dfc4509a09",
-      "current_sha256": "d84424708e888961673b564e13145f3760bf99fed69888773bbe311983134e84"
+      "current_sha256": "adcbdaa78b6b7f92eb0500197a8ceadf89aaf57ca30fc51cce3a468b6a38b224"
     },
     {
       "path": "src/native/third-party/jsmn/jsmn.h",
@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "f0e353b8e18c9d21c76b1c96d0e7c892449680b66567edf36ae125276d4aaede"
+      "current_sha256": "dfbbcac5609cce3e378eca5e4f3c1ec432520b87e22d4356b31e9e04e88922db"
     },
     {
       "path": "tools/build-musl.sh",
@@ -165,7 +165,7 @@
       "path": "src/runtime/supervise-phone.sh",
       "origin": "verified-native-rc2-runtime:supervise-phone.sh",
       "import_sha256": "97ef9feaab0d95dd19c588e7df49e25561df06acfa4a121991dca35dbe3be3fc",
-      "current_sha256": "7ff559a85efdf6a5fd1357f5fe405d70bab1b7206a6cc8492982672d8c205546"
+      "current_sha256": "63e475873f1ae9685e616b3a119055938a6eb7ae6039311d9e580542eab5f198"
     },
     {
       "path": "licenses/GCC-copyright.txt",

@@ -9,7 +9,8 @@ cd /tmp/yamaha-sdl
 child= mode= selected= retry=0 next_listen=0 bt_pid=
 candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
-handover_due=0
+handover_due=0 last_woken=
+mkdir -p carplay-wakeup || true
 stop_receiver() {
     if [ -n "$child" ]; then
         kill -TERM "-$child" 2>/dev/null || true
@@ -336,6 +337,13 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         child=$!
         rm -f phone-restart
         debug "auto_receiver_start platform=$mode"
+    fi
+    # Wake the serialized worker once both the grant and its matching channel
+    # exist. It still checks the grant and USB state before launching iAP2.
+    if [ "$mode" = carplay ] && [ -z "$usb" ] && [ "$was_ready" = 0 ] &&
+        [ "$service" = IAP2 ] && [ "$peer" = "$cp_peer" ] && [ "$grant" != "$last_woken" ] &&
+        touch carplay-wakeup/pending; then
+        last_woken=$grant
     fi
     # A panel save explicitly requests another negotiation with this phone.
     reconfigure=0

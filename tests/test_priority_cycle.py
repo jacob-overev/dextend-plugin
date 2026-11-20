@@ -56,7 +56,8 @@ class PriorityCycle(unittest.TestCase):
                 script(root / "bin" / name, "exit 0")
             (root / "bin/awk").symlink_to(Path(shutil.which("awk")).resolve())
             script(root / "bin/pidof", "echo 31")
-            script(root / "bin/hcitool", 'echo Connections:; cat /tmp/acl 2>/dev/null; exit 0')
+            script(root / "bin/hcitool", 'if [ "$1" = dc ]; then echo "dc $2" >>/tmp/events; exit 0; fi\n'
+                   'echo Connections:; cat /tmp/acl 2>/dev/null; exit 0')
             (root / "tmp/clock").write_text("100.00 0\n")
             (root / "tmp/node").touch()
             cases = "\n".join(f"{tick}) {action} ;;" for tick, action in steps.items())
@@ -299,6 +300,40 @@ esac
         self.assertEqual([event for event in events if event.startswith("priority_attempt")],
                          ["priority_attempt candidate=1 total=2 service=IAP2",
                           "priority_attempt candidate=2 total=2 service=AAP"])
+
+    def test_matching_iphone_wakes_the_worker_once(self):
+        inspect = 'if [ -f carplay-wakeup/pending ]; then echo woke >>/tmp/events; rm carplay-wakeup/pending; fi'
+        events = self.replay([(IPHONE, "IAP2")], {7: inspect + "; " + IAP2, 8: inspect,
+                                                 9: inspect, 10: "echo ready >phone-state"}, 16)
+        self.assertEqual(events.count("woke"), 1)
+        self.assertLess(events.index("priority_negotiating candidate=1 service=IAP2"),
+                        events.index("woke"))
+
+    def test_late_android_after_timeout_on_the_next_poll(self):
+        phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
+        for iphone_replied in [False, True]:
+            with self.subTest(iphone_replied=iphone_replied):
+                steps = {16: AAP, 21: "echo ready >phone-state"}
+                if iphone_replied:
+                    steps[16] = IAP2 + "; " + AAP
+                events = self.replay(phones, steps, 26, preference="android-auto", timed=True)
+                self.assertIn("15 priority_finished candidate=1 service=AAP reason=timeout", events)
+                self.assertIn("15 priority_attempt candidate=2 total=2 service=IAP2", events)
+                if iphone_replied:
+                    self.assertTrue(any("priority_negotiating candidate=2 service=IAP2" in e for e in events))
+                    self.assertFalse(any("AUTO_SELECT platform=aa-wireless" in e for e in events))
+                else:
+                    self.assertIn("16 priority_incoming service=AAP", events)
+                    self.assertTrue(any("AUTO_SELECT platform=aa-wireless" in e for e in events))
+
+    def test_android_acl_alone_can_be_disconnected_on_each_timeout(self):
+        events = self.replay([(ANDROID, "AAP")], {
+            6: f"echo '> ACL {ANDROID} handle 1' >/tmp/acl",
+            16: "rm /tmp/acl",
+            21: f"echo '> ACL {ANDROID} handle 2' >/tmp/acl",
+        }, 32, preference="android-auto")
+        self.assertEqual(events.count(f"dc {ANDROID}"), 2)
+        self.assertEqual(events.count(f"bt --connect {ANDROID} AAP"), 2)
 
     def test_first_pairing_with_empty_list(self):
         events = self.replay([], {3: AAP, 12: "echo ready >phone-state"}, 25)
