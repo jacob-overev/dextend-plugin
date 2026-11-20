@@ -6,7 +6,9 @@
 set -eu
 cd /tmp/yamaha-sdl
 . ./debug-log.sh
-child= mode= selected= retry=0 started=0 listen_at=0 bt_pid= attempt=0 candidate=0 missing=0
+child= mode= selected= retry=0 listen_at=0 bt_pid=
+candidate=0 last_pair= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
+last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
 stop_receiver() {
     if [ -n "$child" ]; then
         kill -TERM "-$child" 2>/dev/null || true
@@ -27,7 +29,7 @@ rfcomm_peer() {
     value=$(cat "/sys/class/tty/$node/address" 2>/dev/null || true)
     [ "${#value}" = 17 ] || return 1
     case "$value" in *[!0-9a-fA-F:]*) return 1 ;; esac
-    printf '%s\n' "$value"
+    printf '%s\n' "$value" | tr a-f A-F
 }
 usb_kind() {
     [ "$(cat /sys/class/android_usb/android0/state 2>/dev/null || true)" != CONFIGURED ] || {
@@ -65,11 +67,111 @@ select_mode() {
     printf '%s\n' "$mode" >phone-selection.new
     [ "$mode" != aa-wireless ] || printf '%s\n' "$selected" >>phone-selection.new
     mv phone-selection.new phone-selection
-    started=$now
-    missing=0
     retry=0
     debug "STAGE AUTO_SELECT platform=$mode"
 }
+# The CarPlay worker also listens for incoming iAP2. Publish its permitted
+# peer before starting a slot so a stale link cannot steal another turn.
+allow_carplay() {
+    printf '%s\n' "$1" >priority-carplay.new
+    mv -f priority-carplay.new priority-carplay
+}
+clear_slot() {
+    peer= service= negotiating=0 deadline=0 grant=
+    allow_carplay pending
+}
+start_slot() {
+    ./phone-policy --candidates >phone-candidates.new || return 0
+    # A newly paired phone may have opened RFCOMM before the OEM service cache
+    # caught up. Include that live peer after the configured candidates.
+    for entry in "$cp_peer IAP2" "$aa_peer AAP"; do
+        case "$entry" in ' '*) continue ;; esac
+        # One turn per handset, even if it exposes both profiles.
+        grep -q "^${entry% *} " phone-candidates.new || printf '%s\n' "$entry" >>phone-candidates.new
+    done
+    total=$(wc -l <phone-candidates.new)
+    if ! cmp -s phone-candidates.new phone-candidates; then
+        mv -f phone-candidates.new phone-candidates
+        # Keep our place if a later candidate appeared or disappeared.
+        candidate=$(awk -v pair="$last_pair" '$0==pair {print NR; exit}' phone-candidates)
+        candidate=${candidate:-0}
+    fi
+    [ "$total" -gt 0 ] || { allow_carplay any; return 0; }
+    checked=0
+    index=$candidate
+    while [ "$checked" -lt "$total" ]; do
+        index=$((index % total + 1))
+        checked=$((checked + 1))
+        pair=$(sed -n "${index}p" phone-candidates)
+        address=${pair% *}
+        if [ -f "priority-retry-$address" ] &&
+            read -r failures until_time <"priority-retry-$address" && [ "$now" -lt "$until_time" ]; then
+            [ "$until_time" -ge "$next_slot" ] || next_slot=$until_time
+            continue
+        fi
+        candidate=$index
+        last_pair=$pair
+        begin_slot "$address" "${pair##* }" "$candidate"
+        debug "priority_attempt candidate=$candidate total=$total service=$service"
+        break
+    done
+    [ -n "$peer" ] || return 0
+    if { [ "$service" = IAP2 ] && [ "$peer" = "$cp_peer" ]; } ||
+        { [ "$service" = AAP ] && [ "$peer" = "$aa_peer" ]; }; then
+        return 0
+    fi
+    if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$service" >/dev/null 2>&1; then
+        debug "bluetooth_connect_accepted service=$service"
+    else
+        debug "bluetooth_connect_failed service=$service exit=$?"
+    fi
+}
+begin_slot() {
+    peer=$1 service=$2 slot_label=$3 negotiating=0
+    generation=$((generation + 1))
+    grant="$peer $$-$generation"
+    if [ "$service" = IAP2 ]; then allow_carplay "$grant"; else allow_carplay pending; fi
+    deadline=$((now + 10))
+    next_slot=$deadline
+}
+slot_link_present() {
+    case "$service" in
+        AAP) [ "$peer" = "$aa_peer" ] ;;
+        IAP2) [ "$peer" = "$cp_peer" ] || [ -f iap2-wifi-request ] || [ -f iap2-wifi-active ] ;;
+        *) return 1 ;;
+    esac
+}
+delay_retry() {
+    failures=0
+    if [ -f "priority-retry-$peer" ]; then read -r failures unused <"priority-retry-$peer" || failures=0; fi
+    [ "$failures" -ge 6 ] || failures=$((failures + 1))
+    case "$failures" in
+        1) delay=5 ;; 2) delay=10 ;; 3) delay=15 ;; 4|5) delay=20 ;; *) delay=30 ;;
+    esac
+    printf '%s %s\n' "$failures" "$((now + delay))" >priority-retry.new
+    mv -f priority-retry.new "priority-retry-$peer"
+    debug "priority_backoff service=$service failures=$failures seconds=$delay"
+}
+finish_slot() {
+    if [ "$(cat phone-state 2>/dev/null || true)" = ready ] && [ -n "$child" ]; then
+        rm -f "priority-retry-$peer"
+        was_ready=1
+        return 0
+    fi
+    delay_retry
+    next_slot=$now
+    debug "priority_finished candidate=$slot_label service=$service reason=$1"
+    allow_carplay pending
+    # Release only this unsuccessful candidate's link. An unrelated ACL or
+    # a lingering RFCOMM path must never prevent the next directed request.
+    if links=$(timeout 3 hcitool con 2>/dev/null) &&
+        printf '%s\n' "$links" | awk -v peer="$peer" '$2=="ACL" && toupper($3)==peer {found=1} END {exit !found}'; then
+        timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
+    fi
+    if [ "$mode" = aa-wireless ] || [ "$negotiating" = 1 ]; then select_mode carplay ''; fi
+    clear_slot
+}
+allow_carplay pending
 while [ -f /etc/yamaha-sdl/enabled ]; do
     exec 8>&-
     sleep 1
@@ -110,84 +212,120 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     cp_peer=$(rfcomm_peer /tmp/rfcomm_IAP2 || true)
     usb=$(usb_kind)
     ready=$(cat phone-state 2>/dev/null || true)
-    # A session is sticky. Priorities are for the next connection, not stealing
-    # an active map. Bluetooth may vanish normally after Wi-Fi handover.
-    if [ -z "$mode" ]; then select_mode carplay ''; fi
-    if [ "$mode" = carplay ]; then
-        if [ "$ready" != ready ]; then
-            if [ "$usb" = aa-usb ]; then
-                select_mode aa-usb ''
-            elif [ -n "$aa_peer" ] && [ "$usb" != carplay ]; then
-                choice=aa-wireless
-                [ -z "$cp_peer" ] || choice=$(./phone-policy --choose "$aa_peer" "$cp_peer")
-                [ "$choice" != aa-wireless ] || select_mode aa-wireless "$aa_peer"
-            fi
-        fi
-    else
-        if [ "$mode" = aa-wireless ] && [ -n "$aa_peer" ]; then
-            missing=0
-        elif [ "$mode" = aa-usb ] && [ "$usb" = aa-usb ]; then
-            missing=0
-        else
-            [ "$missing" != 0 ] || missing=$now
-            if [ "$ready" != ready ] && [ "$((now - missing))" -ge 5 ]; then select_mode carplay ''; fi
-        fi
+    # A fresh profile link is observable even while directed calls are on hold.
+    # A link already present at startup, or still present after failure, is not
+    # another incoming request. Keep a new edge only while its link survives.
+    if [ "$cp_peer" != "$last_cp" ] && [ -n "$mode" ]; then incoming_cp=$cp_peer; fi
+    if [ "$aa_peer" != "$last_aa" ] && [ -n "$mode" ]; then incoming_aa=$aa_peer; fi
+    last_cp=$cp_peer last_aa=$aa_peer
+    if [ -z "$mode" ]; then
+        select_mode carplay ''
+        next_slot=$((now + 4))
     fi
+    exited=0
     if [ -n "$child" ] && ! kill -0 "$child" 2>/dev/null; then
         rc=0
         wait "$child" 2>/dev/null || rc=$?
         debug "auto_receiver_exit platform=$mode exit=$rc"
         child=
+        exited=1
         retry=$((now + 3))
-        if [ "$mode" != carplay ] && [ -z "$aa_peer" ] && [ "$usb" != aa-usb ]; then select_mode carplay ''; fi
     fi
-    if [ "$(cat phone-selected 2>/dev/null || true)" = "$mode" ] && [ -z "$child" ] && [ "$now" -ge "$retry" ]; then
+    if [ "$ready" = ready ] && [ "$exited" = 0 ]; then
+        if [ "$was_ready" = 0 ] && [ -n "$peer" ]; then rm -f "priority-retry-$peer"; fi
+        was_ready=1
+        incoming_cp= incoming_aa=
+    elif [ -z "$ready" ] && [ "$was_ready" = 1 ] && [ "$exited" = 0 ]; then
+        : # The bridge refreshes this marker. Wait for an explicit state.
+    else
+        if [ "$was_ready" = 1 ]; then
+            clear_slot
+            candidate=0 last_pair=
+            next_slot=$now
+            select_mode carplay ''
+            was_ready=0
+            debug 'priority_restart reason=session_ended'
+        fi
+        # Prefer the phone already answering our current attempt. Otherwise a
+        # fresh incoming link may take an idle receiver or interrupt a dial
+        # that has not begun negotiation. Never displace wired/active work.
+        if [ -z "$usb" ] && [ "$mode" = carplay ] && [ "$negotiating" = 0 ] &&
+            [ -n "$incoming_cp$incoming_aa" ] &&
+            ! slot_link_present; then
+            choice=carplay
+            if [ -z "$incoming_cp" ]; then choice=aa-wireless
+            elif [ -n "$incoming_aa" ]; then choice=$(./phone-policy --choose "$incoming_aa" "$incoming_cp"); fi
+            if [ "$choice" = aa-wireless ]; then
+                begin_slot "$incoming_aa" AAP incoming
+            else
+                rm -f wireless-retry wireless-attempt
+                begin_slot "$incoming_cp" IAP2 incoming
+            fi
+            debug "priority_incoming service=$service"
+            exited=0
+        fi
+        if [ "$service" = IAP2 ] && [ "$peer" = "$incoming_cp" ]; then incoming_cp=; fi
+        if [ "$service" = AAP ] && [ "$peer" = "$incoming_aa" ]; then incoming_aa=; fi
+        if [ -n "$peer" ]; then
+            if [ "$exited" = 1 ]; then
+                finish_slot receiver_exit
+            elif [ "$service" = IAP2 ] && [ -f priority-iap2-failed ] &&
+                [ "$(cat priority-iap2-failed)" = "$grant" ]; then
+                finish_slot iap2_exit
+            elif [ "$negotiating" = 0 ] && slot_link_present; then
+                if [ "$service" = AAP ]; then select_mode aa-wireless "$peer"; fi
+                negotiating=1
+                deadline=$((now + 45))
+                debug "priority_negotiating candidate=$slot_label service=$service"
+            elif [ "$now" -ge "$deadline" ]; then
+                finish_slot timeout
+            fi
+        fi
+        if [ -n "$usb" ] && [ "$negotiating" = 0 ]; then
+            if [ -n "$peer" ]; then clear_slot; fi
+            candidate=0 last_pair=
+            if [ "$mode" != "$usb" ]; then select_mode "$usb" ''; fi
+        elif [ -z "$usb" ] && [ -z "$peer" ]; then
+            if [ "$mode" = aa-usb ]; then select_mode carplay ''; fi
+            if [ -n "$child" ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
+                next_slot=$((now + 3))
+                start_slot
+            fi
+        fi
+    fi
+    if [ "$(cat phone-selected 2>/dev/null || true)" = "$mode" ] && [ -z "$child" ] &&
+        [ "$now" -ge "$retry" ] && { [ "$mode" != aa-wireless ] || [ "$aa_peer" = "$selected" ]; }; then
         if [ "$mode" = carplay ]; then
             setsid sh ./supervise-phone.sh 8>&- &
         else
             setsid ./receiver-native --android-auto 8>&- >/dev/null 2>&1 &
         fi
         child=$!
-        started=$now
         rm -f phone-restart
         debug "auto_receiver_start platform=$mode"
     fi
-    # A panel save requests one new AA negotiation. Ignore it in CarPlay.
+    # A panel save explicitly requests another negotiation with this phone.
+    reconfigure=0
     if [ -f aa-video-reload ]; then
         rm -f aa-video-reload
         if [ -n "$child" ] && [ "$mode" != carplay ] &&
             ! cmp -s aa-video-session /etc/yamaha-sdl/aa-video.conf; then
+            reconfigure=1
             : >phone-restart
         fi
     fi
     if [ -n "$child" ] && [ "$mode" != carplay ] && [ -f phone-restart ]; then
-        debug "auto_receiver_retry platform=$mode"
-        stop_receiver
-        rm -f phone-restart
-        retry=$((now + 2))
+        if [ "$reconfigure" = 0 ] && [ "$mode" = aa-wireless ] &&
+            [ "$was_ready" = 0 ] && [ -n "$peer" ]; then
+            finish_slot receiver_failed
+        else
+            debug "auto_receiver_retry platform=$mode"
+            stop_receiver
+            rm -f phone-restart
+            retry=$((now + 2))
+        fi
     fi
-    # No invisible platform change based solely on a paused picture.
-    [ "$ready" != ready ] && [ -z "$aa_peer" ] && [ -z "$cp_peer" ] && [ -z "$usb" ] || continue
-    [ "$((now - started))" -ge 4 ] || continue
-    [ "$((now - attempt))" -ge 10 ] || continue
-    links=$(timeout 3 hcitool con 2>/dev/null || true)
-    case "$links" in *ACL*) continue ;; *Connections:*) ;; *) continue ;; esac
-    ./phone-policy --candidates >phone-candidates.new
-    if ! cmp -s phone-candidates.new phone-candidates; then candidate=0; fi
-    mv phone-candidates.new phone-candidates
-    total=$(wc -l <phone-candidates)
-    [ "$total" -gt 0 ] || continue
-    candidate=$((candidate % total + 1))
-    pair=$(sed -n "${candidate}p" phone-candidates)
-    read -r peer service <<PAIR
-$pair
-PAIR
-    attempt=$now
-    # Arguments are validated again by the bounded D-Bus helper; never logged.
-    debug "bluetooth_connect_attempt candidate=$candidate total=$total"
-    if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$service" >/dev/null 2>&1; then
-        debug 'bluetooth_connect_accepted'
-    else
-        debug "bluetooth_connect_failed exit=$?"
-    fi
+    # Release the shared open-file lock explicitly, including when an ash
+    # applet keeps a duplicate descriptor while launching the receiver.
+    flock -u 8
 done
