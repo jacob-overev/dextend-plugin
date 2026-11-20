@@ -2,13 +2,14 @@
 # Dextend | Developed by Overev
 # Copyright (c) 2026 Overev | https://overev.com/
 
-# One receiver family owns the phone. Keep the bridge and CCU alive on switches.
+# Switch phone receivers while keeping the CCU bridge alive.
 set -eu
 cd /tmp/yamaha-sdl
 . ./debug-log.sh
 child= mode= selected= retry=0 listen_at=0 bt_pid=
 candidate=0 last_pair= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
+history_attempts=0 history_due=0
 stop_receiver() {
     if [ -n "$child" ]; then
         kill -TERM "-$child" 2>/dev/null || true
@@ -80,10 +81,31 @@ clear_slot() {
     peer= service= negotiating=0 deadline=0 grant=
     allow_carplay pending
 }
+# Use OEM history while the paired-phone list is empty.
+boot_autoconnect() {
+    [ "$now" -ge "$history_due" ] && [ ! -f manual-pairing ] &&
+        [ ! -e /tmp/rfcomm_IAP2 ] && [ ! -e /tmp/rfcomm_AAP ] &&
+        [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
+        [ ! -f phone-restart ] && [ -s wireless-receiver-at ] || return 0
+    read -r started <wireless-receiver-at || return 0
+    case "$started" in ''|*[!0-9]*) return 0 ;; esac
+    [ "$((now - started))" -ge 4 ] && pidof AppleCarPlay >/dev/null || return 0
+    links=$(timeout 3 hcitool con 2>/dev/null) || return 0
+    case "$links" in *ACL*) return 0 ;; *Connections:*) ;; *) return 0 ;; esac
+    [ "$history_attempts" -ge 6 ] || history_attempts=$((history_attempts + 1))
+    delay=$(retry_delay "$history_attempts")
+    # Allow ten seconds for a reply before the quiet period.
+    history_due=$((now + 10 + delay))
+    debug "history_autoconnect attempt=$history_attempts quiet=$delay"
+    if timeout 8 ./bluetooth-autoconnect >/dev/null 2>&1; then
+        debug 'boot_autoconnect_accepted'
+    else
+        debug "boot_autoconnect_failed exit=$?"
+    fi
+}
 start_slot() {
     ./phone-policy --candidates >phone-candidates.new || return 0
-    # A newly paired phone may have opened RFCOMM before the OEM service cache
-    # caught up. Include that live peer after the configured candidates.
+    # Append live peers missing from the OEM service cache.
     for entry in "$cp_peer IAP2" "$aa_peer AAP"; do
         case "$entry" in ' '*) continue ;; esac
         # One turn per handset, even if it exposes both profiles.
@@ -96,7 +118,7 @@ start_slot() {
         candidate=$(awk -v pair="$last_pair" '$0==pair {print NR; exit}' phone-candidates)
         candidate=${candidate:-0}
     fi
-    [ "$total" -gt 0 ] || { allow_carplay any; return 0; }
+    [ "$total" -gt 0 ] || { allow_carplay any; boot_autoconnect; return 0; }
     checked=0
     index=$candidate
     while [ "$checked" -lt "$total" ]; do
@@ -141,13 +163,16 @@ slot_link_present() {
         *) return 1 ;;
     esac
 }
+retry_delay() {
+    case "$1" in
+        1) echo 5 ;; 2) echo 10 ;; 3) echo 15 ;; 4|5) echo 20 ;; *) echo 30 ;;
+    esac
+}
 delay_retry() {
     failures=0
     if [ -f "priority-retry-$peer" ]; then read -r failures unused <"priority-retry-$peer" || failures=0; fi
     [ "$failures" -ge 6 ] || failures=$((failures + 1))
-    case "$failures" in
-        1) delay=5 ;; 2) delay=10 ;; 3) delay=15 ;; 4|5) delay=20 ;; *) delay=30 ;;
-    esac
+    delay=$(retry_delay "$failures")
     printf '%s %s\n' "$failures" "$((now + delay))" >priority-retry.new
     mv -f priority-retry.new "priority-retry-$peer"
     debug "priority_backoff service=$service failures=$failures seconds=$delay"
@@ -162,8 +187,7 @@ finish_slot() {
     next_slot=$now
     debug "priority_finished candidate=$slot_label service=$service reason=$1"
     allow_carplay pending
-    # Release only this unsuccessful candidate's link. An unrelated ACL or
-    # a lingering RFCOMM path must never prevent the next directed request.
+    # Release only the failed peer so the next phone can connect.
     if links=$(timeout 3 hcitool con 2>/dev/null) &&
         printf '%s\n' "$links" | awk -v peer="$peer" '$2=="ACL" && toupper($3)==peer {found=1} END {exit !found}'; then
         timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
@@ -233,6 +257,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     fi
     if [ "$ready" = ready ] && [ "$exited" = 0 ]; then
         if [ "$was_ready" = 0 ] && [ -n "$peer" ]; then rm -f "priority-retry-$peer"; fi
+        history_attempts=0 history_due=0
         was_ready=1
         incoming_cp= incoming_aa=
     elif [ -z "$ready" ] && [ "$was_ready" = 1 ] && [ "$exited" = 0 ]; then

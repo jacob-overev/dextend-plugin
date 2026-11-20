@@ -1,10 +1,12 @@
 {
   "pl": [
     "Po starcie dongiel próbuje łączyć się z zapamiętanymi telefonami zgodnie z priorytetem. Po nieudanej próbie przechodzi do kolejnego telefonu i stopniowo wydłuża przerwę dla tego samego urządzenia.",
-    "Dongiel może przyjąć połączenie rozpoczęte na telefonie podczas przerwy. Przy ponownym uruchomieniu odbiornika CarPlay może raz wznowić negocjację na otwartym kanale iPhone’a. Poprawiono obsługę pierwszego obrazu Android Auto i diagnostykę projekcji."
+    "Dongiel może przyjąć połączenie rozpoczęte na telefonie podczas przerwy. Przy ponownym uruchomieniu odbiornika CarPlay może raz wznowić negocjację na otwartym kanale iPhone’a. Poprawiono obsługę pierwszego obrazu Android Auto i diagnostykę projekcji.",
+    "Gdy tuż po włączeniu zapłonu lista telefonów jest pusta, dongiel ponawia próbę z fabrycznej historii Bluetooth. Po odczytaniu listy wraca do ustawionych priorytetów."
   ],
   "en": [
     "At startup the adapter tries paired phones in priority order. After an unsuccessful attempt it moves on to the next phone and gradually increases the delay before retrying the same device.",
-    "The adapter can accept a connection initiated by the phone during the delay. If the CarPlay receiver restarts, it can resume negotiation once on the iPhone’s open channel. This version also improves Android Auto first-frame handling and projection diagnostics."
+    "The adapter can accept a connection initiated by the phone during the delay. If the CarPlay receiver restarts, it can resume negotiation once on the iPhone’s open channel. This version also improves Android Auto first-frame handling and projection diagnostics.",
+    "If the phone list is empty at startup, the adapter retries using its Bluetooth history. Once the list is available, it resumes the configured priority order."
   ]
 }

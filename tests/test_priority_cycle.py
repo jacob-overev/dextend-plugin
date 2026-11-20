@@ -95,6 +95,43 @@ esac
                                check=True, timeout=90)
             return (root / ("tmp/timed" if timed else "tmp/events")).read_text().splitlines()
 
+    def cold_replay(self, phones, steps, ticks):
+        steps = dict(steps)
+        steps[1] = 'echo 101 >wireless-receiver-at; ' + steps.get(1, ':')
+        return self.replay(phones, steps, ticks, timed=True)
+
+    def test_unanswered_history_then_phone_returns(self):
+        for profile, channel in [('AAP', AAP), ('IAP2', IAP2)]:
+            with self.subTest(profile=profile):
+                events = self.cold_replay([], {220:channel, 224:'echo ready >phone-state'}, 260)
+                calls = [x.split() for x in events if ' history_autoconnect ' in x]
+                self.assertEqual([x[-1] for x in calls[:7]],
+                                 ['quiet=5','quiet=10','quiet=15','quiet=20','quiet=20','quiet=30','quiet=30'])
+                self.assertGreaterEqual(len(calls), 8)
+                self.assertLess(int(calls[-1][0]), 220)
+                for call, following in zip(calls, calls[1:]):
+                    gap = int(following[0]) - int(call[0])
+                    self.assertIn(gap - 10 - int(call[-1].split('=')[1]), range(3))
+                self.assertIn('220 priority_incoming service=' + profile, events)
+
+    def test_late_registry_resumes_priority_loop(self):
+        phones = [(ANDROID,'AAP'), (IPHONE,'IAP2')]
+        events = self.cold_replay(phones, {
+            1:'mv /tmp/bluetooth/services /tmp/cache',
+            80:'mv /tmp/cache /tmp/bluetooth/services',
+        }, 145)
+        self.assertGreater(sum(' history_autoconnect ' in e for e in events), 1)
+        self.assertFalse(any(' history_autoconnect ' in e and int(e.split()[0]) >= 80 for e in events))
+        turns = [e.split()[-1] for e in events if ' priority_attempt ' in e]
+        self.assertEqual(turns[:4], ['service=IAP2','service=AAP'] * 2)
+
+    def test_no_generic_during_manual_or_active_radio(self):
+        for guard in ['touch manual-pairing','touch iap2-wifi-request',
+                      "echo '> ACL 02:00:00:00:00:11 handle 1' >/tmp/acl"]:
+            with self.subTest(guard=guard):
+                events = self.cold_replay([], {2:guard}, 55)
+                self.assertFalse(any(' history_autoconnect ' in e for e in events))
+
     def test_quiet_period_after_each_failure(self):
         events = self.replay([(IPHONE, "IAP2")], {}, 222, timed=True)
         calls = [int(line.split()[0]) for line in events if " priority_attempt " in line]
