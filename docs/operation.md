@@ -33,6 +33,12 @@ After power returns and Bluetooth starts, the adapter automatically tries the fi
 
 After a failed attempt, the adapter waits at least 5, 10, 15, 20, 20 and then 30 seconds before trying the same phone again. Other phones keep their turns. A successful connection resets the delay for that phone. During the wait, you can initiate a connection from your phone. The adapter can accept it as soon as the phone opens its Bluetooth profile and the receiver is free.
 
+### Add another phone or remove an old one
+
+To add a phone and keep the current pairings, disconnect the active projection. Temporarily turn off Bluetooth and Wi-Fi in the previously used phones’ settings. In the panel, choose **Pairing → Add phone**. On the new iPhone, turn on Wi-Fi, open **Settings → Bluetooth**, select **Dextend** and allow CarPlay. Then refresh the phone list in the panel. The adapter pauses new outgoing attempts for two minutes, then resumes using the saved priorities.
+
+To remove an old phone, choose **Remove** next to it and confirm. On the old iPhone, forget Dextend in Bluetooth settings and under **Settings → General → CarPlay → Dextend → Forget This Car**. The panel lists the Bluetooth bonds it can read from the adapter. If pairing records are unavailable, you can still choose **Add phone** and refresh the list after pairing.
+
 ### Debug → Debug / USB Wi-Fi
 
 This tab appears when the service network is available with a separate USB Wi-Fi adapter. The adapter’s built-in Wi-Fi handles regular pairing and projection.

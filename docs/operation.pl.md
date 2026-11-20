@@ -31,6 +31,12 @@ Po włączeniu zasilania i uruchomieniu Bluetooth dongiel sam próbuje połączy
 
 Po kolejnych niepowodzeniach dongiel czeka co najmniej 5, 10, 15, 20, 20, a następnie 30 sekund przed ponowną próbą z tym samym telefonem. W tym czasie może próbować połączyć się z innymi telefonami z listy. Udane połączenie zeruje licznik danego telefonu. W trakcie przerwy możesz rozpocząć połączenie ze smartfona. Dongiel może je przyjąć, gdy telefon otworzy kanał Bluetooth i odbiornik będzie wolny.
 
+### Dodaj kolejny telefon lub usuń stary
+
+Aby dodać telefon i zachować dotychczasowe parowania, rozłącz bieżącą projekcję. Na czas parowania wyłącz Bluetooth i Wi-Fi w ustawieniach wcześniej używanych telefonów. W panelu wybierz **Parowanie → Dodaj telefon**. Na nowym iPhonie włącz Wi-Fi, otwórz **Ustawienia → Bluetooth**, wybierz **Dextend** i zaakceptuj CarPlay. Potem wybierz **Odśwież listę** w panelu. Dongiel przez dwie minuty wstrzymuje nowe próby wychodzące. Po upływie tego czasu sam wraca do zapisanych priorytetów.
+
+Aby usunąć stary telefon, wybierz przy nim **Usuń** i potwierdź. Na starym iPhonie zapomnij Dextend w ustawieniach Bluetooth oraz w **Ustawienia → Ogólne → CarPlay → Dextend → Zapomnij ten samochód**. Lista w panelu pokazuje wpisy odczytane z rejestru Bluetooth dongla. Gdy rejestr jest niedostępny, możesz wybrać **Dodaj telefon** i odświeżyć listę po sparowaniu.
+
 ### Debug → Debug / Wi-Fi USB
 
 Zakładka pojawia się, gdy działa usługa sieci serwisowej i jest podłączona osobna karta Wi-Fi USB. Do zwykłego parowania i projekcji wystarczy wbudowane Wi-Fi pośrednika.

@@ -127,7 +127,52 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("Status: 200", self.post({"action": "forget", "id": B}))
         self.assertEqual([d["id"] for d in self.get()["devices"]], [A, C])
         self.assertEqual((self.root / "tmp/called").read_text(), B)
+        self.assertTrue((self.root / f"tmp/yamaha-sdl/forgotten-{B}").exists())
         self.assertNotIn(B, self.run_cli("--candidates"))
+
+    def test_unreadable_registry_is_distinct_from_an_empty_list(self):
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        keys.write_text("")
+        self.assertTrue(self.get()["registryReady"])
+        self.assertEqual(self.get()["devices"], [])
+        keys.unlink()
+        os.mkfifo(keys)
+        self.assertFalse(self.get()["registryReady"])
+        self.assertIn("Status: 503", self.post({"schema": 1, "preferred": "none", "order": []}))
+        self.assertIn("Status: 200", self.post({"action": "pair"}))
+
+    def test_forget_cannot_confirm_when_the_registry_disappears(self):
+        self.forget_helper(remove=False)
+        helper = self.root / "tmp/yamaha-sdl/bluetooth-autoconnect"
+        with helper.open("a") as f:
+            f.write("(root/'bluetooth').rename(root/'unavailable')\n")
+        self.assertIn("Status: 503", self.post({"action": "forget", "id": B}))
+        self.assertFalse(self.get()["registryReady"])
+
+    def test_forget_removes_only_selected_priority(self):
+        self.post({"schema": 1, "preferred": "carplay", "order": [C, B, A]})
+        self.forget_helper()
+        self.assertIn("Status: 200", self.post({"action": "forget", "id": B}))
+        saved = json.loads((self.root / "etc/yamaha-sdl/phone-policy.json").read_text())
+        self.assertEqual(saved, {"schema": 1, "preferred": "carplay", "order": [C, A]})
+
+    def test_pairing_request_is_timed_authenticated_and_keeps_bonds(self):
+        import time
+
+        marker = self.root / "tmp/yamaha-sdl/pairing-until"
+        for body, env, status in [
+            ({"action": "pair"}, {"HTTP_X_DEXTEND_TOKEN": ""}, 403),
+            ({"action": "pair"}, {"HTTP_ORIGIN": "http://localhost"}, 403),
+            ({"action": "pair", "id": A}, {}, 400),
+        ]:
+            self.assertIn(f"Status: {status}", self.post(body, **env))
+            self.assertFalse(marker.exists())
+        before = self.run_cli("--candidates")
+        now = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+        self.assertIn('"requested":true', self.post({"action": "pair"}))
+        self.assertIn(int(marker.read_text()), range(now + 120, now + 122))
+        self.assertEqual(before, self.run_cli("--candidates"))
+        self.assertFalse((self.root / "etc/yamaha-sdl/phone-policy.json").exists())
 
     def test_forget_acknowledged_but_not_removed_is_failure(self):
         self.forget_helper(remove=False)

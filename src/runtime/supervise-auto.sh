@@ -10,7 +10,7 @@ child= mode= selected= retry=0 next_listen=0 bt_pid=
 candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
 handover_due=0 last_woken=
-acl_before=skip android_grace=0
+acl_before=skip android_grace=0 pairing_until=0
 mkdir -p carplay-wakeup || true
 stop_receiver() {
     if [ -n "$child" ]; then
@@ -33,6 +33,16 @@ rfcomm_peer() {
     [ "${#value}" = 17 ] || return 1
     case "$value" in *[!0-9a-fA-F:]*) return 1 ;; esac
     printf '%s\n' "$value" | tr a-f A-F
+}
+# A removed bond can leave its old profile node visible. A new bond
+# authorizes that address again, including when the phone pairs a second time.
+forgotten_peer() {
+    [ -n "$1" ] && [ -f "forgotten-$1" ] || return 1
+    if ./phone-policy --candidates | grep -q "^$1 "; then
+        rm -f "forgotten-$1"
+        return 1
+    fi
+    return 0
 }
 usb_kind() {
     [ "$(cat /sys/class/android_usb/android0/state 2>/dev/null || true)" != CONFIGURED ] || {
@@ -98,7 +108,7 @@ start_slot() {
         candidate=$(awk -v addr="$last_peer" '$1==addr {print NR; exit}' phone-candidates)
         candidate=${candidate:-0}
     fi
-    [ "$total" -gt 0 ] && [ ! -f manual-pairing ] || { allow_carplay any; return 0; }
+    [ "$total" -gt 0 ] && [ ! -f manual-pairing ] && [ "$now" -ge "$pairing_until" ] || { allow_carplay any; return 0; }
     checked=0
     index=$candidate
     while [ "$checked" -lt "$total" ]; do
@@ -227,6 +237,19 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     # Serialize Bluetooth control with explicit forgetting in the panel.
     exec 8>phone-control.lock
     flock -n 8 || continue
+    if [ -f pairing-until ] && read -r requested <pairing-until; then
+        case "$requested" in ''|*[!0-9]*) requested=0 ;; esac
+        if [ "$requested" != "$pairing_until" ]; then
+            pairing_until=$requested
+            if [ "$now" -lt "$pairing_until" ]; then
+                next_listen=0
+                # An ACL can already exist during pairing. Enable inquiry scan
+                # without interrupting that link or an active projection.
+                timeout 3 hciconfig hci0 piscan >/dev/null 2>&1 || debug 'pairing_scan_failed'
+                debug 'pairing_window_requested'
+            fi
+        fi
+    fi
     # Listen must run after the factory daemon is ready. Success is acceptance,
     # not a connected phone. Retry errors; never disturb an active session.
     if [ "$was_ready" = 0 ] && [ -n "$pid" ] && [ "$now" -ge "$next_listen" ]; then
@@ -247,8 +270,15 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     fi
     aa_peer=$(rfcomm_peer /tmp/rfcomm_AAP || true)
     cp_peer=$(rfcomm_peer /tmp/rfcomm_IAP2 || true)
+    if forgotten_peer "$cp_peer"; then cp_peer=; fi
+    if forgotten_peer "$aa_peer"; then aa_peer=; fi
     usb=$(usb_kind)
     ready=$(cat phone-state 2>/dev/null || true)
+    if [ "$ready" != ready ] && forgotten_peer "$peer"; then
+        if [ "$mode" = aa-wireless ]; then select_mode carplay ''; fi
+        clear_slot
+        next_slot=$now
+    fi
     # A fresh profile link is observable even while directed calls are on hold.
     # A link already present at startup, or still present after failure, is not
     # another incoming request. Keep a new edge only while its link survives.

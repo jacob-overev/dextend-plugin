@@ -212,6 +212,33 @@ esac
         self.assertFalse(any(e.startswith("bt --connect") for e in events))
         self.assertIn("priority_incoming service=AAP", events)
 
+    def test_panel_window_pauses_dials_and_resumes_saved_priority(self):
+        phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
+        events = self.replay(phones, {3: "echo 124 >pairing-until"}, 37, timed=True)
+        calls = [line for line in events if " priority_attempt " in line]
+        self.assertTrue(calls and int(calls[0].split()[0]) >= 24)
+        self.assertIn("candidate=1 total=2 service=IAP2", calls[0])
+        self.assertIn("3 bluetooth_listen_accepted", events)
+
+    def test_panel_window_accepts_a_new_iphone_while_android_is_saved(self):
+        events = self.replay([(ANDROID, "AAP")], {
+            3: "echo 230 >pairing-until", 12: IAP2, 18: "echo ready >phone-state",
+        }, 40)
+        self.assertFalse(any(line.startswith("bt --connect") for line in events))
+        self.assertIn("priority_incoming service=IAP2", events)
+        self.assertIn("priority_negotiating candidate=incoming service=IAP2", events)
+
+    def test_forgotten_live_profile_stays_out_of_queue_until_paired_again(self):
+        phones = [(IPHONE, "IAP2")]
+        remove = f': > /tmp/bluetooth/02:00:00:00:AA:01/linkkeys; touch forgotten-{IPHONE}'
+        restore = f'echo "{IPHONE} fixture" >/tmp/bluetooth/02:00:00:00:AA:01/linkkeys'
+        events = self.replay(phones, {9: IAP2, 12: remove, 75: restore}, 82, timed=True)
+        self.assertTrue(any("priority_negotiating" in line for line in events))
+        self.assertFalse(any(12 <= int(line.split()[0]) < 75 and
+                             ("priority_attempt" in line or "priority_incoming" in line)
+                             for line in events))
+        self.assertIn("75 priority_incoming service=IAP2", events)
+
     def test_quiet_period_after_each_failure(self):
         events = self.replay([(IPHONE, "IAP2")], {}, 222, timed=True)
         calls = [int(line.split()[0]) for line in events if " priority_attempt " in line]

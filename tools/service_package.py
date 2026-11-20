@@ -64,6 +64,8 @@ def render_panel_version(html, version):
     placeholder = "data-plugin-version>—".encode()
     if html.count(placeholder) != 2:
         raise ValueError("Expected both panel version fields")
+    # Keep the readable template on disk and omit indentation before tags in the IMG.
+    html = re.sub(rb"(?m)^ +(?=<)", b"", html)
     return html.replace(placeholder, b"data-plugin-version>" + version.encode()).replace(
         b"?v=build", b"?v=" + version.encode()
     )

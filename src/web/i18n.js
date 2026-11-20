@@ -48,11 +48,20 @@ const i18n = (() => {
     'Usuń sparowanie: {name}': 'Forget pairing: {name}',
     'Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym telefonem.':
       'Forget pairing with {name}? This may end the active connection to this phone.',
-    'Usunięto sparowanie. Usuń adapter także w ustawieniach Bluetooth telefonu przed ponownym parowaniem.':
-      'Pairing removed. Also forget the adapter in your phone’s Bluetooth settings before pairing again.',
+    'Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.':
+      'Pairing removed. Forget Dextend in the old phone’s Bluetooth settings. On iPhone, also remove it under Settings → General → CarPlay.',
     'Bluetooth jest zajęty. Spróbuj ponownie.': 'Bluetooth is busy. Please try again.',
     'Nie udało się potwierdzić usunięcia telefonu. Odśwież listę.':
       'Could not confirm that the phone was removed. Refresh the list.',
+    'Dodaj telefon': 'Add phone',
+    'Aby dodać telefon, rozłącz aktywną projekcję. Na dwie minuty możesz wstrzymać automatyczne próby łączenia i wyszukać Dextend w ustawieniach Bluetooth telefonu.':
+      'Disconnect the active projection first. You can pause automatic connection attempts for two minutes and look for Dextend in the new phone’s Bluetooth settings.',
+    'Żądanie przyjęte. Otwórz Bluetooth w nowym telefonie, wybierz Dextend i potwierdź parowanie. Następnie odśwież listę.':
+      'Request received. Open Bluetooth on the new phone, select Dextend and confirm pairing. Then refresh the list.',
+    'Nie udało się włączyć parowania.': 'Could not request pairing.',
+    'Rejestr parowań Bluetooth jest niedostępny.': 'Bluetooth pairing records are unavailable.',
+    'Odśwież listę po uruchomieniu Bluetooth.': 'Refresh the list once Bluetooth is ready.',
+    'Usunięto sparowanie, ale zapis kolejności nie powiódł się.': 'Pairing was removed, but the phone order could not be saved.',
     Aktualizacja: 'Update',
     'Aktualizacja Dextend': 'Update Dextend',
     'Sprawdź najnowszą wersję i zainstaluj ją przez Wi-Fi.':
