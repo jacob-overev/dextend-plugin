@@ -286,6 +286,20 @@
         "NOTICE"
       ]
     },
+    "src/native/recovery-picture.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/sdl-control.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/native/service-key.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
