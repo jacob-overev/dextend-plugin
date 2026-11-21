@@ -49,8 +49,6 @@ if [ -n "${YAMAHA_AA_MODE:-}" ]; then
     export YAMAHA_IAP2_WIFI_ROUTER_TEST=0 YAMAHA_WIRELESS_VIDEO_WATCHDOG=0
     export YAMAHA_INPLACE_TRANSITIONS=0 YAMAHA_FAST_STARTUP_REFRESH=0
 fi
-waiting_default=/tmp/yamaha-sdl/waiting.h264
-[ "${YAMAHA_INPLACE_TRANSITIONS:-0}" != 1 ] || waiting_default=/tmp/yamaha-sdl/waiting-inplace.frames
 # PID lock survives stale files after a killed supervisor, without duplicate owners.
 if [ -f boot.pid ] && kill -0 "$(cat boot.pid)" 2>/dev/null; then exit 0; fi
 echo $$ >boot.pid
@@ -81,28 +79,7 @@ if [ "${YAMAHA_PHONE_AUTO:-0}" = 1 ]; then
 fi
 # Allow factory USB/radio initialization; neither worker waits for the other link.
 sleep "${YAMAHA_INIT_DELAY:-20}"
-if [ -z "${YAMAHA_WAITING_FRAME:-}" ] && [ "$waiting_default" = "$YAMAHA_RUNTIME/waiting.h264" ] &&
-    [ -x ./waiting-frame ]; then
-    firmware=
-    if [ -r /etc/software_version ]; then
-        read -r firmware </etc/software_version || true
-    fi
-    if [ "$firmware" = 2025.10.15.1127 ] && [ -s waiting-2025.10.15.1127.h264 ]; then
-        waiting_default=$YAMAHA_RUNTIME/waiting-2025.10.15.1127.h264
-    else
-        revision=$(timeout 2 /usr/sbin/riddleBoxCfg -g hardwareVer 2>/dev/null) || revision=
-        case "$revision" in *[A-Za-z]*[0-9]*) ;; *) revision= ;; esac
-        if ./waiting-frame waiting.h264 waiting-strip.bin waiting-font.bin \
-            "${revision:--}" "${firmware:--}" "$(cat waiting-version)" >waiting-live.h264.tmp &&
-            mv -f waiting-live.h264.tmp waiting-live.h264; then
-            waiting_default=$YAMAHA_RUNTIME/waiting-live.h264
-        else
-            rm -f waiting-live.h264.tmp
-            debug 'WAITING using packaged frame'
-        fi
-    fi
-fi
-export YAMAHA_WAITING_FRAME=${YAMAHA_WAITING_FRAME:-$waiting_default}
+export YAMAHA_WAITING_FRAME=${YAMAHA_WAITING_FRAME:-$YAMAHA_RUNTIME/waiting.h264}
 touch ccu-recover
 sh ./supervise-ccu.sh &
 ccu_worker=$!

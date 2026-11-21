@@ -25,12 +25,9 @@ BINS = (
     "bluetooth-autoconnect",
     "receiver-native",
     "phone-policy",
-    "waiting-frame",
     "updater-http",
     "service-key",
 )
-WAITING_FILES = ("waiting-strip.bin", "waiting-font.bin", "waiting-version")
-COMPACT_WAITING = "waiting-2025.10.15.1127.h264"
 
 
 def digest(data):
@@ -58,18 +55,11 @@ def package(userspace, module, waiting, output, version=None):
         members[name] = regular(userspace / name)
     members["yamaha_aoa.ko"] = regular(module)
     members["waiting.h264"] = regular(waiting)
-    members[COMPACT_WAITING] = regular(waiting.with_name(COMPACT_WAITING))
-    if any(not 0 < len(members[name]) <= 131072 for name in ("waiting.h264", COMPACT_WAITING)):
-        raise ValueError("Waiting frame must fit the 128 KiB bridge limit")
-    for name in WAITING_FILES:
-        members[name] = regular(waiting.with_name(name))
+    if members["waiting.h264"] != regular(ROOT / "src/assets/waiting.h264"):
+        raise ValueError("Unexpected waiting frame")
+    members["waiting-version"] = regular(waiting.with_name("waiting-version"))
     if members["waiting-version"] != (version + "\n").encode():
         raise ValueError("Waiting frame version does not match the package version")
-    if (
-        len(members["waiting-strip.bin"]) != 160 * 96 * 3 // 2
-        or len(members["waiting-font.bin"]) != 95 * 7 * 12
-    ):
-        raise ValueError("Unexpected waiting frame renderer inputs")
     for name in (
         "musl-COPYRIGHT.txt",
         "GCC-copyright.txt",

@@ -30,17 +30,16 @@ for name in receiver-native phone-policy; do
     "$cc" -static "$page_size" -Os -march=armv7-a -mthumb -ffunction-sections -fdata-sections \
         -Wl,--gc-sections -std=c11 -Wall -Wextra -Werror -o "$out/$name" "$src/src/native/$name.c"
 done
-"$cc" -static "$page_size" -Os -std=c11 -Wall -Wextra -Werror -o "$out/waiting-frame" "$src/src/native/waiting-frame.c"
 # Use the same ARMv7-A Thumb-2 target for the update verifier.
 "$cc" -static "$page_size" -Os -march=armv7-a -mthumb -std=c11 -ffunction-sections -fdata-sections -Wl,--gc-sections -Wall -Wextra -Werror \
     -I"$src/src/native/third-party/monocypher" -o "$out/updater-http" "$src/src/native/updater-http.c" \
     "$src/src/native/third-party/monocypher/monocypher.c" "$src/src/native/third-party/monocypher/monocypher-ed25519.c"
 "$cc" -static "$page_size" -Os -Wall -Wextra -Werror -o "$out/service-key" "$src/src/native/service-key.c"
-for name in service-key yamaha-sdl-live iphone-usb-role bluetooth-autoconnect receiver-native phone-policy waiting-frame updater-http; do
+for name in service-key yamaha-sdl-live iphone-usb-role bluetooth-autoconnect receiver-native phone-policy updater-http; do
     arm-linux-gnueabi-strip "$out/$name"
 done
 cp "$YAMAHA_MUSL_PREFIX/third-party/musl-COPYRIGHT.txt" "$YAMAHA_MUSL_PREFIX/third-party/GCC-copyright.txt" \
     "$YAMAHA_MUSL_PREFIX/third-party/GPL-3.txt" "$YAMAHA_MUSL_PREFIX/third-party/build-provenance.txt" "$out/third-party/"
 cp "$src/licenses/musl-ARM-memcpy-BSD-2-Clause.txt" "$out/third-party/"
-(cd "$out" && sha256sum service-key yamaha-sdl-live iphone-usb-role bluetooth-autoconnect receiver-native phone-policy waiting-frame updater-http >SHA256SUMS)
+(cd "$out" && sha256sum service-key yamaha-sdl-live iphone-usb-role bluetooth-autoconnect receiver-native phone-policy updater-http >SHA256SUMS)
 echo "Built ARM userspace in $out; this is not an installer."

@@ -96,7 +96,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-The waiting screen uses the approved `src/assets/waiting.png` and is encoded as one 640×360 H.264 frame. Both it and the IMG take the Dextend release number from the root `VERSION` file. At startup the plugin reads the firmware version from `/etc/software_version`. The optional hardware revision lookup with `riddleBoxCfg -g hardwareVer` needs validation on a physical adapter. A failed lookup or a value that does not fit is displayed as a dash. The fallback screen in the IMG includes the Dextend version even without device readings.
+The package copies the Yamaha-tested `src/assets/waiting.h264` frame unchanged (640 × 360, Baseline Level 2.2, 35,417 bytes) for every OEM firmware. The artwork contains the historical 0.33-alpha and OEM 2025.10.15.1127 labels. The panel reports the installed Dextend version.
 
 The package contains the LZMA runtime, coordinator and startup hook. Packaging refuses to overwrite the output directory and does not write flash or install the plugin. The [USB installation guide](../installation.md) covers installation on the adapter.
 

@@ -18,7 +18,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from check_licenses import OWN_LICENSE, validate
-from package import BINS, COMPACT_WAITING, package
+from package import BINS, package
 from service_package import render_panel_version
 
 
@@ -95,10 +95,7 @@ class LicensePackagingTests(unittest.TestCase):
             (userspace / "third-party/build-provenance.txt").write_text("fixture build only\n")
             module, waiting = root / "module.ko", root / "waiting.h264"
             module.write_bytes(b"fixture-module")
-            waiting.write_bytes(b"fixture-frame")
-            (root / COMPACT_WAITING).write_bytes(b"compact-fixture-frame")
-            (root / "waiting-strip.bin").write_bytes(bytes(160 * 96 * 3 // 2))
-            (root / "waiting-font.bin").write_bytes(bytes(95 * 7 * 12))
+            waiting.write_bytes((ROOT / "src/assets/waiting.h264").read_bytes())
             version_file = root / "waiting-version"
             version_file.write_text("fixture-version\n")
             with self.assertRaisesRegex(ValueError, "does not match"):
@@ -118,7 +115,8 @@ class LicensePackagingTests(unittest.TestCase):
             self.assertNotIn("test-unit.sh", members)
             self.assertNotIn("run_units.py", members)
             self.assertEqual(members["waiting-version"], b"fixture-version\n")
-            self.assertEqual(members[COMPACT_WAITING], b"compact-fixture-frame")
+            self.assertEqual([n for n in members if n.endswith(".h264")], ["waiting.h264"])
+            self.assertEqual(members["waiting.h264"], waiting.read_bytes())
             self.assertEqual(
                 members["web/index.html"].count(b"data-plugin-version>fixture-version"), 2
             )

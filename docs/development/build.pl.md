@@ -149,13 +149,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-Plansza korzysta z zaakceptowanego pliku `src/assets/waiting.png` i jest kodowana jako
-jedna klatka H.264 640×360. Numer Dextend pochodzi z głównego `VERSION`, tak
-samo jak numer IMG. Podczas startu dodatku firmware jest odczytywany z
-`/etc/software_version`, a odczyt rewizji przez `riddleBoxCfg -g hardwareVer`
-jest opcjonalny i wymaga sprawdzenia na fizycznym adapterze. Jeśli odczyt się
-nie powiedzie albo wartość nie pasuje do pola, na planszy pojawi się kreska.
-Plansza zapasowa w IMG zawiera numer Dextend także bez odczytów z urządzenia.
+Pakiet kopiuje bez zmian plik `src/assets/waiting.h264` sprawdzony na fizycznej Yamasze (640 × 360, Baseline Level 2.2, 35 417 bajtów). Wszystkie wersje OEM używają tej samej klatki. Numery w grafice pochodzą z próby 0.33-alpha z OEM 2025.10.15.1127. Aktualną wersję Dextend podaje panel.
 
 Paczka zawiera runtime LZMA, koordynator i hook startowy. Pakowanie nie
 nadpisuje katalogu wynikowego i nie wykonuje zapisu flash ani instalacji.

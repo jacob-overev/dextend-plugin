@@ -1,14 +1,8 @@
 {
   "pl": [
-    "Przycisk „Dodaj telefon” włącza wykrywalność Bluetooth i na 120 sekund wstrzymuje nowe próby łączenia z zapisanymi telefonami. W tym czasie można sparować kolejny telefon.",
-    "Po potwierdzonym usunięciu sparowania dongiel pomija poprzedni kanał Bluetooth tego telefonu. Można ponownie sparować ten sam telefon.",
-    "Zakładka parowania odświeża listę po powrocie do niej i zachowuje niezapisane zmiany. Osobne komunikaty informują o pustej liście i o chwilowej niedostępności rejestru Bluetooth.",
-    "Gdy dongiel pamięta sparowanie, ale nie zna platformy telefonu, najpierw próbuje rozpoznać usługę. Po niepowodzeniu w kolejnych turach tego telefonu próbuje bezpośrednio Android Auto i CarPlay, po czym wraca do rozpoznawania. O wyborze platformy decyduje odpowiedź telefonu."
+    "Wszystkie wersje firmware adaptera używają jednej planszy oczekiwania sprawdzonej na Yamasze. Numery widoczne na planszy pochodzą z próby 0.33-alpha. Aktualną wersję Dextend pokazuje panel."
   ],
   "en": [
-    "The Add phone button makes the adapter discoverable over Bluetooth and pauses new outgoing attempts to saved phones for 120 seconds, giving you time to pair another phone.",
-    "After confirming that a pairing has been removed, the adapter ignores the old Bluetooth channel for that phone. You can pair the same phone again.",
-    "The pairing tab refreshes the list when you return to it and preserves unsaved edits. Separate messages indicate an empty list and a temporarily unavailable Bluetooth pairing registry.",
-    "When a phone is paired but its platform is unknown, the adapter first tries service discovery. If that fails, it tries Android Auto and then CarPlay on the phone’s subsequent turns before returning to discovery. The phone’s response determines which platform starts."
+    "All adapter firmware versions use the same Yamaha-tested waiting screen. The version labels in the artwork come from the 0.33-alpha test. The panel shows the installed Dextend version."
   ]
 }

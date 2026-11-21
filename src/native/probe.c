@@ -2310,8 +2310,7 @@ int main(int argc, char **argv)
         marker("ccu-fd", "closed\n");
         const char *waiting = getenv("YAMAHA_WAITING_FRAME");
         if (!waiting)
-            waiting = inplace_transitions ? "/tmp/yamaha-sdl/waiting-inplace.frames"
-                                          : "/tmp/yamaha-sdl/waiting.h264";
+            waiting = "/tmp/yamaha-sdl/waiting.h264";
         waiting_frame = load_file(waiting, &waiting_size);
         waiting_clip = waiting_frame && waiting_size >= 8 && !memcmp(waiting_frame, "YCPAU001", 8);
         int valid =

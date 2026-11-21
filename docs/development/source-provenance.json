@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "a28ef1672de6ef18af76a1aba7a7698e93c7d2e36f5697262a54e7f8ad1746d6"
+      "current_sha256": "2d07d2e8d14a76fddb36eb13fd999e815c5bcfdf2ef32e6761f7c3b39e332437"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -105,7 +105,7 @@
       "path": "tools/build-waiting.py",
       "origin": "dongle-sdl/commercial/build-distribution-waiting.py",
       "import_sha256": "16ddbe19f9418c5f8b6601fab4dca0fefd629ee9e20bf15a4ba0bcab433e5ef4",
-      "current_sha256": "8ac5c7dbe5f53eeda7aff9e3447489038ce566415061019f464df119d0bbf3f3"
+      "current_sha256": "20058a5cd5e6eeae1f2bf1fdc8deeba0590c8fbafdf837115d0c52d982005537"
     },
     {
       "path": "licenses/Lato-OFL-1.1.txt",
@@ -123,7 +123,7 @@
       "path": "src/runtime/boot-live.sh",
       "origin": "verified-native-rc2-runtime:boot-live.sh",
       "import_sha256": "34131e764fef0426dd14fdcdcc6e6a1fbf1017502a6ab969553e7db0c55f25c3",
-      "current_sha256": "c98d6a4de516e6832065b9713bcc8af1596ce555ec348587ff975607c2c9e4c5"
+      "current_sha256": "a1919b0d0d642eb58595760172d24269e15f54786b5795f9ce488e7933c856ee"
     },
     {
       "path": "src/runtime/iap2-wifi-test-step.sh",
@@ -208,6 +208,12 @@
       "origin": "native-clean-rc2 generated custom_init.sh (digest placeholders only)",
       "import_sha256": "db90131b2ec8f155f842fed8fe1b67f029573477ec4de68c1a6616695d23672b",
       "current_sha256": "2f1f8cd354a59aba1513f39980974d53fe03513521ff52d4e3e78087d9ac3a53"
+    },
+    {
+      "path": "src/assets/waiting.h264",
+      "origin": "0.33-alpha Yamaha-verified waiting-2025.10.15.1127.h264",
+      "import_sha256": "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd",
+      "current_sha256": "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd"
     }
   ]
 }
