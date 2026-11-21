@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "015df4965eadd8fdcc9d6a8ef0281065d3cfc199d69efdee4cf77c6f379f6c28"
+      "current_sha256": "a28ef1672de6ef18af76a1aba7a7698e93c7d2e36f5697262a54e7f8ad1746d6"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -63,7 +63,7 @@
       "path": "tests/test_recovery.py",
       "origin": "dongle-sdl/test_recovery.py",
       "import_sha256": "c9b49797027724643e30989a4f68d33a87c9ad12652595da9568255589c218fd",
-      "current_sha256": "94b4a8789a50f31f488eed1a9bb692c2c1b224a83c895054db3c05c33588b70e",
+      "current_sha256": "6c6e4f38a5ff2357bf18b5aa9d41c8ceb0d29c8482c2f89adf5eb96d35a21b82",
       "merged_sources": [
         {
           "path": "tests/test_video_ack_guard.py",
@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "dfbbcac5609cce3e378eca5e4f3c1ec432520b87e22d4356b31e9e04e88922db"
+      "current_sha256": "725c48f0d10558b57be4108db81700f4b4f87823bd4058fb8e137b6f24243b9b"
     },
     {
       "path": "tools/build-musl.sh",

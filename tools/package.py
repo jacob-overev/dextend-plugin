@@ -92,6 +92,10 @@ def package(userspace, module, waiting, output, version=None):
         b"GPL sources: src/aoa/ at the matching distribution tag.\n"
     )
     file_map = json.loads(regular(ROOT / "licenses/file-map.json"))
+    # The source repository retains every test's license. Host-only tests must
+    # not consume the adapter's one-MiB unpacked runtime budget.
+    file_map["files"] = {name: record for name, record in file_map["files"].items()
+                         if not name.startswith("tests/")}
     members["licenses/source-file-map.json"] = json.dumps(file_map, separators=(",", ":")).encode()
     members["licenses/Lato-OFL-1.1.txt"] = regular(ROOT / "licenses/Lato-OFL-1.1.txt")
     members["licenses/DejaVu-Bitstream-Vera.txt"] = regular(

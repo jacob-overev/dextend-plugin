@@ -21,6 +21,11 @@ case "$out" in /*) ;; *)
     exit 2
     ;;
 esac
+if [ -e "$out" ] || [ -L "$out" ]; then
+    echo 'Output already exists' >&2
+    exit 2
+fi
+sh "$root/tools/test-unit.sh"
 mkdir "$out"
 aoa=$root/src/aoa
 sh "$aoa/build-module.sh" "$out/module"

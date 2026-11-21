@@ -48,11 +48,19 @@ class Rig:
             env["YAMAHA_RUNTIME"] = str(self.root)
         env.pop("YAMAHA_CCU_STATE", None)
         env.update(overrides)
+        log_offset = self.log.stat().st_size if self.log.exists() else 0
         self.process = subprocess.Popen(
             [os.environ["YAMAHA_PROBE_CMD"], str(self.device), "--live", str(self.log), "0"],
             env=env,
         )
-        wait_for(self.path.exists)
+        # bind() creates the path before listen() can accept the first phone.
+        # The bridge writes this milestone after listen() succeeds.
+        try:
+            wait_for(lambda: self.log.exists() and
+                     b"CARPLAY_IPC_LISTEN path=" in self.log.read_bytes()[log_offset:])
+        except AssertionError:
+            self.close()
+            raise
 
     def phone(self):
         self.source = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

@@ -279,6 +279,68 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("Status: 200", self.post(payload))
         self.assertFalse(lock.exists())
 
+    def test_all_preferences_and_partial_orders_with_an_unidentified_bond(self):
+        from itertools import permutations
+
+        # The Android, iPhone and unidentified phone arrive in a different
+        # order from the fallback address tie-break.
+        services = {A: "AAP", B: "IAP2", C: "AUTO"}
+        (self.root / "tmp/bluetooth/services").write_text(f"{B} IAP2\n{A} AAP\n")
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        keys.write_text("".join(f"{peer} fixture\n" for peer in (C, B, A)))
+        for preferred, groups in [
+            ("none", [(A, B, C)]),
+            ("carplay", [(B,), (A,), (C,)]),
+            ("android-auto", [(A,), (B,), (C,)]),
+        ]:
+            for length in range(4):
+                for order in permutations((A, B, C), length):
+                    with self.subTest(preferred=preferred, order=order):
+                        result = self.post(dict(schema=1, preferred=preferred, order=order))
+                        self.assertIn("Status: 200", result)
+                        ranked = [*order, *sorted(set(services) - set(order))]
+                        expected = [p for group in groups for p in ranked if p in group]
+                        self.assertEqual(self.run_cli("--candidates").splitlines(),
+                                         [f"{p} {services[p]}" for p in expected])
+                        self.assertEqual([d["id"] for d in self.get()["devices"]], expected)
+                        chosen = "carplay" if expected.index(B) < expected.index(A) else "aa-wireless"
+                        self.assertEqual(self.run_cli("--choose", A, B).strip(), chosen)
+
+    def test_full_bond_registry_and_overflow_have_distinct_write_permissions(self):
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        peers = [f"02:00:00:00:00:{n:02X}" for n in range(1, 34)]
+        keys.write_text("".join(f"{peer} synthetic\n" for peer in peers[:32]))
+        order = peers[31::-1]
+        policy = dict(schema=1, preferred="none", order=order)
+        self.assertIn("Status: 200", self.post(policy))
+        self.assertEqual([d["id"] for d in self.get()["devices"]], order)
+        with keys.open("a") as f:
+            f.write(f"{peers[-1]} fixture\n")
+        self.assertFalse(self.get()["registryReady"])
+        self.assertIn("Status: 503", self.post(dict(policy, order=[])))
+        self.assertEqual([d["id"] for d in self.get()["devices"]], order)
+
+    def test_geometry_boundaries_and_fallback_after_interrupted_save(self):
+        self.env["QUERY_STRING"] = "view=aa-video"
+        default = self.get()["defaultGeometry"]
+        config = self.root / "etc/yamaha-sdl/aa-video.conf"
+        for i, (low, high) in enumerate([(2, 800), (2, 480), (0, 798),
+                                         (0, 798), (0, 478), (0, 478)]):
+            for value in (low - 2, low, low + 1, high - 1, high, high + 2):
+                with self.subTest(field=i, value=value):
+                    geometry = [640, 360, 0, 0, 0, 0]
+                    geometry[i] = value
+                    before = self.get()["geometry"]
+                    valid = value in (low, high)
+                    self.assertIn("Status: 200" if valid else "Status: 400", self.post(geometry))
+                    self.assertEqual(self.get()["geometry"], geometry if valid else before)
+        for data in (b"", b" " * 128, b"[2,2,0,0,0,0]\0", b"[2,2,0,0,0,0]x",
+                     b"[02,2,0,0,0,0]", b"[2,2,0,0,0]", b"[2,2,0,0,0,0,0]"):
+            with self.subTest(data=data):
+                config.write_bytes(data)
+                self.assertEqual(self.get()["geometry"], default)
+                self.assertEqual(config.read_bytes(), data)
+
     def test_manual_order_with_no_platform_preference(self):
         result = self.post({"schema": 1, "preferred": "none", "order": [C, B]})
         self.assertIn("Status: 200", result)

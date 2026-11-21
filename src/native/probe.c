@@ -1977,7 +1977,7 @@ static void auto_phone_tick(uint64_t now)
         return;
     ssize_t n = read(fd, value, sizeof(value) - 1);
     close(fd);
-    if (n <= 0 || n == (ssize_t)sizeof(value) - 1)
+    if (n <= 0 || n == (ssize_t)sizeof(value) - 1 || memchr(value, '\0', (size_t)n))
         return;
     unsigned mode = 0;
     if (!strcmp(value, "carplay\n"))

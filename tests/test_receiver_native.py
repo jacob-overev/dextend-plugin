@@ -91,6 +91,44 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0)
         self.assertEqual(run.stdout, before.replace(b'"BtAudio" : 0', b'"BtAudio" : 1'))
 
+    def test_each_subset_of_android_fields_and_unrelated_oem_values(self):
+        from itertools import combinations
+
+        patched = {"AndroidAutoWidth": 624, "AndroidAutoHeight": 352,
+                   "KnobMode": 0, "ScreenDPI": 120}
+        for length in range(len(patched) + 1):
+            for keys in combinations(patched, length):
+                with self.subTest(keys=keys):
+                    source = {"BtAudio": 0, "AndroidWorkMode": 4, "nested": dict.fromkeys(patched, 7)}
+                    source.update(dict.fromkeys(keys, 1234))
+                    run = subprocess.run([self.binary, "aa"], input=json.dumps(source).encode(),
+                                         capture_output=True, check=True)
+                    self.assertEqual(json.loads(run.stdout), {**source, **patched})
+                    again = subprocess.run([self.binary, "aa"], input=run.stdout,
+                                           capture_output=True, check=True)
+                    self.assertEqual(again.stdout, run.stdout)
+
+    def test_each_mode_refuses_partial_edits_on_bad_field_types(self):
+        modes = {"aa": ["AndroidAutoWidth", "AndroidAutoHeight", "KnobMode", "ScreenDPI"],
+                 "auto": ["AndroidWorkMode"], "": ["BtAudio"]}
+        for mode, keys in modes.items():
+            args = [self.binary, mode] if mode else [self.binary]
+            for key in keys:
+                for value in (None, True, {}, [], "640", -1, 1.5):
+                    with self.subTest(mode=mode, key=key, value=value):
+                        run = subprocess.run(args, input=json.dumps({key: value}).encode(),
+                                             capture_output=True)
+                        self.assertEqual((run.returncode, run.stdout), (2, b""))
+
+    def test_exact_input_size_limit_preserves_whitespace(self):
+        base = b'{"BtAudio":0}'
+        for size in (65535, 65536, 65537):
+            with self.subTest(size=size):
+                data = base.ljust(size)
+                run = self.run_config(data)
+                self.assertEqual(run.returncode, 0 if size <= 65536 else 2)
+                self.assertEqual(run.stdout, data.replace(b":0", b":1") if size <= 65536 else b"")
+
     def test_insert_and_idempotence(self):
         for data in [b"{}", b'{ "nested":{"BtAudio":0} }\n', b'{"BtAudio":1}']:
             first = self.run_config(data)

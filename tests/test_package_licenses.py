@@ -114,6 +114,9 @@ class LicensePackagingTests(unittest.TestCase):
                 )
             ) as archive:
                 members = {m.name: archive.extractfile(m).read() for m in archive.getmembers()}
+            self.assertFalse(any(n.startswith(("tests/", "tools/")) for n in members))
+            self.assertNotIn("test-unit.sh", members)
+            self.assertNotIn("run_units.py", members)
             self.assertEqual(members["waiting-version"], b"fixture-version\n")
             self.assertEqual(members[COMPACT_WAITING], b"compact-fixture-frame")
             self.assertEqual(
@@ -133,10 +136,12 @@ class LicensePackagingTests(unittest.TestCase):
             own_scope = manifest["license_scope"]["own_programs_scripts_and_waiting_art"]
             self.assertEqual(members[own_scope["license_text"]], (ROOT / "LICENSE").read_bytes())
             self.assertEqual(members[own_scope["notice"]], (ROOT / "NOTICE").read_bytes())
-            self.assertEqual(
-                json.loads(members["licenses/source-file-map.json"]),
-                json.loads((ROOT / "licenses/file-map.json").read_bytes()),
-            )
+            packed_map = json.loads(members["licenses/source-file-map.json"])
+            source_map = json.loads((ROOT / "licenses/file-map.json").read_bytes())
+            expected_files = {name: record for name, record in source_map["files"].items()
+                              if not name.startswith("tests/")}
+            self.assertEqual(packed_map, {**source_map, "files": expected_files})
+            self.assertIn("tests/run_units.py", source_map["files"])
             for p in (ROOT / "src/runtime").glob("*.sh"):
                 self.assertEqual(members[p.name], p.read_bytes())
             for name, digest in manifest["members"].items():

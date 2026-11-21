@@ -223,6 +223,36 @@ class RadioConfigTests(unittest.TestCase):
                     self.assertEqual(restored.returncode, 0, restored.stderr)
                     self.assertEqual(restored.stdout, raw)
 
+    def test_restore_merges_every_owned_field_combination_with_later_oem_edits(self):
+        from itertools import product
+
+        owned = ("CustomWifiName", "CustomBluetoothName")
+        for present in product((False, True), repeat=2):
+            original = {"channel": 1, "details": {"CustomWifiName": "nested"}, "legacy": True}
+            original.update({k: k + "-original" for k, exists in zip(owned, present) if exists})
+            raw = json.dumps(original, indent=2).encode() + b"\n"
+            applied = self.patch(["awk"], raw)
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            for change in ("added", "removed", "replaced", "nested"):
+                with self.subTest(present=present, change=change):
+                    current = json.loads(applied.stdout)
+                    if change == "added":
+                        current["user"] = [1, {"channel": 11}]
+                    elif change == "removed":
+                        del current["legacy"]
+                    elif change == "replaced":
+                        current["channel"] = 11
+                    else:
+                        current["details"]["CustomWifiName"] = "edited"
+                    run = self.patch(["awk"], json.dumps(current).encode(), raw)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    expected = {k: v for k, v in current.items() if k not in owned}
+                    expected.update({k: original[k] for k in owned if k in original})
+                    self.assertEqual(json.loads(run.stdout), expected)
+                    repeat = self.patch(["awk"], run.stdout, raw)
+                    self.assertEqual(repeat.returncode, 0, repeat.stderr)
+                    self.assertEqual(json.loads(repeat.stdout), expected)
+
     def test_malformed_json_refused_without_output(self):
         cases = [
             b"",
@@ -304,18 +334,21 @@ class TransactionTests(unittest.TestCase):
         # Run exact OEM doUpdate(), but replace disk-copy work with an observable
         # stub. The OEM extractor and ARM decoder are NOT executed by this test.
         oem_updater = OEM_ROOT / "script/update_box.sh"
-        if getattr(self, "release_image", None) is not None:
-            oem = "#!/bin/sh\n# Synthetic OEM updater for the release image check.\n"
-        elif oem_updater.is_file():
+        oem = "#!/bin/sh\n# Synthetic OEM updater for the release image check.\n"
+        if getattr(self, "release_image", None) is None and oem_updater.is_file():
             oem = oem_updater.read_text()
-        else:
-            self.skipTest("set DEXTEND_OEM_TEST_ROOT to the OEM fixture tree")
-        self.oem_functions = oem.split("\nif [ -e /etc/box_product_type ]; then\n")[0]
         self.write("script/update_box.sh", oem.encode())
         self.write(
             "script/quickly_update.sh", b"#!/bin/sh\ntouch /tmp/oem-copy-ran\nexit 0\n", 0o755
         )
         self.write("script/start_main_service.sh", b"fixture OEM service\n")
+
+    @property
+    def oem_functions(self):
+        source = OEM_ROOT / "script/update_box.sh"
+        if not source.is_file():
+            self.skipTest("set DEXTEND_OEM_TEST_ROOT to exercise the OEM controller")
+        return source.read_text().split("\nif [ -e /etc/box_product_type ]; then\n")[0]
 
     def write(self, name, data, mode=0o600):
         p = self.root / name
@@ -597,22 +630,30 @@ class TransactionTests(unittest.TestCase):
         self.assert_rejected_unchanged("INVALID_RADIO_NAMES")
 
     def test_radio_interrupted_write_keeps_baseline_for_restore(self):
+        self.write("etc/.custom_wifi_name", b"original SSID", 0o640)
+        self.write("etc/.custom_bluetooth_name", b"original BT", 0o600)
         before = self.snapshot()
-        self.package("install")
-        self.write(
-            "fail-radio-mv",
-            b'#!/bin/sh\ncase "$*" in */etc/bluetooth_name) exit 1;; esac\nexec /usr/bin/busybox mv "$@"\n',
-            0o755,
-        )
-        run = self.run_sandbox(
-            "sh /tmp/update/tmp/once.sh", [(self.root / "fail-radio-mv", "/usr/bin/mv")]
-        )
-        self.assertNotEqual(run.returncode, 0)
-        self.assertIn("RADIO_BT_RENAME_FAILED", self.result())
-        self.assertTrue((self.root / "etc/yamaha-sdl/usb-v1/radio/SHA256SUMS").exists())
-        _, run = self.apply("restore-oem")
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.snapshot(), before)
+        fields = [("riddle.conf", "RIDDLE"), ("hostapd.conf", "HOSTAPD"),
+                  ("wifi_name", "WIFI"), ("bluetooth_name", "BT"),
+                  (".custom_wifi_name", "CUSTOM_WIFI"), (".custom_bluetooth_name", "CUSTOM_BT")]
+        for mode in ("install", "restore-oem"):
+            for name, label in fields:
+                with self.subTest(mode=mode, file=name):
+                    if mode == "restore-oem":
+                        _, install = self.apply("install")
+                        self.assertEqual(install.returncode, 0, install.stderr)
+                    self.package(mode)
+                    self.write("fail-radio-mv", (
+                        '#!/bin/sh\ncase "$*" in */etc/' + name + ') exit 1;; esac\n'
+                        'exec /usr/bin/busybox mv "$@"\n').encode(), 0o755)
+                    run = self.run_sandbox("sh /tmp/update/tmp/once.sh",
+                                           [(self.root / "fail-radio-mv", "/usr/bin/mv")])
+                    self.assertNotEqual(run.returncode, 0)
+                    self.assertIn("RADIO_" + label + "_RENAME_FAILED", self.result())
+                    self.assertTrue((self.root / "etc/yamaha-sdl/usb-v1/radio/SHA256SUMS").exists())
+                    _, retry = self.apply("restore-oem")
+                    self.assertEqual(retry.returncode, 0, retry.stderr)
+                    self.assertEqual(self.snapshot(), before)
 
     def private_bus_fixture(
         self, executable="/usr/sbin/dbus-daemon", namespace="mnt:[private]", complete=True
@@ -895,6 +936,7 @@ exec /usr/bin/busybox {command} "$@"
         self.assertEqual(list((self.root / "mnt/UPAN").glob(".dextend-result.*")), [])
 
     @unittest.skipUnless(shutil.which("qemu-arm"), "needs qemu-arm")
+    @unittest.skipUnless((OEM_ROOT / "bin/busybox").is_file(), "requires OEM BusyBox")
     def test_report_with_actual_oem_busybox_utilities(self):
         self.package("probe")
         wrappers = []
@@ -1151,6 +1193,7 @@ exec /usr/bin/busybox {command} "$@"
         self.assertIn("result=PREPARED_FOR_BOOT", self.result())
         self.assertEqual((self.root / "etc/yamaha-sdl/usb-v1/active").read_text().strip(), ident)
 
+    @unittest.skipUnless((OEM_ROOT / "script/quickly_update.sh").is_file(), "requires OEM copy scripts")
     def test_real_oem_copy_does_not_double_count_consumed_payload(self):
         self.service_payload = b"x" * 900000
         ident = self.package("install", service=True)
@@ -2040,6 +2083,7 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertEqual(before, self.snapshot())
 
     @unittest.skipUnless(shutil.which("qemu-arm"), "needs qemu-arm")
+    @unittest.skipUnless((OEM_ROOT / "bin/busybox").is_file(), "requires OEM BusyBox")
     def test_backup_with_actual_target_busybox_tar(self):
         oem = OEM_ROOT
         self.write(

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://127.0.0.1"
 
 
-class UpdaterTests(unittest.TestCase):
+class VerifierFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
@@ -57,6 +57,46 @@ class UpdaterTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
+class ManifestTests(VerifierFixture):
+    def verify(self, content):
+        manifest = self.root / "manifest"
+        manifest.write_bytes(content)
+        return subprocess.run([self.binary, "--verify", manifest], check=False).returncode
+
+    def signed(self, data, key=None):
+        signature = (key or self.key).sign(data)
+        return data + signature.hex().encode() + b"\n"
+
+    def test_signed_envelope_boundaries(self):
+        # The verifier reads at most 512 bytes. Field validation is a separate API step.
+        for length, valid in ((1, True), (2, True), (381, True), (382, True), (383, False)):
+            with self.subTest(length=length):
+                data = b"m" * (length - 1) + b"\n"
+                self.assertEqual(self.verify(self.signed(data)), 0 if valid else 1)
+
+    def test_signer_and_encoding(self):
+        data = b"version=1.4-beta\n"
+        valid = self.signed(data)
+        self.assertEqual(self.verify(valid), 0)
+        self.assertEqual(self.verify(data + valid[len(data):].upper()), 0)
+        for variant in (b"", data, valid[:-1], valid + b"\n", self.signed(data.rstrip()),
+                        data + b"z" + valid[len(data) + 1:], self.signed(data, Ed25519PrivateKey.generate())):
+            with self.subTest(variant=variant[:32], length=len(variant)):
+                self.assertEqual(self.verify(variant), 1)
+
+    def test_each_manifest_field_is_authenticated(self):
+        fields = [b"DEXTEND-IMG-1", b"1.4-beta", b"202611210001", b"1048576", b"a" * 64]
+        data = b"\n".join(fields) + b"\n"
+        signature_line = self.signed(data)[len(data):]
+        self.assertEqual(self.verify(data + signature_line), 0)
+        for index in range(len(fields)):
+            with self.subTest(field=index):
+                edited = fields.copy()
+                edited[index] += b"0"
+                self.assertEqual(self.verify(b"\n".join(edited) + b"\n" + signature_line), 1)
+
+
+class UpdaterTests(VerifierFixture):
     def setUp(self):
         self.work = tempfile.TemporaryDirectory()
         self.w = Path(self.work.name)

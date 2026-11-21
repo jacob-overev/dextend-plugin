@@ -2,7 +2,7 @@
 
 Dodatek budujemy lokalnie, bez połączenia z adapterem. Wyniki zapisujemy w nowym
 katalogu poza repozytorium.
-Wymagane: Python 3.11+, OpenSSL, BusyBox, bwrap, GCC dla hosta, make, curl,
+Wymagane: Python 3.11+ z biblioteką `cryptography`, Node.js 18.15+, OpenSSL, BusyBox, bwrap, GCC dla hosta z ASan i UBSan, make, curl,
 tar, QEMU user (qemu-arm), OpenSSH client, binutils ARM soft-float,
 `arm-linux-gnueabi-gcc`, FFmpeg z libx264, fontconfig, Pillow i DejaVu Sans Mono Bold.
 Moduł wymaga ARM GCC **4.9.4**.
@@ -83,6 +83,10 @@ python3 tests/test_usb_packages.py --check-release-img /absolute/path/to/A15W_Up
 ```
 
 ## Testy na hoście
+
+`build-release.sh` uruchamia `sh tools/test-unit.sh` przed utworzeniem katalogu wynikowego i kompilacją na ARM. Błąd lub pominięcie obowiązkowego przypadku zatrzymuje budowę. Ten sam etap można uruchomić osobno z katalogu głównego repozytorium. Testy korzystają z tymczasowych kluczy, danych przykładowych i programów dla hosta. Można je wykonać bez plików OEM, klucza wydania i podłączonego adaptera. Programy testowe pozostają na hoście.
+
+Pełny zestaw z emulacją CCU i próbami integracyjnymi instalatora uruchamiamy poleceniem
 
 ```sh
 sh tools/test.sh
