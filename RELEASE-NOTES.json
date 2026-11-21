@@ -1,14 +1,14 @@
 {
   "pl": [
-    "Po włączeniu zapłonu dongiel automatycznie próbuje połączyć się z pierwszym telefonem na liście priorytetów.",
-    "Gdy telefon nie odpowiada, dongiel przechodzi do kolejnego. Po przejściu listy wraca na jej początek, stopniowo wydłużając odstępy między próbami dla tego samego telefonu.",
-    "CarPlay szybciej reaguje na połączenie Bluetooth z iPhone’em. Android Auto dostaje więcej czasu, gdy telefon już odpowiedział przez Bluetooth.",
-    "Podczas aktywnej sesji dongiel wstrzymuje próby łączenia z innymi telefonami. Po rozłączeniu znów szuka telefonu według priorytetu."
+    "Przycisk „Dodaj telefon” włącza wykrywalność Bluetooth i na 120 sekund wstrzymuje nowe próby łączenia z zapisanymi telefonami. W tym czasie można sparować kolejny telefon.",
+    "Po potwierdzonym usunięciu sparowania dongiel pomija poprzedni kanał Bluetooth tego telefonu. Można ponownie sparować ten sam telefon.",
+    "Zakładka parowania odświeża listę po powrocie do niej i zachowuje niezapisane zmiany. Osobne komunikaty informują o pustej liście i o chwilowej niedostępności rejestru Bluetooth.",
+    "Gdy dongiel pamięta sparowanie, ale nie zna platformy telefonu, najpierw próbuje rozpoznać usługę. Po niepowodzeniu w kolejnych turach tego telefonu próbuje bezpośrednio Android Auto i CarPlay, po czym wraca do rozpoznawania. O wyborze platformy decyduje odpowiedź telefonu."
   ],
   "en": [
-    "When the ignition comes on, the adapter automatically tries the first phone in the priority list.",
-    "If a phone does not respond, the adapter tries the next one. It returns to the top of the list after each round and gradually waits longer between retries for the same phone.",
-    "CarPlay responds sooner when the iPhone opens its Bluetooth channel. Android Auto gets more time to connect once the phone responds over Bluetooth.",
-    "While a session is active, the adapter pauses attempts to connect to other phones. After disconnection, it resumes in priority order."
+    "The Add phone button makes the adapter discoverable over Bluetooth and pauses new outgoing attempts to saved phones for 120 seconds, giving you time to pair another phone.",
+    "After confirming that a pairing has been removed, the adapter ignores the old Bluetooth channel for that phone. You can pair the same phone again.",
+    "The pairing tab refreshes the list when you return to it and preserves unsaved edits. Separate messages indicate an empty list and a temporarily unavailable Bluetooth pairing registry.",
+    "When a phone is paired but its platform is unknown, the adapter first tries service discovery. If that fails, it tries Android Auto and then CarPlay on the phone’s subsequent turns before returning to discovery. The phone’s response determines which platform starts."
   ]
 }
