@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from test_recovery import Rig, wait_for
-from test_probe import frame
+from test_probe import frame, read_frame
 from test_live import packet
 
 
@@ -24,6 +24,20 @@ def read_exact(sock, size):
         assert part
         data += part
     return data
+
+
+def phone_readable_during_projection(rig, phone, timeout):
+    # A live display keeps reading the waiting card while the phone is idle.
+    deadline = time.monotonic() + timeout
+    while (remaining := deadline - time.monotonic()) > 0:
+        ready, _, _ = select.select([phone, rig.master], [], [], remaining)
+        if phone in ready:
+            return True
+        if rig.master in ready:
+            header, _ = read_frame(rig.master)
+            if header[1:3] == bytes([0, 0]):
+                os.write(rig.master, frame(header[0] >> 4, 0, 0, 255, header[3]))
+    return False
 
 
 ENCODED_AA = subprocess.check_output(
@@ -168,7 +182,7 @@ os.environ.pop("YAMAHA_AA_RFCOMM_PATH")
 for initial_control in (501, 3):
     with tempfile.TemporaryDirectory() as tmp:
         card = Path(tmp) / "waiting.h264"
-        card.write_bytes(b"\x00\x00\x00\x01\x65waiting")
+        card.write_bytes(Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes())
         rig = Rig(tmp, markers=True, YAMAHA_AA_MODE="usb", YAMAHA_WAITING_FRAME=str(card),
                   YAMAHA_SMOOTH_TRANSITIONS="1")
         try:
@@ -187,9 +201,10 @@ for initial_control in (501, 3):
                     response = read_exact(peer, 28)
                     assert struct.unpack_from("<3I", response, 16) == (4, 12, 12)
                     peer.sendall(packet(9, struct.pack("<3I", 4, 12, 501)))
-                    assert not select.select([peer], [], [], 2.2)[0]
+                    assert not phone_readable_during_projection(rig, peer, 2.2)
                     picture = packet(9, struct.pack("<II", len(ENCODED_AA), 1) + ENCODED_AA)
                     peer.sendall(picture)
+                    assert phone_readable_during_projection(rig, peer, 5)
                     read_exact(peer, 28)  # The waiting card hands off on a fresh IDR.
                     peer.sendall(picture)
                     rig.until(lambda h, p: h[1:3] == bytes([11, 4]))
@@ -205,8 +220,14 @@ for initial_control in (501, 3):
                     peer.sendall(picture)
                     wait_for(lambda: "STARTUP_REFRESH_IDR" in (Path(tmp) / "projection-events").read_text())
                     assert rig.log.read_text().count("AA_STARTUP_REFRESH queued=1") == 1
+                    peer.shutdown(socket.SHUT_RDWR)
+                    rig.until(lambda h, p: h[1:3] == bytes([11, 4]))
+                    os.write(rig.master, frame(4, 0, 11, 5, 1))
+                    rig.video_start()
+                    first = rig.until(lambda h, p: h[:3] == bytes([0x41, 11, 0]))
+                    assert first == card.read_bytes()
                 else:
-                    assert not select.select([peer], [], [], 2.2)[0]
+                    assert not phone_readable_during_projection(rig, peer, 2.2)
         finally:
             rig.close()
 print("OK: one startup focus request gated by CCU, explicit yield stays in background")

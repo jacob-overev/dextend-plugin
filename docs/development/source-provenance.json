@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "a8bcecc2c1f2f256b556b3c02ee5ec99ef7f35a1e9572916839e0832828d59f1"
+      "current_sha256": "6db8a848c88d23030403797c6d7ac0d1b0228d74bee421ef826aaa95de130541"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -63,7 +63,7 @@
       "path": "tests/test_recovery.py",
       "origin": "dongle-sdl/test_recovery.py",
       "import_sha256": "c9b49797027724643e30989a4f68d33a87c9ad12652595da9568255589c218fd",
-      "current_sha256": "6c6e4f38a5ff2357bf18b5aa9d41c8ceb0d29c8482c2f89adf5eb96d35a21b82",
+      "current_sha256": "cc87eb150acc6a52f2b03c1f37123799263b3e840250ad8ab15cecef5a448b2d",
       "merged_sources": [
         {
           "path": "tests/test_video_ack_guard.py",
@@ -135,7 +135,7 @@
       "path": "src/runtime/prepare-aoa-independent.sh",
       "origin": "verified-native-rc2-runtime:prepare-aoa-independent.sh",
       "import_sha256": "de616d9d82a675d34aa8eea85874204ada0345f102316b1a260e08a26aab9de5",
-      "current_sha256": "8ee43b5bb4fedda60cf47e81e9d17e660667886fc3af57e3192c9d681dc87d25"
+      "current_sha256": "c5fe7efc8c35f3b55b503f186266ed0b50887f07163b319b2f29b544aa12fdd5"
     },
     {
       "path": "src/runtime/restart-live-carplay.sh",
@@ -159,7 +159,7 @@
       "path": "src/runtime/supervise-ccu.sh",
       "origin": "verified-native-rc2-runtime:supervise-ccu.sh",
       "import_sha256": "968d39d1f1dd88c8e64c68cecd8f2a3244b5d58ae48a43b36b283ec9784eda3f",
-      "current_sha256": "d0a416c342f403136a924db43db47fa854af03f348e5d721b5e416edda14088e"
+      "current_sha256": "1066cd33e9a698b998c1fd3f265fc85d4c872d66cd7738422cfea549534ac2b6"
     },
     {
       "path": "src/runtime/supervise-phone.sh",

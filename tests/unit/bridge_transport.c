@@ -62,10 +62,45 @@ static void test_ccu_configuration_and_deadlines(void)
     assert(link_fd == -1);
     unmark("ccu-preparing");
     connection_tick();
-    assert(link_fd >= 0);
+    assert(link_fd >= 0 && modern_start && tx_head);
+    assert(tx_head->data[0] == 0x10);
+    struct sdl_tags offer = {0};
+    assert(sdl_read_tags(tx_head->data + 8, tx_head->size - 8, &offer));
+    assert(offer.version && !strcmp(offer.version, "5.3.0"));
     marker("ccu-preparing", "1");
     connection_tick();
     assert(link_fd == -1 && !marked("ccu-recover"));
+}
+
+static void test_video_guard_after_focus_resume(void)
+{
+    link_fd = open("/dev/null", O_RDWR);
+    assert(link_fd >= 0);
+    registered = video_guard = video_ack = video_requested = 1;
+    session = 1;
+    version = 4;
+    video_guard_sent = video_guard_written = 4;
+    last_video_ack_progress = last_ccu_rx = now_ms;
+    now_ms += 9000;
+    connection_tick();
+    assert(!video_ending && !guard_restarts);
+    const char json[] = "{\"hmiLevel\":\"LIMITED\",\"videoStreamingState\":\"STREAMABLE\"}";
+    unsigned char rpc[sizeof(json) + 12] = {0};
+    put32(rpc, (2U << 28) | 32768);
+    put32(rpc + 8, sizeof(json) - 1);
+    memcpy(rpc + 12, json, sizeof(json) - 1);
+    log_rpc(rpc, sizeof(json) + 11);
+    assert(video_allowed && !hmi_full && video_ack);
+    now_ms += 7999;
+    last_ccu_rx = now_ms;
+    connection_tick();
+    assert(video_ack && !video_ending && !guard_restarts);
+    now_ms++;
+    connection_tick();
+    assert(!video_ack && video_ending && guard_restarts == 1 && registered);
+    assert(tx_tail && tx_tail->data[1] == 11 && tx_tail->data[2] == 4);
+    clear_tx();
+    close(link_fd);
 }
 
 static void test_phone_phase_and_heartbeat(void)
@@ -118,6 +153,41 @@ static void test_sdl_reads_and_shutdown_hash(void)
     close(pair[1]);
     assert(read_pending(0) == -1);
     close(pair[0]);
+}
+
+static void test_late_rpc_replies(void)
+{
+    link_fd = open("/dev/null", O_RDWR);
+    version = 5;
+    session = registered = video_ack = 1;
+    unsigned char control[] = {0x50,7,3,1, 0,0,0,0, 0,0,0,0};
+    process_frame(control, sizeof control);
+    control[2] = 5;
+    process_frame(control, sizeof control);
+    unsigned char reply[] = {0x10,0,0,1, 0,0,0,1, 0,0,0,2, '{','}'};
+    log_rpc(reply, sizeof reply);
+    reply[3] = 2;
+    log_rpc(reply, sizeof reply);
+    assert(registered && video_ack && !ccu_failed && !tx_head && !end_rpc_ack);
+    close(link_fd);
+}
+
+static void test_v5_shutdown_hash(void)
+{
+    link_fd = open("/dev/null", O_RDWR);
+    version = 5;
+    session = 8;
+    v5_hash = 0x87654321U;
+    assert(!end_service(11) && !end_service(7));
+    struct tx_item *video = tx_head, *rpc = tx_tail;
+    assert(video && rpc && video->next == rpc && video->size == 12);
+    assert(video->data[1] == 11 && rpc->data[1] == 7);
+    assert(be32(video->data + 8) == v5_hash && be32(rpc->data + 8) == v5_hash);
+    struct sdl_tags tags = {0};
+    assert(sdl_read_tags(rpc->data + 12, rpc->size - 12, &tags));
+    assert(tags.has_hash && tags.hash == v5_hash);
+    clear_tx();
+    close(link_fd);
 }
 
 static void test_aa_link_and_disconnect(void)
@@ -267,7 +337,7 @@ static struct ipc_client *start_aa_picture(unsigned mode)
     aa_peer = "02:00:00:00:00:AB";
     assert(!aa_start(phone, 1) && aa_first_picture_pending);
     phone->out_used = 0; /* OEM consumed LinkParam. */
-    registered = hmi_full = video_ack = 1;
+    registered = hmi_full = video_allowed = video_ack = 1;
     session = 7;
     picture(predictive, sizeof(predictive));
     assert(!live_synced && aa_first_picture_pending && !startup_refresh_at);
@@ -616,6 +686,82 @@ static void test_recover_and_send_new_picture(void)
     close(link_fd);
 }
 
+static void test_video_start_retry_budget(void)
+{
+    unsigned char refused[] = {0x40,11,3,1, 0,0,0,0, 0,0,0,0};
+    link_fd = open("/dev/null", O_RDWR);
+    version = 4;
+    session = registered = video_allowed = 1;
+    for (unsigned i = 1; i <= 3; i++) {
+        maybe_start_video();
+        assert(video_requested && tx_tail && tx_tail->data[2] == 1);
+        clear_tx();
+        process_frame(refused, sizeof refused);
+        assert(!video_requested && video_start_failures == i);
+        now_ms += 2000;
+    }
+    maybe_start_video();
+    assert(!video_requested && !tx_head && !ccu_failed && registered);
+    const char json[] = "{\"hmiLevel\":\"LIMITED\"}";
+    unsigned char rpc[12 + sizeof(json)] = {0};
+    put32(rpc, (2U << 28) | 32768);
+    put32(rpc + 8, sizeof(json) - 1);
+    memcpy(rpc + 12, json, sizeof(json) - 1);
+    video_allowed = 0;
+    log_rpc(rpc, sizeof(rpc) - 1);
+    assert(video_requested && video_start_failures == 0);
+    clear_tx();
+    close(link_fd);
+}
+
+static void test_large_video_and_backpressure(void)
+{
+    static unsigned char picture[160 * 1024];
+    link_fd = open("/dev/null", O_RDWR);
+    version = 5;
+    session = 1;
+    video_mtu = 1024;
+    assert(!send_frame(5, 0, 0, 0, 1, NULL, 0));
+    assert(!send_video(picture, sizeof picture));
+    struct tx_item *item = tx_tail;
+    assert(item->data[0] == 0x52 && be32(item->data + 12) == sizeof picture);
+    assert(be32(item->data + 16) == 160);
+    for (unsigned i = 0; i < 160; i++) {
+        unsigned char *part = item->data + 20 + i * (12 + 1024);
+        assert(part[0] == 0x53 && part[2] == (i == 159 ? 0 : i + 1));
+        assert(be32(part + 4) == 1024 && !memcmp(part + 12, picture + i * 1024, 1024));
+    }
+    assert(!send_video(picture, sizeof picture) && !send_video(picture, sizeof picture));
+    live_synced = 1;
+    assert(send_video(picture, sizeof picture) == 1);
+    assert(!live_synced && !ccu_failed && tx_head && tx_head == tx_tail && !tx_head->video);
+    clear_tx();
+    close(link_fd);
+}
+
+static void test_cumulative_video_credit(void)
+{
+    unsigned char ack[16] = {0x40,11,254,1, 0,0,0,4};
+    version = 4;
+    session = video_ack = video_guard = 1;
+    video_guard_sent = video_guard_written = 5;
+    const uint32_t numbers[] = {UINT32_MAX - 1, UINT32_MAX - 1, 0, UINT32_MAX, 42, 1};
+    const unsigned credits[] = {1, 1, 3, 3, 3, 4};
+    for (unsigned i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
+        put32(ack + 12, numbers[i]);
+        process_frame(ack, sizeof ack);
+        assert(video_guard_acked == credits[i]);
+    }
+    put32(ack + 4, 0);
+    process_frame(ack, 12);
+    assert(video_guard_acked == 5);
+    version = 5;
+    ack[0] = 0x50;
+    video_guard_sent = video_guard_written = 6;
+    process_frame(ack, 12);
+    assert(video_guard_acked == 5 && !uses_video_acks());
+}
+
 static void test_clip_boundaries(void)
 {
     unsigned char clip[26] = {0};
@@ -637,8 +783,9 @@ static void test_clip_boundaries(void)
 int main(void)
 {
     const struct { const char *dir; void (*run)(void); } cases[] = {
+        {"rejected-video", test_video_start_retry_budget}, {"large-video", test_large_video_and_backpressure}, {"numeric-credit", test_cumulative_video_credit},
         {"configuration", test_ccu_configuration_and_deadlines}, {"heartbeat", test_phone_phase_and_heartbeat},
-        {"sdl", test_sdl_reads_and_shutdown_hash}, {"aa", test_aa_link_and_disconnect},
+        {"credits", test_video_guard_after_focus_resume}, {"sdl", test_sdl_reads_and_shutdown_hash}, {"v5-end", test_v5_shutdown_hash}, {"late-rpc", test_late_rpc_replies}, {"aa", test_aa_link_and_disconnect},
         {"ipc", test_listen_and_phone_registration}, {"rpc", test_diagnostic_rpc_and_performance_counters},
         {"video", test_aa_focus_controls_queued_video}, {"signal", test_signal_stops_transport},
         {"usb-refresh", test_usb_refresh}, {"wifi-refresh", test_wireless_refresh},

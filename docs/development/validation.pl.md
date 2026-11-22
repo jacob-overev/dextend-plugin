@@ -6,6 +6,16 @@ Nowy przypadek można dodać jako `tests/unit/test_*.py`, program `tests/unit/*.
 
 W głównym katalogu repozytorium uruchamiamy `sh tools/test.sh`. Zestaw sprawdza most protokołu, wybór telefonu, odzyskiwanie połączenia, transakcje instalatora i ABI sterownika. Część testów instalatora wymaga zewnętrznych plików OEM (`DEXTEND_OEM_TEST_ROOT`). W wynikach uwzględniamy pominięte testy. Po zmianach pakowania lub wycofania [sprawdzamy też gotowy IMG](build.pl.md).
 
+### Próby 1.9-beta z klientem i hostem SDL
+
+Bazą był lokalny kandydat 1.8-beta, commit `8b8e834`. Testy mostu obejmują siedem wersji protokołu po USB (2, 3, 4 oraz 5.0–5.3), wieloramkową rejestrację, H.264 podzielony według MTU, zmianę okna HMI i obsługę odmowy projekcji. Pięć powtórzeń macierzy objęło również odmowę wideo w odpowiedzi rejestracyjnej, udostępnienie wyłącznie transportu dodatkowego, sprzeczny format i sprzeczny rozmiar w odpowiedzi na start wideo.
+
+Program ARM pracował pod QEMU. Referencyjny SDL Core 8.2.0 z profilem przycisków Yamahy odbierał H.264 od symulowanego telefonu przez wejście produkcyjne `--live`, dekodował obraz, przekazywał przycisk i wznawiał projekcję przy v4 i v5.3. Do próby v5 stanowisko odmówiło wyłącznie pierwszego, starszego żądania startu. Negocjację kolejnej próby prowadził Core. Profil HMI tej próby zgłaszał obsługę RAW/H.264. W osobnej sesji bez tej możliwości most powstrzymał wysyłkę wideo. Na ponownie użytym stanowisku Core zwrócił także błąd „Buttons component does not respond”. Próby z nowo uruchomionym hostem potwierdziły obsługę przycisku dla obu wersji.
+
+W pięciu sesjach v4, po siedem zmian stanu okna, porównano przesyłaną planszę bajt po bajcie. Testy C wywołały 78 z 82 funkcji mostu. Łącznie z próbami klienta na pseudoterminalu wywołały wszystkie 82 funkcje i wykonały 1753 z 2208 linii (79,4%, GCC `--coverage -O0`). Sprzętowy wynik 1.9-beta dla LYWW20 i LYWW24 pozostaje otwarty, w szczególności wybudzenie dekodera i odzyskanie obrazu bez wyłączania zapłonu.
+
+W podpisanym obrazie `202611220007` program ARM przesłał do referencyjnego Core 39 zdekodowanych klatek w v4 i 38 w v5.3. W obu próbach stanowisko potwierdziło odebranie przycisku oraz nowe klatki po powrocie do nawigacji. Liczby klatek zależą od momentu zakończenia próby. Przed budową przeszło 213 metod testowych Pythona obejmujących 803 warianty parametryczne, a osobny zestaw emulatora zaliczył 42 testy. Ogólny zestaw hosta pominął 12 przypadków zależnych m.in. od przestrzeni montowań i gotowych artefaktów. Budowa osobno wykonała wszystkie 26 testów usług oraz 9 prób instalacji i odtworzenia OEM z końcowego IMG. W osobnej symulacji aktualizacji z 1.8-beta pozostały oba sparowania Bluetooth. Instalator wyzerował ręczny priorytet telefonu, który można było ponownie zapisać. Ponowna instalacja rozpoznała ten sam obraz, a deinstalacja przywróciła OEM.
+
 ### Pokrycie mostu w 1.8-beta
 
 Testy jednostkowe C wywołały wszystkie 64 funkcje w `probe.c` i wykonały 1190 z 1823 linii (65,3%, GCC `--coverage -O0`). Test kolejki Android Auto odbiera przez lokalne gniazdo z małym buforem cały strumień poleceń i sprawdza, czy po poleceniach przycisków przychodzi dokładnie jedna prośba o klatkę. Osobne przypadki sprawdzają granicę 27 i 28 wolnych bajtów, opróżnienie kolejki, Home, rozłączenie telefonu i oddanie ekranu.

@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Jeśli po starcie Android Auto kolejka poleceń jest pełna, dongiel zachowuje prośbę o świeżą klatkę obrazu i wysyła ją raz, gdy zwolni się miejsce. Polecenia przycisków zachowują kolejność. Rozłączenie telefonu, oddanie ekranu lub ręczne odświeżenie przyciskiem Home anuluje oczekującą prośbę."
+    "Projekcja USB respektuje zgodę licznika na wideo. Dongiel negocjuje profil SDL i rozmiar pakietów, składa wieloramkowe odpowiedzi i odzyskuje obraz przy utracie potwierdzeń. Zachowuje planszę oczekiwania i jednorazowe odświeżenie Android Auto."
   ],
   "en": [
-    "If the command queue is full when Android Auto starts, the adapter keeps the request for a fresh video frame and sends it once space becomes available. Button commands stay in order. Disconnecting the phone, giving up video focus or refreshing with Home cancels the pending request."
+    "USB projection follows the display’s video permission. The adapter negotiates SDL video and packet sizes, reassembles multi-frame replies and recovers stalled video. The waiting screen and one-time Android Auto refresh are retained."
   ]
 }

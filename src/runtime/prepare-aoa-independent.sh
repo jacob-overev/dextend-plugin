@@ -66,8 +66,13 @@ if [ ! -e /dev/yamaha_aoa ]; then
 fi
 # An unplugged CCU needs only to reconnect; do not churn the module while idle.
 count=0
+last_state=
 while [ "$count" -lt 45 ]; do
     state=$(cat /sys/class/misc/yamaha_aoa/state)
+    if [ "$state" != "$last_state" ]; then
+        diag "enumeration state=$state elapsed_seconds=$count"
+        last_state=$state
+    fi
     if [ "$state" = CONFIGURED ]; then
         echo 'AOA_INDEPENDENT READY'
         exit 0

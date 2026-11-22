@@ -421,6 +421,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         fi
     fi
     if [ -n "$child" ] && [ "$mode" != carplay ] && [ -f phone-restart ]; then
+        if [ "$(cat phone-restart)" = display_geometry_changed ]; then reconfigure=1; fi
         if [ "$reconfigure" = 0 ] && [ "$mode" = aa-wireless ] &&
             [ "$was_ready" = 0 ] && [ -n "$peer" ]; then
             finish_slot receiver_failed

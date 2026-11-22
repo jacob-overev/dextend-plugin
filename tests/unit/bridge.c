@@ -58,17 +58,19 @@ static void test_input_mapping(void)
 
 static void test_video_start_prerequisites(void)
 {
-    for (unsigned flags = 0; flags < 64; flags++) {
+    for (unsigned flags = 0; flags < 128; flags++) {
         registered = !!(flags & 1);
         hmi_full = !!(flags & 2);
         video_ending = !!(flags & 4);
         ending_rpc = !!(flags & 8);
         video_retry_at = flags & 16 ? UINT64_MAX : 0;
         video_requested = !!(flags & 32);
+        video_allowed = !!(flags & 64);
+        buttons_requested = 0;
         maybe_start_video();
-        if (flags == 3) {
+        if (flags == 65 || flags == 67) {
             assert(tx_tail && tx_tail->data[1] == 11 && tx_tail->data[2] == 1);
-            assert(video_requested && buttons_requested);
+            assert(video_requested && buttons_requested == hmi_full);
         } else {
             assert(!tx_head);
         }
@@ -175,12 +177,14 @@ static void test_guard(unsigned mode, unsigned capacity)
     video_guard = 1;
     session = 7;
     video_ending = 0;
+    video_requested = 1;
+    video_ack = 0;
     control(11, 2, session);
     for (unsigned i = 0; i < capacity; i++) {
         assert(!send_video(frame, sizeof(frame)));
         assert(video_guard_sent == i + 1);
     }
-    assert(!send_video(frame, sizeof(frame)));
+    assert(send_video(frame, sizeof(frame)) == 1);
     assert(video_guard_blocked && video_guard_sent == capacity);
     control(11, 254, session); /* No packet has been written yet. */
     assert(video_guard_acked == 0);
@@ -239,12 +243,13 @@ static void test_video_service_transitions(void)
 {
     session = 9;
     for (unsigned info = 2; info <= 6; info++) {
-        video_requested = video_ack = 1;
+        video_requested = 1;
+        video_ack = info >= 4;
         video_retry_at = 0;
         video_ending = info >= 4;
         ccu_failed = 0;
         control(11, info, 8);
-        assert(!ccu_failed && video_retry_at == 0 && video_ack && !tx_head);
+        assert(!ccu_failed && video_retry_at == 0 && video_ack == (info >= 4) && !tx_head);
         control(11, info, 9);
         if (info == 2) {
             assert(video_ack && !video_retry_at);
@@ -376,6 +381,8 @@ static void test_wireless_watchdog_clock_boundaries(void)
     wireless_source_tick(9000);
     assert(carplay_ready && !source_probe_at && !marked("phone-restart"));
     marker("phone-mode", "wireless\n");
+    video_allowed = video_ack = 1;
+    video_ending = aa_mode = 0;
     wireless_source_tick(2999);
     assert(!source_probe_at);
     wireless_source_tick(3000);

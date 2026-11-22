@@ -6,6 +6,16 @@ Add a case under `tests/unit/` as `test_*.py`, a C program (`*.c`) or a panel te
 
 We run `sh tools/test.sh` from the repository root. The suite covers the protocol bridge, phone selection, recovery, installer transactions and driver ABI. Some installer tests need an external OEM fixture tree (`DEXTEND_OEM_TEST_ROOT`). When we report results, we list any skipped tests. For changes to packaging or rollback, we also [test the finished IMG](build.md).
 
+### SDL client and host tests for 1.9-beta
+
+The build starts from local 1.8-beta commit `8b8e834`. The bridge tests exercise seven USB protocol versions (2, 3, 4 and 5.0–5.3), multipart registration, MTU-based H.264 fragmentation, HMI window changes and video refusal. Five passes included secondary-transport-only video, explicit HMI refusal, an incompatible video format and a conflicting size returned in the video start acknowledgement.
+
+The ARM bridge ran under QEMU. SDL Core 8.2.0 with the Yamaha button fixture decoded H.264 from a simulated phone through the production `--live` entry point, delivered a button press and resumed projection in v4 and v5.3. For v5 the relay refused the first legacy start request. Core handled the next negotiation with an HMI fixture advertising RAW/H.264. Another session with video explicitly unavailable stayed connected without video. A reused bench also returned “Buttons component does not respond”. Both protocol versions delivered the button on fresh hosts.
+
+Five v4 sessions exercised seven window transitions each and checked the waiting picture byte for byte. C fixtures called 78 of 82 bridge functions. Together with PTY sessions they called all 82 and executed 1753 of 2208 lines (79.4%, GCC `--coverage -O0`). Physical 1.9-beta tests on LYWW20 and LYWW24 remain open, particularly decoder wake and recovery without an ignition cycle.
+
+In signed build `202611220007`, Core decoded 39 frames with v4 and 38 with v5.3 from the extracted ARM bridge. Both runs delivered a button press and decoded frames after navigation resumed. Frame counts depend on when the test exits. The pre-build gate passed 213 Python test methods with 803 parameterized examples. The emulator passed 42 tests. The general host suite skipped 12 cases that require facilities such as mount namespaces or built artifacts. The release build separately passed all 26 service tests and nine installation and OEM restoration tests with the finished image. A separate simulated update from 1.8-beta retained both Bluetooth bonds, reset manual phone priority and accepted a new priority. Reinstallation detected the existing build, and removal restored the OEM setup.
+
 ### 1.8-beta bridge coverage
 
 The pre-build C tests called all 64 functions in `probe.c` and executed 1190 of 1823 lines (65.3%, GCC `--coverage -O0`). The Android Auto queue test uses a local socket with a small send buffer and checks the complete command stream, including a single refresh after the queued button events. Separate cases exercise the 27- and 28-byte boundaries, a drained queue, Home, a phone disconnect and loss of video focus.
