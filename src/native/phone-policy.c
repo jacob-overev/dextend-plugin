@@ -566,10 +566,18 @@ int main(int argc, char **argv)
         char token[65];
         return csrf(token, 1) ? 2 : 0;
     }
-    if (argc == 2 && !strcmp(argv[1], "--candidates")) {
+    if (argc == 3 && !strcmp(argv[1], "--card-name")) {
+        struct phone *phone = find(argv[2], 0);
+        if (phone) {
+            for (const unsigned char *c = (const unsigned char *)phone->name; *c; ++c)
+                putchar(*c < 32 || *c == 127 ? ' ' : *c);
+        }
+        return 0;
+    }
+    if (argc == 2 && (!strcmp(argv[1], "--candidates") || !strcmp(argv[1], "--card-candidates"))) {
         for (unsigned i = 0; i < count; i++)
             printf("%s %s\n", phones[i].id, *phones[i].service ? phones[i].service : "AUTO");
-        return 0;
+        return !registry_ready && !strcmp(argv[1], "--card-candidates") ? 3 : 0;
     }
     if (argc == 4 && !strcmp(argv[1], "--choose")) {
         if (!address(argv[2]) || !address(argv[3]))

@@ -34,6 +34,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             debug 'STAGE PHONE_ABSENT'
         fi
         started=0
+        rm -f card-wired
         retry_at=0
         backoff=1
         good_since=0
@@ -89,15 +90,22 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     debug "wired_receiver_start trigger=$trigger"
     sh ./restart-live-carplay.sh >/dev/null 2>&1 &
     child=$!
+    wired_code=0
     if wait "$child"; then
         debug 'STAGE PHONE_RECEIVERS_STARTED'
     else
+        wired_code=303
         debug "RECOVERY PHONE start failed retry_seconds=$backoff"
     fi
     child=
     read -r uptime rest </proc/uptime
     started=${uptime%%.*}
     retry_at=$((started + backoff))
+    if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
+        due=$((started + 30))
+        [ "$wired_code" = 0 ] || due=$retry_at
+        printf '%s %s\n' "$due" "$wired_code" >card-wired.new && mv -f card-wired.new card-wired || :
+    fi
     [ "$backoff" -ge 32 ] || backoff=$((backoff * 2))
     [ "$backoff" -le 32 ] || backoff=32
 done

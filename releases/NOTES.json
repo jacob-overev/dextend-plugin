@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Projekcja USB respektuje zgodę licznika na wideo. Dongiel negocjuje profil SDL i rozmiar pakietów, składa wieloramkowe odpowiedzi i odzyskuje obraz przy utracie potwierdzeń. Zachowuje planszę oczekiwania i jednorazowe odświeżenie Android Auto."
+    "Lokalny kandydat z dynamiczną planszą oczekiwania. Pierwszy obraz sesji i procedury przekazania projekcji pochodzą z 1.9-beta. Próba na motocyklu pozostaje otwarta."
   ],
   "en": [
-    "USB projection follows the display’s video permission. The adapter negotiates SDL video and packet sizes, reassembles multi-frame replies and recovers stalled video. The waiting screen and one-time Android Auto refresh are retained."
+    "Local candidate with a dynamic waiting screen. The initial picture and projection handover retain the 1.9-beta behaviour. Physical validation is pending."
   ]
 }

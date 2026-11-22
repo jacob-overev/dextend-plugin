@@ -23,6 +23,7 @@ BINS = (
     "wpa_supplicant",
     "dropbearmulti",
 )
+CARD_FILES = {"card-paint", "card.yuv", "card.font"}
 REQUIRED = set(BINS) | {
     "debug-api",
     "authorized_keys",
@@ -89,7 +90,7 @@ def verify_service(payload, version=None):
                 raise ValueError("Unsafe service member")
             files[entry.name] = t.extractfile(entry).read()
     if not REQUIRED <= files.keys() or any(
-        n not in REQUIRED | {"phone-policy", "recovery.sh"}
+        n not in REQUIRED | CARD_FILES | {"phone-policy", "recovery.sh"}
         and not n.startswith(("licenses/", "web/", "restore/"))
         for n in files
     ):
@@ -117,6 +118,16 @@ def verify_service(payload, version=None):
         data = files[n]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
             raise ValueError("Service executable must be ARM little-endian")
+    if CARD_FILES & files.keys():
+        if (
+            not CARD_FILES <= files.keys()
+            or len(files["card.yuv"]) != 640 * 168 * 3 // 2
+            or len(files["card.font"]) != 3 * 115 * 513
+        ):
+            raise ValueError("Incomplete card renderer")
+        data = files["card-paint"]
+        if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
+            raise ValueError("Card executable must be ARM little-endian")
     if "phone-policy" in files:
         data = files["phone-policy"]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
@@ -158,6 +169,10 @@ def package(dependencies, api, output, userspace):
             if p.is_file()
         }
     )
+    files["licenses/Barlow-OFL.txt"] = (ROOT / "licenses/Barlow-OFL.txt").read_bytes()
+    files["card-paint"] = (userspace / "card-paint").read_bytes()
+    for asset in ("card.yuv", "card.font"):
+        files[asset] = (ROOT / "src/assets" / asset).read_bytes()
     files["debug-api"] = api.read_bytes()
     files["service-key"] = (userspace / "service-key").read_bytes()
     files["phone-policy"] = (userspace / "phone-policy").read_bytes()
@@ -209,6 +224,7 @@ def package(dependencies, api, output, userspace):
                 if n.endswith(".sh")
                 or n
                 in (
+                    "card-paint",
                     "debug-api",
                     "wpa_supplicant",
                     "dropbearmulti",

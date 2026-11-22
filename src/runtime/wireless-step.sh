@@ -72,11 +72,17 @@ rm -f phone-trigger
 # Repair missing services only. Never cycle a healthy AP: SSH can use it too.
 [ -e /sys/class/net/wlan0 ] || {
     debug 'RECOVERY WIRELESS wlan0 unavailable'
+    if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
+        printf '%s 105\n' "$((now+5))" >card-radio.new && mv -f card-radio.new card-radio || :
+    fi
     echo "$((now + 5))" >wireless-retry
     exit 0
 }
 [ -e /sys/class/bluetooth/hci0 ] || {
     debug 'RECOVERY WIRELESS hci0 unavailable'
+    if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
+        printf '%s 104\n' "$((now+5))" >card-radio.new && mv -f card-radio.new card-radio || :
+    fi
     echo "$((now + 5))" >wireless-retry
     exit 0
 }

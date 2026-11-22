@@ -128,6 +128,13 @@
         "NOTICE"
       ]
     },
+    "docs/development/plansza-dynamiczna.pl.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "docs/development/source-provenance.json": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -161,6 +168,12 @@
       "notices": [
         "LICENSE",
         "NOTICE"
+      ]
+    },
+    "licenses/Barlow-OFL.txt": {
+      "license": "license-text",
+      "notices": [
+        "licenses/Barlow-OFL.txt"
       ]
     },
     "licenses/DejaVu-Bitstream-Vera.txt": {
@@ -202,6 +215,19 @@
       ]
     },
     "packaging/native-boot.sh.in": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/card.font": {
+      "license": "OFL-1.1",
+      "notices": [
+        "licenses/Barlow-OFL.txt"
+      ]
+    },
+    "src/assets/card.yuv": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -279,6 +305,34 @@
       ]
     },
     "src/native/bluetooth-autoconnect.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-encode.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-paint.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-vlc.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-worker.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -717,6 +771,20 @@
         "NOTICE"
       ]
     },
+    "tests/test_card_codec.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/test_card_transport.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "tests/test_diagnostic_usb.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -829,6 +897,20 @@
         "NOTICE"
       ]
     },
+    "tests/unit/card_painter.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/card_worker.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "tests/unit/fixtures.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -921,6 +1003,13 @@
       ]
     },
     "tests/unit/usb_role.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tools/build-card-art.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",

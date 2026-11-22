@@ -1,0 +1,162 @@
+"""Decode the actual renderer output for every message, including Unicode and long metadata."""
+
+import os
+import re
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+ASSETS = Path(os.environ["CARD_TEST_ASSETS"])
+REFERENCE = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
+W, H = 640, 360
+FRAME = W * H * 3 // 2
+
+
+def decode(stream):
+    return subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-xerror",
+            "-threads",
+            "1",
+            "-f",
+            "h264",
+            "-i",
+            "-",
+            "-threads",
+            "1",
+            "-vsync",
+            "0",
+            "-pix_fmt",
+            "yuv420p",
+            "-f",
+            "rawvideo",
+            "-",
+        ],
+        input=stream,
+        capture_output=True,
+        check=True,
+    ).stdout
+
+
+def units(stream):
+    return re.split(rb"\x00\x00(?:\x00)?\x01", stream)[1:]
+
+
+def verify():
+    reference_units = units(REFERENCE)
+    reference = decode(REFERENCE)
+    pictures, rasters = [], []
+    cases = [
+        (s, 0, "waiting", 0)
+        for s in (
+            "empty",
+            "idle",
+            "start",
+            "first",
+            "dial",
+            "incoming",
+            "channel",
+            "negotiate",
+            "wifi",
+            "wifi_retry",
+            "image",
+            "usb",
+            "wired",
+            "pair",
+            "silent",
+            "geometry",
+            "receiver",
+        )
+    ]
+    codes = [
+        101,
+        102,
+        103,
+        104,
+        105,
+        110,
+        111,
+        112,
+        113,
+        200,
+        201,
+        202,
+        210,
+        211,
+        212,
+        301,
+        302,
+        303,
+        401,
+        402,
+        403,
+        501,
+        502,
+        503,
+        504,
+        505,
+        506,
+        900,
+        999,
+    ]
+    cases += [("failure", code, "waiting", 0) for code in codes]
+    cases += [("image", 0, focus, 0) for focus in ("image", "background", "resume")]
+    cases += [("dial", 0, "waiting", 90)]
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "waiting.h264").write_bytes(REFERENCE)
+        (work / "waiting-version").write_text("1.10-beta")
+        (work / "card-revision").write_text("CPC200-0123456789012")
+        start = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+        for i, (state, code, focus, age) in enumerate(cases):
+            deadline = start + 200 if i % 3 else start - 1
+            name = ("WŁączony 📱 " * 12) if i % 2 else "Łucja"
+            platform = ("IAP2", "AAP", "AUTO")[i % 3]
+            (work / "card-state").write_text(
+                f"{start - age} {state} {platform} {deadline} 2 8 {code}\n{name}\n"
+            )
+            args = [ASSETS / "card-paint", ASSETS, work, focus]
+            au = subprocess.check_output(args)
+            nal = units(au)
+            assert [v[0] & 31 for v in nal] == [9, 7, 8, 6, 5, 5, 5, 5]
+            assert nal[:6] == reference_units[:6]
+            assert len(au) <= 40000, (state, code, len(au))
+            pictures.append(au)
+            rasters.append(subprocess.check_output(args + ["--yuv"]))
+        (work / "card-state").unlink()
+        assert len(decode(subprocess.check_output(args))) == FRAME
+        for broken in (
+            b"missing fields\n",
+            b"0 dial AAP 1 2 3 0\ntruncated",
+            b"0 idle NONE 0 0 0 0\n\nextra",
+        ):
+            (work / "card-state").write_bytes(broken)
+            proc = subprocess.run(args, capture_output=True)
+            assert proc.returncode and not proc.stdout
+        (work / "card-state").unlink()
+        for payload in (b"", REFERENCE[:-1], REFERENCE + b"0"):
+            (work / "waiting.h264").write_bytes(payload)
+            proc = subprocess.run(args, capture_output=True)
+            assert proc.returncode and not proc.stdout
+    actual = decode(b"".join(pictures))
+    assert len(actual) == FRAME * len(pictures)
+    for i, expected in enumerate(rasters):
+        y = actual[i * FRAME : i * FRAME + W * H]
+        assert y[: W * 192] == reference[: W * 192], cases[i]
+        # Lettering and countdown must survive the codec, including the fine antialiasing.
+        # A one-second transition between the two independent renders may change a digit.
+        errors = [abs(a - b) for a, b in zip(y[W * 192 :], expected[W * 192 : W * H])]
+        assert sum(errors) < len(errors) * 3 and sum(e > 35 for e in errors) < 450, (
+            cases[i]
+        )
+    print(
+        f"{len(cases)} decoded cards, {min(map(len, pictures))}–{max(map(len, pictures))} bytes; reference header, upper pixels and lower luma checked."
+    )
+
+
+if __name__ == "__main__":
+    verify()

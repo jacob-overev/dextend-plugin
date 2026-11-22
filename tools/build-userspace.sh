@@ -42,4 +42,7 @@ cp "$YAMAHA_MUSL_PREFIX/third-party/musl-COPYRIGHT.txt" "$YAMAHA_MUSL_PREFIX/thi
     "$YAMAHA_MUSL_PREFIX/third-party/GPL-3.txt" "$YAMAHA_MUSL_PREFIX/third-party/build-provenance.txt" "$out/third-party/"
 cp "$src/licenses/musl-ARM-memcpy-BSD-2-Clause.txt" "$out/third-party/"
 (cd "$out" && sha256sum service-key yamaha-sdl-live iphone-usb-role bluetooth-autoconnect receiver-native phone-policy updater-http >SHA256SUMS)
+"$cc" -static "$page_size" -Os -march=armv7-a -mthumb -std=c11 -Wall -Wextra -Werror \
+    -o "$out/card-paint" "$src/src/native/card-paint.c"
+arm-linux-gnueabi-strip "$out/card-paint"
 echo "Built ARM userspace in $out; this is not an installer."

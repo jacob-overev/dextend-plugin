@@ -1,0 +1,96 @@
+/* Dextend | Developed by Overev. Exercise the production access-unit gate. */
+#define main probe_program
+#include "../../src/native/probe.c"
+#undef main
+#include <assert.h>
+static void complete(const unsigned char *frame, size_t n, unsigned long now)
+{
+    for (int i = 0; i < 500 && card.result; i++) {
+        usleep(1000);
+        card_tick(now, ".", ".", "waiting", frame, n);
+    }
+    assert(!card.result && card.pid == 0);
+}
+
+static void worker_lifecycle(const unsigned char *frame, size_t n)
+{
+    FILE *file = fopen("fixture.h264", "wb");
+    assert(file && fwrite(frame, 1, n, file) == n && !fclose(file));
+    FILE *script = fopen("card-paint", "w");
+    assert(script && fputs("#!/bin/sh\nexec cat fixture.h264\n", script) >= 0 && !fclose(script));
+    assert(!chmod("card-paint", 0700));
+    marker("card-state", "100 dial AAP 110 1 2 0\nTelefon\n");
+    card_tick(1000, ".", ".", "waiting", frame, n);
+    assert(card.pid > 0);
+    complete(frame, n, 1010);
+    assert(card.size == n && !memcmp(card.frame, frame, n));
+    card_tick(1999, ".", ".", "waiting", frame, n);
+    assert(!card.result); /* The renderer is rate-limited even on a fast host. */
+    card_tick(2000, ".", ".", "waiting", frame, n);
+    marker("card-state", "102 dial IAP2 112 2 2 0\nInny telefon\n");
+    complete(frame, n, 2010);
+    assert(card.size == n); /* Late result discarded, complete prior frame retained. */
+    assert(!truncate("fixture.h264", 256));
+    card_tick(3000, ".", ".", "waiting", frame, n);
+    complete(frame, n, 3010);
+    assert(!card.size && card.disabled);
+    card.disabled = 0;
+    script = fopen("card-paint", "w");
+    assert(script && fputs("#!/bin/sh\nexec sleep 30\n", script) >= 0 && !fclose(script));
+    card_tick(4000, ".", ".", "waiting", frame, n);
+    assert(card.pid > 0);
+    card_tick(9000, ".", ".", "waiting", frame, n);
+    for (int i = 0; i < 500 && card.pid; i++) {
+        usleep(1000);
+        card_reap();
+    }
+    assert(!card.pid && !card.result && !card.size);
+    card_tick(15000, ".", ".", "waiting", frame, n);
+    assert(card.pid > 0);
+    invalidate_video();
+    for (int i = 0; i < 500 && card.pid; i++) {
+        usleep(1000);
+        card_reap();
+    }
+    assert(!card.pid && !card.size);
+    unlink("card-state");
+    char key[480];
+    assert(card_key(".", "waiting", key, sizeof key) && !strcmp(key, "waiting|missing"));
+    marker("card-state", "invalid\n");
+    card_tick(16000, ".", ".", "waiting", frame, n);
+    assert(!card.pid);
+}
+int main(void)
+{
+    char path[4096] = __FILE__;
+    strcpy(strrchr(path, '/'), "/../../src/assets/waiting.h264");
+    size_t n = 0;
+    unsigned char *base = load_file(path, &n);
+    assert(base && n == 35417 && card_matches(base, n, base, n));
+    unsigned char *copy = malloc(n + 8);
+    assert(copy);
+    struct card_nal units[8];
+    assert(card_nals(base, n, units));
+    for (int i = 0; i < 8; i++) {
+        size_t offset = (size_t)(units[i].data - base);
+        assert(!card_matches(base, n, base, offset));
+        memcpy(copy, base, n);
+        copy[offset] = 1;
+        assert(!card_matches(base, n, copy, n));
+        if (i >= 1) {
+            memcpy(copy, base, n);
+            copy[offset + 1] ^= 128;
+            assert(!card_matches(base, n, copy, n));
+        }
+    }
+    memcpy(copy, base, n);
+    memcpy(copy + n, "\0\0\1\x65", 4);
+    assert(!card_matches(base, n, copy, n + 4));
+    assert(!card_matches(base, n, copy, CARD_LIMIT + 1));
+    assert(!card_matches(base, n, NULL, 0));
+    runtime_dir = ".";
+    worker_lifecycle(base, n);
+    free(base);
+    free(copy);
+    puts("card worker: reference shape, SPS/PPS, slice addresses, extra or oversized picture");
+}

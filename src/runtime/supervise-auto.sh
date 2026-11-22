@@ -11,6 +11,72 @@ candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
 handover_due=0 last_woken=
 acl_before=skip android_grace=0 pairing_until=0
+# Only the owner of the phone queue publishes its decisions. All files live in RAM.
+card_name= card_profile=AUTO card_count=-1 card_index=0 card_registry=0
+card_error=0 card_earliest=0 card_radio_error=0 card_radio_due=0 card_silent=0
+publish_card() {
+    [ -n "${DEXTEND_CARD_DIR:-}" ] || return 0
+    state=idle due=0 code=0
+    if [ "${was_ready:-0}" = 1 ]; then
+        state=image
+    elif [ -n "${usb:-}" ]; then
+        state=usb
+        if [ "$usb" = carplay ] && [ -f card-wired ] && read -r wired_due wired_code <card-wired; then
+            due=$wired_due state=wired
+            if [ "$wired_code" = 303 ]; then state=failure code=303; fi
+        fi
+    elif [ -n "$peer" ]; then
+        state=dial due=$deadline
+        [ "$slot_label" != incoming ] || state=incoming
+        if [ "$negotiating" = 1 ]; then state=negotiate; fi
+        if [ "$android_grace" = 1 ]; then state=channel; fi
+        if [ "$handover_due" -gt 0 ]; then
+            state=wifi
+            [ "$handover_due" -ge "$due" ] || due=$handover_due
+        fi
+    elif [ "$pairing_until" -gt "$now" ]; then
+        state=pair due=$pairing_until
+        if [ "$card_radio_error" = 102 ]; then state=failure due=0 code=102; fi
+    elif [ "$card_radio_error" -ne 0 ]; then
+        state=failure code=$card_radio_error due=$card_radio_due
+    elif [ -z "$child" ] && [ "$retry" -gt "$now" ]; then
+        state=receiver due=$retry
+        [ "${card_geometry:-0}" = 0 ] || state=geometry
+    elif [ "$card_registry" = 2 ]; then
+        state=failure code=101
+    elif [ "$card_count" = 0 ]; then
+        state=empty
+    elif [ "$card_error" -ne 0 ]; then
+        state=failure code=$card_error due=$card_earliest
+        if [ "$card_silent" = 1 ] && [ "$card_count" -gt 1 ]; then state=silent code=0; fi
+    elif [ "$card_count" -lt 0 ]; then
+        state=start
+        if [ "$next_slot" -gt "$now" ] && [ -n "${pid:-}" ] && [ -n "$child" ]; then state=first due=$next_slot; fi
+    fi
+    if [ -z "${usb:-}" ] && [ -f card-radio ] && read -r radio_due radio_code <card-radio &&
+        [ "$radio_due" -ge "$now" ] && [ "$was_ready" = 0 ]; then
+        state=failure code=$radio_code due=$radio_due
+    elif [ "$service" = IAP2 ] && [ -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
+        [ -f iap2-wifi-retry ] && read -r wifi_due <iap2-wifi-retry && [ "$wifi_due" -gt "$now" ]; then
+        state=wifi_retry due=$wifi_due code=0
+    fi
+    sys=$card_profile name=$card_name idx=$card_index
+    case "$state" in
+        dial|incoming|channel|wifi|wifi_retry|negotiate) sys=$service ;;
+        image) if [ -n "${usb:-}" ]; then
+                     name="Telefon przez USB" idx=0
+                     case "$usb" in carplay) sys=IAP2 ;; *) sys=AAP ;; esac
+                 elif [ -n "$service" ]; then sys=$service; fi ;;
+        usb|wired) name= idx=0
+             case "$usb" in carplay) sys=IAP2 ;; *) sys=AAP ;; esac ;;
+        failure) if [ "$code" -lt 110 ]; then name= idx=0 sys=NONE
+                 elif [ "$code" = 303 ]; then name="Telefon przez USB" idx=0 sys=IAP2; fi ;;
+        *) name= idx=0 sys=NONE ;;
+    esac
+    read -r beat rest </proc/uptime || return 0
+    (umask 077; printf '%s %s %s %s %s %s %s\n%s\n' "${beat%%.*}" "$state" "$sys" "$due" "$idx" "$card_count" "$code" "$name" >card-state.new &&
+        mv -f card-state.new card-state) || :
+}
 mkdir -p carplay-wakeup || true
 stop_receiver() {
     if [ -n "$child" ]; then
@@ -94,7 +160,13 @@ clear_slot() {
     allow_carplay pending
 }
 start_slot() {
-    ./phone-policy --candidates >phone-candidates.new || return 0
+    if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
+        if ./phone-policy --card-candidates >phone-candidates.new; then card_registry=1
+        else card_registry=2; fi
+    else
+        ./phone-policy --candidates >phone-candidates.new || return 0
+    fi
+    card_earliest=0
     # Append live peers missing from the OEM service cache.
     for entry in "$cp_peer IAP2" "$aa_peer AAP"; do
         case "$entry" in ' '*) continue ;; esac
@@ -102,7 +174,10 @@ start_slot() {
         grep -q "^${entry% *} " phone-candidates.new || printf '%s\n' "$entry" >>phone-candidates.new
     done
     total=$(wc -l <phone-candidates.new)
+    card_count=$total
     if ! cmp -s phone-candidates.new phone-candidates; then
+        card_error=0 card_silent=0
+        card_missed=" "
         mv -f phone-candidates.new phone-candidates
         # Keep our place if a later candidate appeared or disappeared.
         candidate=$(awk -v addr="$last_peer" '$1==addr {print NR; exit}' phone-candidates)
@@ -119,6 +194,7 @@ start_slot() {
         next_profile=
         if [ -f "priority-retry-$address" ] &&
             read -r failures until_time next_profile <"priority-retry-$address" && [ "$now" -lt "$until_time" ]; then
+            if [ "$card_earliest" = 0 ] || [ "$until_time" -lt "$card_earliest" ]; then card_earliest=$until_time; fi
             [ "$until_time" -ge "$next_slot" ] || next_slot=$until_time
             continue
         fi
@@ -168,6 +244,12 @@ begin_slot() {
     if [ "$service" = IAP2 ]; then allow_carplay "$grant"; else allow_carplay pending; fi
     deadline=$((now + 10))
     next_slot=$deadline
+    card_error=0 card_silent=0 card_radio_error=0 card_profile=$service
+    case "$3" in incoming) card_index=0 ;; *) card_index=$3 ;; esac
+    if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
+        card_name=$(./phone-policy --card-name "$peer") || card_name=
+        publish_card
+    fi
 }
 peer_acl_handle() {
     links=$(timeout 3 hcitool con 2>/dev/null) || return 1
@@ -218,18 +300,46 @@ finish_slot() {
         was_ready=1
         return 0
     fi
+    case "$1" in
+        timeout) if [ "$negotiating" = 1 ]; then card_error=202; else card_error=201; fi ;;
+        request_failed) case "${rc:-}" in 3) card_error=111 ;; 4) card_error=112 ;; 5) card_error=113 ;; *) card_error=110 ;; esac ;;
+        iap2_exit) if [ "$handover_due" -gt 0 ]; then card_error=211; else card_error=212; fi ;;
+        receiver_exit) card_error=301 ;;
+        receiver_failed) case "$(cat phone-restart 2>/dev/null || :)" in
+            keyframe_timeout) card_error=401 ;; wireless_video_unresponsive) card_error=402 ;;
+            unsupported_h264_configuration) card_error=403 ;; *) card_error=302 ;; esac ;;
+        *) card_error=900 ;;
+    esac
+    card_profile=$service
+    if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
+        debug "card_error dx=DX-$card_error reason=$1 attempt=$generation"
+    fi
     delay_retry
+    if [ "$card_count" = 1 ]; then card_earliest=$((now + delay)); else card_earliest=0; fi
     next_slot=$now
     debug "priority_finished candidate=$slot_label service=$service reason=$1"
     allow_carplay pending
     # Release only the failed peer so the next phone can connect.
-    if [ "$1" != request_failed ] && acl_now=$(peer_acl_handle) && [ -n "$acl_now" ]; then
-        timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
+    acl_now=unknown
+    if [ "$1" != request_failed ]; then
+        acl_now=$(peer_acl_handle) || acl_now=unknown
+        if [ -n "$acl_now" ] && [ "$acl_now" != unknown ]; then
+            timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
+        fi
     fi
+    if [ "$card_error" = 201 ] && [ "$android_grace" = 0 ] &&
+        [ -z "${cp_peer:-}${aa_peer:-}" ] && [ "$slot_label" != incoming ] &&
+        [ "$acl_now" = "" ]; then
+        case "${card_missed:- }" in *" $peer "*) ;; *) card_missed="${card_missed:- }$peer " ;; esac
+        missed=0
+        for item in $card_missed; do missed=$((missed+1)); done
+        if [ "$missed" = "$card_count" ]; then card_silent=1; card_missed=" "; fi
+    else card_missed=" "; fi
     if [ "$mode" = aa-wireless ] || [ "$negotiating" = 1 ]; then select_mode carplay ''; fi
     clear_slot
 }
 allow_carplay pending
+rm -f card-state card-radio card-wired
 while [ -f /etc/yamaha-sdl/enabled ]; do
     exec 8>&-
     sleep 1
@@ -257,7 +367,10 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
                 next_listen=0
                 # An ACL can already exist during pairing. Enable inquiry scan
                 # without interrupting that link or an active projection.
-                timeout 3 hciconfig hci0 piscan >/dev/null 2>&1 || debug 'pairing_scan_failed'
+                if ! timeout 3 hciconfig hci0 piscan >/dev/null 2>&1; then
+                    card_radio_error=102 card_radio_due=0
+                    debug 'pairing_scan_failed'
+                else card_radio_error=0; fi
                 debug 'pairing_window_requested'
             fi
         fi
@@ -271,11 +384,13 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             ! timeout 3 hcitool con 2>/dev/null | grep -q ACL; then
             debug 'bluetooth_listen_start'
             if timeout 8 ./bluetooth-autoconnect --listen >/dev/null 2>&1; then
+                [ "$card_radio_error" != 103 ] || card_radio_error=0
                 next_listen=$((now + 30))
                 debug 'bluetooth_listen_accepted'
             else
                 debug "bluetooth_listen_failed exit=$?"
                 next_listen=$((now + 5))
+                card_radio_error=103 card_radio_due=$next_listen
             fi
             timeout 3 hciconfig hci0 piscan >/dev/null 2>&1 || true
         fi
@@ -288,6 +403,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     ready=$(cat phone-state 2>/dev/null || true)
     if [ "$ready" != ready ] && forgotten_peer "$peer"; then
         if [ "$mode" = aa-wireless ]; then select_mode carplay ''; fi
+        card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
         clear_slot
         next_slot=$now
     fi
@@ -318,6 +434,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         : # The bridge refreshes this marker. Wait for an explicit state.
     else
         if [ "$was_ready" = 1 ]; then
+            card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
             clear_slot
             candidate=0 last_peer=
             next_slot=$now
@@ -400,6 +517,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             setsid ./receiver-native --android-auto 8>&- >/dev/null 2>&1 &
         fi
         child=$!
+        card_geometry=0
         rm -f phone-restart
         debug "auto_receiver_start platform=$mode"
     fi
@@ -430,9 +548,12 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             stop_receiver
             rm -f phone-restart
             retry=$((now + 2))
+            card_geometry=$reconfigure
         fi
     fi
     # Release the shared open-file lock explicitly, including when an ash
     # applet keeps a duplicate descriptor while launching the receiver.
     flock -u 8
+    if [ "$was_ready" = 0 ] || [ "${card_was_ready:-0}" != 1 ]; then publish_card; fi
+    card_was_ready=$was_ready
 done

@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "6db8a848c88d23030403797c6d7ac0d1b0228d74bee421ef826aaa95de130541"
+      "current_sha256": "33dd2c86b3740b7c31b930a8e4a1bfbd13731564bb3e74f61833eff489b3bdd8"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -123,7 +123,7 @@
       "path": "src/runtime/boot-live.sh",
       "origin": "verified-native-rc2-runtime:boot-live.sh",
       "import_sha256": "34131e764fef0426dd14fdcdcc6e6a1fbf1017502a6ab969553e7db0c55f25c3",
-      "current_sha256": "a1919b0d0d642eb58595760172d24269e15f54786b5795f9ce488e7933c856ee"
+      "current_sha256": "60b9aa7eb2fe8b986ca778c3d1c9a50d839aba55362b140140dca0fbcdb5882c"
     },
     {
       "path": "src/runtime/iap2-wifi-test-step.sh",
@@ -165,7 +165,7 @@
       "path": "src/runtime/supervise-phone.sh",
       "origin": "verified-native-rc2-runtime:supervise-phone.sh",
       "import_sha256": "97ef9feaab0d95dd19c588e7df49e25561df06acfa4a121991dca35dbe3be3fc",
-      "current_sha256": "63e475873f1ae9685e616b3a119055938a6eb7ae6039311d9e580542eab5f198"
+      "current_sha256": "8c790130e61eaeb6e789301abbd7ec25005c7dd1c979f34e0506dc703e2e4392"
     },
     {
       "path": "licenses/GCC-copyright.txt",
@@ -195,7 +195,7 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "c79e9d5c43170f14691af972a11b3c5d094ca087910eb98b1ea090d3906411da"
+      "current_sha256": "27b3d353c900309adee74318e57ff5ee4a399e271d2ecd8b5ab9d67a27d32507"
     },
     {
       "path": "packaging/native-boot.sh.in",

@@ -1600,6 +1600,8 @@ static size_t nal_prefix(const unsigned char *p, size_t n)
     return 0;
 }
 
+#include "card-worker.h"
+static const char *card_assets;
 static const char *aa_peer;
 static const char *aa_rfcomm_path = "/tmp/rfcomm_AAP";
 static int aa_start_pending;
@@ -1661,6 +1663,7 @@ static void stabilize_h264_level(unsigned char *p, size_t n)
             carplay_ready = 0;
             event("ERROR", "H264_SOURCE_REJECTED profile=%u level=%u; phone recovery requested",
                   p[start + 1], p[start + 3]);
+            projection_event("error dx=DX-403 reason=unsupported_h264_configuration");
             marker("phone-restart", "unsupported_h264_configuration");
             return;
         }
@@ -1717,6 +1720,7 @@ static int send_source_idr(const unsigned char *p, size_t n)
 /* Ask the live CarPlay session for a new IDR; never retain a trip's GOP. */
 static void invalidate_video(void)
 {
+    card_cancel();
     live_synced = 0;
     refresh_requested = 0;
     aa_refresh_waiting_idr = 0;
@@ -2375,6 +2379,19 @@ static void end_rpc_service(void)
 /* CCU recovery keeps the phone session alive when possible. */
 static void recover_ccu(const char *reason)
 {
+    if (card.published && video_source==1 && strcmp(reason,"transport_preparing")) {
+        card.disabled=1;
+        projection_event("WAITING_DYNAMIC_STATIC_FALLBACK");
+    }
+    static const struct { const char *reason, *event; } codes[] = {
+        {"video_end_timeout","error dx=DX-502 reason=video_end_timeout"},
+        {"response_timeout","error dx=DX-503 reason=response_timeout"},
+        {"open_failed","error dx=DX-504 reason=open_failed"},
+        {"read_failed","error dx=DX-505 reason=read_failed"},
+        {"protocol_or_transport","error dx=DX-506 reason=protocol_or_transport"}
+    };
+    for (size_t i=0;i<sizeof codes/sizeof codes[0];i++)
+        if (!strcmp(reason,codes[i].reason)) projection_event(codes[i].event);
     if (session || last_peer_frame)
         recovery_snapshot(reason);
     last_usb_video = last_peer_frame = 0;
@@ -2486,6 +2503,7 @@ static void wireless_source_tick(uint64_t now)
                 transition_ready_until = 0;
                 source_sps_size = source_pps_size = 0;
                 invalidate_video();
+                projection_event("error dx=DX-402 reason=wireless_video_unresponsive");
                 marker("phone-restart", "wireless_video_unresponsive");
                 event("RECOVERY",
                       "PHONE reason=wireless_video_unresponsive; waiting card requested");
@@ -2660,6 +2678,11 @@ static void connection_tick(void)
         (video_guard_written >= video_guard_acked + 4 ||
          (video_guard_blocked && video_guard_written > video_guard_acked)) &&
         now >= last_video_ack_progress + 8000) {
+        if (card.size && video_source == 1) {
+            card.disabled=1;
+            projection_event("WAITING_DYNAMIC_STATIC_FALLBACK");
+        }
+        projection_event("error dx=DX-501 reason=video_ack_timeout");
         recovery_snapshot("video_ack_timeout");
         invalidate_video();
         guard_restarts++;
@@ -2695,6 +2718,14 @@ static void connection_tick(void)
         }
     }
     maybe_start_video();
+    const int dynamic_allowed = card_assets && !waiting_clip && video_source == 1 &&
+        desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending &&
+        waiting_started && now >= waiting_started + 2000;
+    if (dynamic_allowed && !video_guard_blocked)
+        card_tick(now, card_assets, runtime_dir,
+                  aa_video_focus == 1 ? "background" : aa_video_focus == 2 ? "resume" : carplay_ready ? "image" : "waiting",
+                  waiting_frame,waiting_size);
+    else if (!dynamic_allowed && (card.size || card.result)) card_cancel();
     if (video_ack && video_allowed) {
         /* A phone reconnect may begin with a valid but black startup IDR.
            Request one more independent picture after startup has settled,
@@ -2714,6 +2745,10 @@ static void connection_tick(void)
             profile_matches_source(0) && waiting_frame && (!waiting_last || now - waiting_last >= waiting_interval)) {
             const unsigned char *picture = waiting_frame;
             size_t picture_size = waiting_size;
+            if (dynamic_allowed && card.size) {
+                picture=card.frame;
+                picture_size=card.size;
+            }
             if (waiting_clip) {
                 if (waiting_pos == waiting_size)
                     waiting_pos = 8;
@@ -2737,6 +2772,7 @@ static void connection_tick(void)
             now >= idr_wait_since && now - idr_wait_since >= 10000 && now >= phone_retry_at) {
             recovery_snapshot("keyframe_timeout");
             event("RECOVERY", "PHONE reason=keyframe_timeout");
+            projection_event("error dx=DX-401 reason=keyframe_timeout");
             marker("phone-restart", "keyframe_timeout");
             phone_retry_at = now + 30000;
             idr_wait_since = now;
@@ -2802,6 +2838,7 @@ int main(int argc, char **argv)
     live_mode = live;
     device_path = argv[1];
     runtime_dir = getenv("YAMAHA_RUNTIME");
+    card_assets = getenv("DEXTEND_CARD_DIR");
     source_snapshot_path = usb_logging ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
     const char *handover = getenv("YAMAHA_BT_HANDOVER_TEST");
     bt_handover_test = handover && !strcmp(handover, "1");
@@ -2930,6 +2967,7 @@ int main(int argc, char **argv)
     time_t until = started.tv_sec + seconds, last_heartbeat = 0;
     uint64_t last_video_ms = 0;
     while (!stopped) {
+        card_reap();
         if (live) {
             connection_tick();
             health_tick();
@@ -2996,6 +3034,8 @@ int main(int argc, char **argv)
         unlink(ipc_path);
     }
     clear_tx();
+    card_cancel();
+    if (card.pid>0) (void)waitpid(card.pid,NULL,0);
     free(waiting_frame);
     free(idr);
     if (trace_file)
