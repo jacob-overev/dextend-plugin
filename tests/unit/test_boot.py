@@ -18,7 +18,7 @@ class BootTests(HostCase):
 
     def release(self, label):
         files = {
-            "native-boot.sh": f"echo {label} >> /tmp/starts\ntest ! -f /tmp/fail-{label}\n",
+            "native-boot.sh": f"echo {label} >> /tmp/starts\n[ ! -f /tmp/factory-not-ready ] || exit 75\ntest ! -f /tmp/fail-{label}\n",
             "native-runtime.tar.lzma": "fixture-" + label,
             "version.txt": label + "\n",
             "service-runtime.tar.lzma": "service-" + label,
@@ -66,6 +66,27 @@ class BootTests(HostCase):
         self.boot()
         self.selection(self.new, "ACTIVE")
         self.assertEqual(self.lines("starts"), ["candidate"])
+
+    def test_confirmed_factory_timeout_retries_without_losing_selection(self):
+        self.put("previous", "none")
+        self.put("confirmed", self.new)
+        staging = self.root / "tmp"
+        staging.mkdir()
+        (staging / "factory-not-ready").touch()
+        self.boot(1)
+        self.selection(self.new, "RETRY_ON_NEXT_BOOT")
+        (staging / "factory-not-ready").unlink()
+        (staging / "dextend-usb-started").rmdir()
+        self.boot()
+        self.selection(self.new, "ACTIVE")
+        self.assertEqual((self.state / "last-boot-failure").read_text(), "factory_not_ready rc=75\n")
+
+    def test_unconfirmed_factory_timeout_still_rolls_back(self):
+        self.put("pending", self.new)
+        (self.root / "tmp").mkdir()
+        (self.root / "tmp/factory-not-ready").touch()
+        self.boot(1)
+        self.selection(self.old, "ROLLED_BACK_RESTART_REQUIRED")
 
     def test_interrupted_first_attempt_starts_previous_release_once(self):
         for key in ("pending", "attempted"):

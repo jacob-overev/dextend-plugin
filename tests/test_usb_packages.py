@@ -51,7 +51,7 @@ class ReleaseSequenceTests(unittest.TestCase):
                 (hook, boot),
                 [
                     (constants[key + "_hook_sha"], constants[key + "_boot_sha"])
-                    for key in ("beta1", "v033", "recent", "previous", "older")
+                    for key in ("beta15", "beta1", "v033", "recent", "previous", "older")
                 ],
             )
 
@@ -1757,6 +1757,11 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertNotEqual(self.snapshot(trees), before, "IMG never exercised a persistent write")
         state = self.root / "etc/yamaha-sdl/usb-v1"
         active = (state / "active").read_bytes()
+        guard = self.root / "tmp/not_change_mass_storage"
+        has_log_guard = b"/mnt/UPAN/dongle-logs/." in members[prefix + "hook.sh"][0]
+        if has_log_guard:
+            guard.symlink_to("/mnt/UPAN/dongle-logs/.")
+            self.write("etc/yamaha-sdl/usb-v1/last-boot-failure", b"factory_not_ready rc=75\n")
         # Mark the installed build as booted; this test does not start ARM services.
         self.write("etc/yamaha-sdl/usb-v1/confirmed", active)
         for name in ("pending", "attempted"):
@@ -1812,6 +1817,8 @@ echo "/dev/root 13107200 0 $free 0% /"
             "OEM_RESTORED_RESTART_REQUIRED" if transport == "web" else "FILES_COMMITTED"
         )
         self.assertIn(f"result={expected_status}\n", result)
+        if has_log_guard:
+            self.assertFalse(guard.is_symlink())
         after = self.snapshot(trees)
         self.assertEqual(
             [

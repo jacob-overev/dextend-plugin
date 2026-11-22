@@ -206,6 +206,12 @@ s=/etc/yamaha-sdl/usb-v1
 [ -f /etc/yamaha-sdl/enabled ] || exit 0
 [ -f "$s/boot.sh" ] && [ ! -L "$s/boot.sh" ] || exit 1
 [ "$(sha256sum "$s/boot.sh" | awk '{print $1}')" = BOOT_HASH ] || exit 1
+# OEM tests -e after mounting the drive and checking for update images.
+# A dangling link is intentional. Ordinary media keep the factory USB path.
+guard=/tmp/not_change_mass_storage
+if [ ! -e "$guard" ] && [ ! -L "$guard" ]; then
+    ln -s /mnt/UPAN/dongle-logs/. "$guard" 2>/dev/null || :
+fi
 cd /
 sh "$s/boot.sh" >/dev/null 2>&1 </dev/null &
 exit 0
@@ -218,6 +224,8 @@ exit 0
         "legacy_hook": profile["legacy_hook_sha256"],
         "hook_sha": sha(hook),
         "boot_sha": sha(boot),
+        "beta15_hook_sha": profile["usb_v1_1_5_hook_sha256"],
+        "beta15_boot_sha": profile["usb_v1_1_5_boot_sha256"],
         "beta1_hook_sha": profile["beta1_hook_sha256"],
         "beta1_boot_sha": profile["beta1_boot_sha256"],
         "beta1_restore_sha": profile["beta1_restore_sha256"],
