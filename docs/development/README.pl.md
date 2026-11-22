@@ -27,6 +27,7 @@ Testy hosta uruchamiamy z głównego katalogu repozytorium:
 sh tools/test.sh
 ```
 
+- [Yamaha 1.9-beta — zmiany i diagnostyka](yamaha-1.9-beta.pl.md)
 - [Jak przebiega połączenie CarPlay i Android Auto](connections.pl.md)
 - [Budowa](build.pl.md)
 - [Proces instalacji, aktualizacji i powrotu do OEM](installation.pl.md)
