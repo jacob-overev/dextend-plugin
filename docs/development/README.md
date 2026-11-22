@@ -24,6 +24,7 @@ We run the host tests from the repository root:
 sh tools/test.sh
 ```
 
+- [CarPlay and Android Auto connection lifecycle](connections.md)
 - [Build instructions](build.md)
 - [Installation, updates and OEM restoration](installation.md)
 - [Hardware configurations and compatibility tests](compatibility.md)
