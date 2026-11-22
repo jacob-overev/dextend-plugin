@@ -407,6 +407,9 @@ class TransactionTests(unittest.TestCase):
         }
         if hasattr(self, "additional_oem_profiles"):
             constants["additional_oem_profiles"] = self.additional_oem_profiles
+        if hasattr(self, "beta15_hook"):
+            constants["beta15_hook_sha"] = sha(self.beta15_hook)
+            constants["beta15_boot_sha"] = sha(self.beta15_boot)
         if hasattr(self, "previous_boot"):
             constants["previous_boot_sha"] = sha(self.previous_boot)
             constants["previous_hook_sha"] = sha(self.previous_hook)
@@ -1348,6 +1351,57 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertIn("mismatch=release/native-runtime.tar.lzma expected=", self.result())
         self.assertFalse((self.root / "etc/yamaha-sdl").exists())
 
+    def test_diagnostic_drive_guard_follows_media_and_preserves_existing_owner(self):
+        common = installer_inputs()
+        self.write("etc/yamaha-sdl/usb-v1/boot.sh", common["boot.sh"])
+        self.write("etc/yamaha-sdl/enabled", b"")
+        self.write("tmp/entry", common["hook.sh"])
+        guard = self.root / "tmp/not_change_mass_storage"
+        # Repeat invocation, and simulate media insertion and removal in the same mount tree.
+        run = self.run_sandbox("""
+            set -eu
+            sh /tmp/entry
+            sh /tmp/entry
+            test "$(readlink /tmp/not_change_mass_storage)" = /mnt/UPAN/dongle-logs/.
+            test ! -e /tmp/not_change_mass_storage
+            mkdir -p /mnt/UPAN/dongle-logs
+            test -d /tmp/not_change_mass_storage
+            rmdir /mnt/UPAN/dongle-logs
+            test ! -e /tmp/not_change_mass_storage
+        """)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        guard.unlink()
+        guard.symlink_to("/tmp/other-owner")
+        self.assertEqual(self.run_sandbox("sh /tmp/entry").returncode, 0)
+        self.assertEqual(os.readlink(guard), "/tmp/other-owner")
+        guard.unlink()
+        guard.write_bytes(b"factory marker")
+        self.assertEqual(self.run_sandbox("sh /tmp/entry").returncode, 0)
+        self.assertEqual(guard.read_bytes(), b"factory marker")
+        guard.unlink()
+        self.write("etc/yamaha-sdl/usb-v1/boot.sh", b"wrong digest")
+        self.assertNotEqual(self.run_sandbox("sh /tmp/entry").returncode, 0)
+        self.assertFalse(guard.is_symlink())
+
+    def test_restore_preserves_foreign_usb_guard(self):
+        guard = self.root / "tmp/not_change_mass_storage"
+        for target in (None, "/tmp/foreign-marker", "/mnt/UPAN/dongle-logs/."):
+            with self.subTest(target=target):
+                self.assertEqual(self.apply("install")[1].returncode, 0)
+                if target is None:
+                    guard.write_bytes(b"owned by OEM")
+                else:
+                    guard.symlink_to(target)
+                _, run = self.apply("restore-oem")
+                self.assertEqual(run.returncode, 0, run.stderr)
+                if target is None:
+                    self.assertEqual(guard.read_bytes(), b"owned by OEM")
+                elif target == "/tmp/foreign-marker":
+                    self.assertEqual(os.readlink(guard), target)
+                else:
+                    self.assertFalse(guard.is_symlink())
+                guard.unlink(missing_ok=True)
+
     def test_repeat_same_image_does_not_rewrite_flash(self):
         _, run = self.apply("install")
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -1903,6 +1957,28 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertEqual((self.root / "etc/init.d/rcS.dextend-new").read_bytes(), self.stock)
         self.assertFalse((self.root / "etc/wifi-usb").exists())
         self.assertTrue((self.root / "etc/yamaha-sdl/usb-v1/releases" / ident).exists())
+
+    def test_beta15_hook_requires_its_matching_boot_controller_for_upgrade(self):
+        self.beta15_boot, self.beta15_hook = self.boot, self.hook
+        first, run = self.apply("install", installed_restore=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.boot_once().returncode, 0)
+        state = self.root / "etc/yamaha-sdl/usb-v1"
+        self.boot += b"\n# next controller\n"
+        self.hook += b"\n# next hook\n"
+        controller = state / "boot.sh"
+        controller.write_bytes(self.beta15_boot + b"# altered\n")
+        before = self.snapshot()
+        _, run = self.apply("install", "test-2")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(self.snapshot(), before)
+        controller.write_bytes(self.beta15_boot)
+        second, run = self.apply("install", "test-2")
+        self.assertEqual(run.returncode, 0, self.result())
+        self.assertFalse((state / "releases" / first).exists())
+        self.assertTrue((state / "releases" / second).is_dir())
+        self.assertEqual(controller.read_bytes(), self.boot)
+        self.assertEqual((self.root / "script/custom_init.sh").read_bytes(), self.hook)
 
     def test_update_can_run_remover_from_older_boot_contract(self):
         self.test_update_can_run_remover_from_previous_boot_contract(older=True)

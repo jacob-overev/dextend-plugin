@@ -100,6 +100,11 @@ class LicensePackagingTests(unittest.TestCase):
             version_file.write_text("fixture-version\n")
             with self.assertRaisesRegex(ValueError, "does not match"):
                 package(userspace, module, waiting, root / "package", "other-version")
+            approved = waiting.read_bytes()
+            waiting.write_bytes(approved[:-1])
+            with self.assertRaisesRegex(ValueError, "Unexpected waiting frame"):
+                package(userspace, module, waiting, root / "damaged", "fixture-version")
+            waiting.write_bytes(approved)
             output = root / "package"
             manifest = package(userspace, module, waiting, output, "fixture-version")
             self.assertFalse(manifest["ready_for_installation"])
@@ -117,6 +122,7 @@ class LicensePackagingTests(unittest.TestCase):
             self.assertEqual(members["waiting-version"], b"fixture-version\n")
             self.assertEqual([n for n in members if n.endswith(".h264")], ["waiting.h264"])
             self.assertEqual(members["waiting.h264"], waiting.read_bytes())
+            self.assertTrue({"waiting-frame", "waiting-strip.bin", "waiting-font.bin"}.isdisjoint(members))
             self.assertEqual(
                 members["web/index.html"].count(b"data-plugin-version>fixture-version"), 2
             )

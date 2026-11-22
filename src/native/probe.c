@@ -1308,6 +1308,12 @@ static int request_keyframe(void)
         for (unsigned w = 0; w < 7; w++)
             for (unsigned b = 0; b < 4; b++)
                 packet[w * 4 + b] = (unsigned char)(words[w] >> (8 * b));
+        /* A supplemental picture is optional. Keep the running AA session and
+         * its queued controls if this request would trigger overflow recovery. */
+        if (startup && !initial && sizeof(packet) > sizeof(clients[i].out) - clients[i].out_used) {
+            projection_event("STARTUP_REFRESH_SKIPPED");
+            return 0;
+        }
         ssize_t n = ipc_send(&clients[i], packet, sizeof(packet)) ? -1 : (ssize_t)sizeof(packet);
         if (startup) {
             aa_refresh_waiting_idr = n >= 0;

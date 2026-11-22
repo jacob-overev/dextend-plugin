@@ -6,6 +6,10 @@ Nowy przypadek można dodać jako `tests/unit/test_*.py`, program `tests/unit/*.
 
 W głównym katalogu repozytorium uruchamiamy `sh tools/test.sh`. Zestaw sprawdza most protokołu, wybór telefonu, odzyskiwanie połączenia, transakcje instalatora i ABI sterownika. Część testów instalatora wymaga zewnętrznych plików OEM (`DEXTEND_OEM_TEST_ROOT`). W wynikach uwzględniamy pominięte testy. Po zmianach pakowania lub wycofania [sprawdzamy też gotowy IMG](build.pl.md).
 
+### Pokrycie mostu w 1.7-beta
+
+Testy jednostkowe C uruchamiane przed budową wywołały wszystkie 64 funkcje w `probe.c` i wykonały 1163 z 1819 linii (63,9%, GCC `--coverage -O0`). Sprawdzają dodatkową prośbę o klatkę przy starcie Android Auto po USB i Wi-Fi, także przy pełnej kolejce poleceń. Weryfikują też wznowienie obrazu, gdy w buforze licznika zostało potwierdzenie z poprzedniej sesji lub gdy licznik nie odpowiedział na EndService.
+
 ### Pomiar bazowy 1.4-beta
 
 Pomiar GCC z `--coverage -O0` obejmuje trzy programy natywne. Liczba funkcji oznacza funkcje wywołane przynajmniej raz. Pokrycie linii pokazuje, ile kodu te wywołania rzeczywiście wykonały.

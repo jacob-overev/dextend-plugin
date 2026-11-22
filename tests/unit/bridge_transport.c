@@ -5,6 +5,7 @@
 #undef main
 #undef clock_gettime
 #include <assert.h>
+#include <termios.h>
 
 static uint64_t now_ms = 100000;
 int fixture_clock_gettime(clockid_t clock_id, struct timespec *ts)
@@ -238,6 +239,240 @@ static void test_signal_stops_transport(void)
     close(p[0]);
 }
 
+/* The receiver sends Annex B inside an IPC video envelope. */
+static void picture(const unsigned char *nal, size_t size)
+{
+    unsigned char packet[64] = {0};
+    assert(size <= sizeof(packet) - 8);
+    aa_put32(packet, size);
+    aa_put32(packet + 4, 1);
+    memcpy(packet + 8, nal, size);
+    assert(!live_packet(6, packet, size + 8));
+}
+
+static const unsigned char full_idr[] = {
+    0,0,0,1,0x67,100,0,31, 0,0,0,1,0x68,1, 0,0,0,1,0x65,2
+};
+static const unsigned char predictive[] = {0,0,0,1,0x61,3};
+
+static struct ipc_client *start_aa_picture(unsigned mode)
+{
+    aa_mode = mode;
+    struct ipc_client *phone = &clients[0];
+    phone->type = 5;
+    phone->fd = open("/dev/null", O_RDWR);
+    assert(phone->fd >= 0);
+    link_fd = open("/dev/null", O_WRONLY);
+    assert(link_fd >= 0);
+    aa_peer = "02:00:00:00:00:AB";
+    assert(!aa_start(phone, 1) && aa_first_picture_pending);
+    phone->out_used = 0; /* OEM consumed LinkParam. */
+    registered = hmi_full = video_ack = 1;
+    session = 7;
+    picture(predictive, sizeof(predictive));
+    assert(!live_synced && aa_first_picture_pending && !startup_refresh_at);
+    picture(full_idr, sizeof(full_idr));
+    assert(tx_head && live_synced && !aa_first_picture_pending && startup_refresh_at == now_ms + 500);
+    clear_tx();
+    return phone;
+}
+
+static void supplemental_refresh(unsigned mode)
+{
+    struct ipc_client *phone = start_aa_picture(mode);
+    now_ms += 499;
+    assert(!request_keyframe() && !phone->out_used);
+    now_ms++;
+    last_ccu_rx = now_ms;
+    connection_tick();
+    assert(!refresh_requested && startup_refresh_at == now_ms);
+    assert(!request_keyframe() && phone->out_used == 28 && aa_refresh_waiting_idr);
+    assert(le32(phone->out+8) == 9 && le32(phone->out+24) == 12 && !idr_wait_since);
+    now_ms += 12000;
+    last_ccu_rx = now_ms;
+    connection_tick();
+    assert(!request_keyframe() && phone->out_used == 28 && !marked("phone-restart"));
+    picture(predictive, sizeof(predictive));
+    assert(tx_head && aa_refresh_waiting_idr && live_synced);
+    clear_tx();
+    picture(full_idr + 14, sizeof(full_idr) - 14);
+    assert(!aa_refresh_waiting_idr && !startup_refresh_at && tx_head);
+    assert(tx_head->size == 12 + sizeof(full_idr) && !memcmp(tx_head->data + 12, full_idr, sizeof(full_idr)));
+    invalidate_video();
+    picture(full_idr, sizeof(full_idr));
+    assert(live_synced && !startup_refresh_at); /* Same phone, new video sync. */
+    clear_tx();
+    close_client(phone);
+    close(link_fd);
+}
+
+static void test_usb_refresh(void) { supplemental_refresh(1); }
+static void test_wireless_refresh(void) { supplemental_refresh(2); }
+
+static void test_refresh_cancellation(void)
+{
+    struct ipc_client *phone = start_aa_picture(1);
+    now_ms += 500;
+    hmi_full = 0;
+    assert(!request_keyframe() && !phone->out_used);
+    hmi_full = 1;
+    aa_video_focus = 1;
+    assert(!request_keyframe() && !phone->out_used);
+    forward_button(6);
+    assert(!startup_refresh_at && !aa_refresh_waiting_idr && refresh_requested);
+    assert(!request_keyframe() && phone->out_used == 28 && idr_wait_since == now_ms);
+    invalidate_video();
+    assert(!idr_wait_since && !refresh_requested);
+    close_client(phone);
+    close(link_fd);
+}
+
+static void test_optional_refresh_preserves_full_queue(void)
+{
+    struct ipc_client *phone = start_aa_picture(2);
+    now_ms += 500;
+    size_t queued = (sizeof(phone->out) / 28) * 28;
+    for (size_t i = 0; i < queued; i += 28)
+        forward_button(2);
+    assert(phone->out_used == queued);
+    unsigned char saved[sizeof(phone->out)];
+    memcpy(saved, phone->out, queued);
+    int fd = phone->fd;
+    int rc = request_keyframe();
+    assert(phone->fd == fd && phone->out_used == queued && carplay_ready && live_synced);
+    assert(rc == 0);
+    assert(!memcmp(phone->out, saved, queued));
+    assert(!aa_refresh_waiting_idr && !startup_refresh_at && !idr_wait_since);
+    phone->out_used = 0;
+    assert(!request_keyframe() && !phone->out_used);
+    picture(predictive, sizeof(predictive));
+    assert(tx_head && tx_head->video && !marked("phone-restart"));
+    clear_tx();
+    close_client(phone);
+    close(link_fd);
+}
+
+static void test_refresh_does_not_cross_sessions(void)
+{
+    struct ipc_client *phone = start_aa_picture(1);
+    now_ms += 500;
+    registered = 0;
+    assert(!request_keyframe() && !phone->out_used && !aa_refresh_waiting_idr);
+    registered = 1;
+    video_ending = 1;
+    assert(!request_keyframe() && !phone->out_used);
+    video_ending = 0;
+    video_ack = 0;
+    assert(!request_keyframe() && !phone->out_used);
+    video_ack = 1;
+    assert(!request_keyframe() && aa_refresh_waiting_idr);
+    close_client(phone);
+    assert(!aa_refresh_waiting_idr && !startup_refresh_at && !live_synced);
+    close(link_fd);
+    phone = start_aa_picture(2);
+    assert(startup_refresh_at == now_ms + 500);
+    invalidate_video();
+    assert(!startup_refresh_at && !aa_refresh_waiting_idr);
+    close_client(phone);
+    close(link_fd);
+}
+
+static void test_refresh_fits_exactly(void)
+{
+    struct ipc_client *phone = start_aa_picture(1);
+    now_ms += 500;
+    size_t start = sizeof(phone->out) - 28;
+    phone->out_used = start;
+    assert(!request_keyframe() && aa_refresh_waiting_idr);
+    assert(phone->out_used == sizeof(phone->out) && le32(phone->out + start + 24) == 12);
+    assert(!startup_refresh_at && !idr_wait_since);
+    /* Home explicitly requests decoder synchronization. It still uses the
+     * normal receiver recovery contract if the queue cannot accept it. */
+    forward_button(6);
+    assert(!aa_refresh_waiting_idr && refresh_requested);
+    assert(request_keyframe() == -1 && phone->fd == -1);
+    close(link_fd);
+}
+
+/* A raw pseudo-terminal models only the CCU byte stream. */
+static int open_ccu_with_stale_reply(void)
+{
+    int master = posix_openpt(O_RDWR | O_NOCTTY | O_NONBLOCK);
+    assert(master >= 0 && !grantpt(master) && !unlockpt(master));
+    device_path = ptsname(master);
+    assert(device_path);
+    int slave = open(device_path, O_RDWR | O_NOCTTY);
+    struct termios settings;
+    assert(slave >= 0 && !tcgetattr(slave, &settings));
+    cfmakeraw(&settings);
+    assert(!tcsetattr(slave, TCSANOW, &settings));
+    const unsigned char stale[] = {0x40,7,2,99, 0,0,0,4, 0,0,0,1, 9,9,9,9};
+    assert(write(master, stale, sizeof(stale)) == sizeof(stale));
+    struct pollfd ready = {slave, POLLIN, 0};
+    assert(poll(&ready, 1, 1000) == 1);
+    connection_tick();
+    close(slave);
+    assert(link_fd >= 0 && !read_pending(0) && !session && !have_rpc_hash);
+    assert(tx_head && tx_head == tx_tail && tx_head->data[0] == 0x10 && tx_head->data[2] == 1);
+    return master;
+}
+
+static void test_recover_and_send_new_picture(void)
+{
+    struct ipc_client *phone = &clients[0];
+    phone->fd = open("/dev/null", O_RDWR);
+    assert(phone->fd >= 0);
+    phone->type = 3;
+    int phone_fd = phone->fd;
+    link_fd = open("/dev/null", O_RDWR);
+    assert(link_fd >= 0);
+    registered = hmi_full = carplay_ready = video_ending = 1;
+    session = 99;
+    video_end_deadline = now_ms + 1;
+    last_ccu_rx = now_ms;
+    connection_tick();
+    assert(video_ending && link_fd >= 0);
+    now_ms++;
+    connection_tick();
+    expect_marker("ccu-recover", "video_end_timeout");
+    assert(link_fd == -1 && !session && !video_ending && !registered);
+    assert(carplay_ready && phone->fd == phone_fd && !marked("phone-restart"));
+
+    now_ms = retry_at;
+    unmark("ccu-recover");
+    int master = open_ccu_with_stale_reply();
+    const unsigned char fresh[] = {0x40,7,2,8, 0,0,0,4, 0,0,0,1, 1,2,3,4};
+    assert(write(master, fresh, sizeof(fresh)) == sizeof(fresh));
+    assert(!read_pending(1000) && session == 8 && !memcmp(rpc_hash, fresh+12, 4));
+    assert(tx_tail && be32(tx_tail->data+12) == 1); /* RegisterAppInterface */
+    clear_tx();
+    unsigned char rpc[96] = {0};
+    const char *messages[] = {"{\"success\":true}", "{\"hmiLevel\":\"FULL\"}"};
+    const unsigned functions[] = {0x10000001, 0x20008000};
+    for (unsigned i = 0; i < 2; i++) {
+        size_t n = strlen(messages[i]);
+        put32(rpc, functions[i]);
+        put32(rpc+4, i == 0 ? 1 : 0);
+        put32(rpc+8, n);
+        memcpy(rpc+12, messages[i], n);
+        log_rpc(rpc, 12+n);
+    }
+    assert(registered && hmi_full && video_requested && tx_tail->data[1] == 11);
+    clear_tx();
+    unsigned char video_start_ack[] = {0x40,11,2,8, 0,0,0,0, 0,0,0,2};
+    process_frame(video_start_ack, sizeof(video_start_ack));
+    picture(full_idr, sizeof(full_idr));
+    assert(tx_head && tx_head->video && tx_head->data[3] == 8);
+    flush_tx();
+    unsigned char wire[12+sizeof(full_idr)];
+    assert(read(master, wire, sizeof(wire)) == sizeof(wire));
+    assert(wire[1] == 11 && wire[3] == 8 && !memcmp(wire+12, full_idr, sizeof(full_idr)));
+    assert(phone->fd == phone_fd && carplay_ready && live_synced);
+    close_client(phone);
+    close(master);
+    close(link_fd);
+}
+
 static void test_clip_boundaries(void)
 {
     unsigned char clip[26] = {0};
@@ -263,7 +498,10 @@ int main(void)
         {"sdl", test_sdl_reads_and_shutdown_hash}, {"aa", test_aa_link_and_disconnect},
         {"ipc", test_listen_and_phone_registration}, {"rpc", test_diagnostic_rpc_and_performance_counters},
         {"video", test_aa_focus_controls_queued_video}, {"signal", test_signal_stops_transport},
-        {"clip", test_clip_boundaries}
+        {"usb-refresh", test_usb_refresh}, {"wifi-refresh", test_wireless_refresh},
+        {"cancel-refresh", test_refresh_cancellation}, {"reconnect", test_recover_and_send_new_picture},
+        {"full-queue", test_optional_refresh_preserves_full_queue}, {"queue-boundary", test_refresh_fits_exactly},
+        {"session-refresh", test_refresh_does_not_cross_sessions}, {"clip", test_clip_boundaries}
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         /* A fresh process preserves firmware static initializers for each scenario. */
