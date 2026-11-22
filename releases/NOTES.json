@@ -1,8 +1,10 @@
 {
   "pl": [
-    "Wszystkie wersje firmware adaptera używają jednej planszy oczekiwania sprawdzonej na Yamasze. Numery widoczne na planszy pochodzą z próby 0.33-alpha. Aktualną wersję Dextend pokazuje panel."
+    "Pendrive z katalogiem dongle-logs może nagrywać logi podczas uruchamiania dongla z Yamahą. Dodatek korzysta z tej funkcji, gdy obsługuje ją firmware adaptera.",
+    "Jeśli fabryczna usługa nie będzie gotowa na czas, wcześniej potwierdzona wersja pozostanie wybrana do następnego włączenia. Przyczyna błędu startu jest dostępna w diagnostyce."
   ],
   "en": [
-    "All adapter firmware versions use the same Yamaha-tested waiting screen. The version labels in the artwork come from the 0.33-alpha test. The panel shows the installed Dextend version."
+    "A USB drive with a dongle-logs folder can record logs while the adapter starts up with the Yamaha display. The plugin uses this feature when the adapter firmware supports it.",
+    "If the factory service is not ready in time, the previously confirmed version stays selected for the next startup. Diagnostics show the cause of the startup failure."
   ]
 }
