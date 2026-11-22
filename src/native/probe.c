@@ -976,6 +976,8 @@ static int auto_cp_router, auto_cp_watchdog;
 static uint64_t aa_back_at;
 /* 0 active, 1 phone yielded video focus, 2 awaiting a fresh resume IDR. */
 static unsigned aa_video_focus;
+/* Exactly one supplemental IDR request per AA connection. Its reply is optional. */
+static int aa_first_picture_pending, aa_refresh_waiting_idr;
 static uint64_t aa_resume_at;
 /* One focus request before the first picture, after an OEM video-state event.
  * An explicit focus yield cancels it for the lifetime of this AA client. */
@@ -1001,6 +1003,10 @@ static void forward_button(unsigned preset)
             marker("phone-trigger", "navigation_button");
             manual_trigger_ms = now;
             event("RECOVERY", "PHONE trigger=navigation_button session_not_ready=1");
+        }
+        if (aa_mode) {
+            startup_refresh_at = 0;
+            aa_refresh_waiting_idr = 0;
         }
         if (!refresh_requested)
             idr_wait_since = 0;
@@ -1155,6 +1161,7 @@ static int aa_start(struct ipc_client *c, unsigned check)
     if (aa_mode == 2)
         memcpy(p + 40, aa_peer, 17);
     aa_header_zero = !check;
+    aa_first_picture_pending = 1;
     aa_initial_focus_allowed = 1;
     aa_initial_focus_at = 0;
     event("STAGE", "AA_START_LINK mode=%u view=%ux%u fps=30", aa_mode, aa_geometry.width,
@@ -1241,6 +1248,7 @@ static void invalidate_video(void)
 {
     live_synced = 0;
     refresh_requested = 0;
+    aa_refresh_waiting_idr = 0;
     last_keyframe_request_ms = 0;
     idr_wait_since = 0;
     waiting_last = 0;
@@ -1271,17 +1279,22 @@ static int request_keyframe(void)
     uint64_t ms = mono_ms();
     int initial = aa_mode && aa_initial_focus_at && ms >= aa_initial_focus_at &&
                   registered && hmi_full && video_ack && !video_ending;
+    int startup = aa_mode && startup_refresh_at && ms >= startup_refresh_at &&
+                  registered && hmi_full && video_ack && !video_ending && carplay_ready &&
+                  live_synced && !refresh_requested && aa_video_focus == 0;
+    if (startup)
+        startup_refresh_at = 0;
     if (!initial && aa_mode && aa_video_focus == 1)
         return 0;
     if (!initial && (!carplay_ready ||
-        (!source_probe_at && (!video_ack || !hmi_full || (live_synced && !refresh_requested)))))
+        (!source_probe_at && (!video_ack || !hmi_full || (live_synced && !refresh_requested && !startup)))))
         return 0;
     /* Keep displaying the card while the phone settles. Do not change codec
        until a complete, fresh IDR proves the source can supply a picture. */
     if (!source_probe_at && smooth_transitions && video_source == 1 &&
         ms - phone_ready_since < 2000)
         return 0;
-    if (last_keyframe_request_ms && ms - last_keyframe_request_ms < 2000)
+    if (!startup && last_keyframe_request_ms && ms - last_keyframe_request_ms < 2000)
         return 0;
     for (unsigned i = 0; i < IPC_CLIENTS; i++) {
         if (clients[i].fd < 0 || clients[i].type != (aa_mode ? 5U : 3U))
@@ -1296,6 +1309,11 @@ static int request_keyframe(void)
             for (unsigned b = 0; b < 4; b++)
                 packet[w * 4 + b] = (unsigned char)(words[w] >> (8 * b));
         ssize_t n = ipc_send(&clients[i], packet, sizeof(packet)) ? -1 : (ssize_t)sizeof(packet);
+        if (startup) {
+            aa_refresh_waiting_idr = n >= 0;
+            projection_event(n >= 0 ? "STARTUP_REFRESH" : "STARTUP_REFRESH_FAILED");
+            event("STAGE", "AA_STARTUP_REFRESH queued=%d", n >= 0);
+        }
         /* A liveness probe accepts any valid video reply. It must not start
            the independent decoder synchronization deadline. */
         if (initial) {
@@ -1455,7 +1473,7 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
             live_dropped++;
             return 0;
         }
-        if (idr && (!live_synced || refresh_requested)) {
+        if (idr && (!live_synced || refresh_requested || aa_refresh_waiting_idr)) {
             int result = send_source_idr(p, n);
             if (result < 0) {
                 ccu_failed = 1;
@@ -1469,11 +1487,20 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
             }
             if (!live_synced) {
                 projection_event("IDR_QUEUED");
-                startup_refresh_at = aa_mode ? 0 : mono_ms() + startup_refresh_ms;
+                if (!aa_mode)
+                    startup_refresh_at = mono_ms() + startup_refresh_ms;
+                else if (aa_first_picture_pending) {
+                    aa_first_picture_pending = 0;
+                    startup_refresh_at = mono_ms() + 500;
+                }
                 event("STAGE", "LIVE_CARPLAY_IDR bytes=%zu dropped_before_start=%lu", n,
                       live_dropped);
             } else
                 event("STAGE", "LIVE_CARPLAY_REFRESH_IDR bytes=%zu", n);
+            if (aa_refresh_waiting_idr) {
+                aa_refresh_waiting_idr = 0;
+                projection_event("STARTUP_REFRESH_IDR");
+            }
             live_synced = 1;
             refresh_requested = 0;
             idr_wait_since = 0;
@@ -2137,7 +2164,7 @@ static void connection_tick(void)
         /* A phone reconnect may begin with a valid but black startup IDR.
            Request one more independent picture after startup has settled,
            using the same refresh as Home, without changing either session. */
-        if (live_synced && carplay_ready && startup_refresh_at && now >= startup_refresh_at) {
+        if (!aa_mode && live_synced && carplay_ready && startup_refresh_at && now >= startup_refresh_at) {
             startup_refresh_at = 0;
             refresh_requested = 1;
             last_keyframe_request_ms = 0;

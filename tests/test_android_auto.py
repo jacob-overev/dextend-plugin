@@ -199,6 +199,12 @@ for initial_control in (501, 3):
                     peer.sendall(picture)
                     rig.until(lambda h, p: h[1] == 11 and (h[0] & 7) == 1 and b"\x00\x00\x00\x01\x67" in p)
                     assert "IDR_QUEUED" in (Path(tmp) / "projection-events").read_text()
+                    # Leave the first picture unanswered for longer than the normal retry interval.
+                    assert struct.unpack_from("<3I", read_exact(peer, 28), 16) == (4, 12, 12)
+                    assert not select.select([peer], [], [], 2.2)[0]
+                    peer.sendall(picture)
+                    wait_for(lambda: "STARTUP_REFRESH_IDR" in (Path(tmp) / "projection-events").read_text())
+                    assert rig.log.read_text().count("AA_STARTUP_REFRESH queued=1") == 1
                 else:
                     assert not select.select([peer], [], [], 2.2)[0]
         finally:
