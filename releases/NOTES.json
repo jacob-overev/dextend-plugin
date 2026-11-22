@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Po połączeniu Android Auto dongiel jednokrotnie prosi o świeżą klatkę obrazu, gdy nawigacja jest widoczna. Na testowanej Yamasze obraz pojawił się bez wychodzenia do licznika i ponownego otwierania nawigacji."
+    "Jeśli po starcie Android Auto kolejka poleceń jest pełna, dongiel zachowuje prośbę o świeżą klatkę obrazu i wysyła ją raz, gdy zwolni się miejsce. Polecenia przycisków zachowują kolejność. Rozłączenie telefonu, oddanie ekranu lub ręczne odświeżenie przyciskiem Home anuluje oczekującą prośbę."
   ],
   "en": [
-    "After Android Auto connects, the adapter requests one fresh video frame while navigation is visible. On the Yamaha used for testing, the picture appeared without switching to the instrument screen and reopening navigation."
+    "If the command queue is full when Android Auto starts, the adapter keeps the request for a fresh video frame and sends it once space becomes available. Button commands stay in order. Disconnecting the phone, giving up video focus or refreshing with Home cancels the pending request."
   ]
 }
