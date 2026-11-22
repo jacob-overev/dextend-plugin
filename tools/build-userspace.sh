@@ -19,8 +19,8 @@ cc=${YAMAHA_MUSL_PREFIX:?Build the pinned musl toolchain first}/bin/musl-gcc
 mkdir -p "$out/third-party"
 # ARM Linux on the adapter uses 4 KiB pages. Avoid 64 KiB ELF segment gaps.
 page_size=-Wl,-z,max-page-size=4096,-z,common-page-size=4096
-# Thumb-2 keeps the projection bridge within the one-MiB runtime archive.
-"$cc" -static "$page_size" -ffunction-sections -fdata-sections -Wl,--gc-sections -O2 -std=c11 -Wall -Wextra -Werror -march=armv7-a -mthumb \
+# Size-optimized Thumb-2 keeps the projection bridge within the one-MiB runtime archive.
+"$cc" -static "$page_size" -ffunction-sections -fdata-sections -Wl,--gc-sections -Os -std=c11 -Wall -Wextra -Werror -march=armv7-a -mthumb \
     -Wl,-Map,"$out/yamaha-sdl-live.map" -o "$out/yamaha-sdl-live" "$src/src/native/probe.c"
 "$cc" -static "$page_size" -O2 -Wall -Wextra -Werror -o "$out/iphone-usb-role" "$src/src/native/iphone-usb-role.c"
 "$cc" -static "$page_size" -Os -Wall -Wextra -Werror -o "$out/bluetooth-autoconnect" "$src/src/native/bluetooth-autoconnect.c"

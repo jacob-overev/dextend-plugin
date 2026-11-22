@@ -61,10 +61,45 @@ static void test_ccu_configuration_and_deadlines(void)
     assert(link_fd == -1);
     unmark("ccu-preparing");
     connection_tick();
-    assert(link_fd >= 0);
+    assert(link_fd >= 0 && modern_start && tx_head);
+    assert(tx_head->data[0] == 0x10);
+    struct sdl_tags offer = {0};
+    assert(sdl_read_tags(tx_head->data + 8, tx_head->size - 8, &offer));
+    assert(offer.version && !strcmp(offer.version, "5.0.0"));
     marker("ccu-preparing", "1");
     connection_tick();
     assert(link_fd == -1 && !marked("ccu-recover"));
+}
+
+static void test_video_guard_after_focus_resume(void)
+{
+    link_fd = open("/dev/null", O_RDWR);
+    assert(link_fd >= 0);
+    registered = video_guard = video_ack = video_requested = 1;
+    session = 1;
+    version = 4;
+    video_guard_sent = video_guard_written = 4;
+    last_video_ack_progress = last_ccu_rx = now_ms;
+    now_ms += 9000;
+    connection_tick();
+    assert(!video_ending && !guard_restarts);
+    const char json[] = "{\"hmiLevel\":\"LIMITED\",\"videoStreamingState\":\"STREAMABLE\"}";
+    unsigned char rpc[sizeof(json) + 12] = {0};
+    put32(rpc, (2U << 28) | 32768);
+    put32(rpc + 8, sizeof(json) - 1);
+    memcpy(rpc + 12, json, sizeof(json) - 1);
+    log_rpc(rpc, sizeof(json) + 11);
+    assert(video_allowed && !hmi_full && video_ack);
+    now_ms += 7999;
+    last_ccu_rx = now_ms;
+    connection_tick();
+    assert(video_ack && !video_ending && !guard_restarts);
+    now_ms++;
+    connection_tick();
+    assert(!video_ack && video_ending && guard_restarts == 1 && registered);
+    assert(tx_tail && tx_tail->data[1] == 11 && tx_tail->data[2] == 4);
+    clear_tx();
+    close(link_fd);
 }
 
 static void test_phone_phase_and_heartbeat(void)
@@ -260,7 +295,7 @@ int main(void)
 {
     const struct { const char *dir; void (*run)(void); } cases[] = {
         {"configuration", test_ccu_configuration_and_deadlines}, {"heartbeat", test_phone_phase_and_heartbeat},
-        {"sdl", test_sdl_reads_and_shutdown_hash}, {"aa", test_aa_link_and_disconnect},
+        {"credits", test_video_guard_after_focus_resume}, {"sdl", test_sdl_reads_and_shutdown_hash}, {"aa", test_aa_link_and_disconnect},
         {"ipc", test_listen_and_phone_registration}, {"rpc", test_diagnostic_rpc_and_performance_counters},
         {"video", test_aa_focus_controls_queued_video}, {"signal", test_signal_stops_transport},
         {"clip", test_clip_boundaries}
