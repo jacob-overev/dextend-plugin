@@ -100,21 +100,58 @@ class Rig:
                     return p
         raise AssertionError("expected CCU frame missing")
 
-    def start(self, accept=True, video_accept=True, timeout=5):
-        self.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]), timeout)
-        os.write(self.master, frame(4, 0, 7, 2, 1, b"\0\0\0\1"))
+    def start(self, accept=True, video_accept=True, timeout=5, *, version=4, minor=0):
+        def start_request(h, p):
+            return h[:4] == bytes([0x10, 7, 1, 0])
+
+        self.until(start_request, timeout)
+        reply = b"\0\0\0\1"
+        if version == 5:
+            os.write(self.master, frame(5, 0, 7, 3, 0))
+            assert self.until(start_request) == bson(protocolVersion="5.3.0")
+            routes = {"videoServiceTransports": [1]} if minor else {}
+            reply = bson(protocolVersion=f"5.{minor}.0", hashId=1, mtu=131072, **routes)
+        os.write(self.master, frame(version, 0, 7, 2, 1, reply))
         self.until(lambda h, p: h[1] == 7 and len(p) > 12 and struct.unpack_from(">I", p)[0] == 1)
-        self.rpc(1, {"success": accept}, kind=1, correlation=1)
+        self.rpc(1, {"success": accept}, kind=1, correlation=1, version=version)
         if accept:
-            self.rpc(32768, {"hmiLevel": "FULL"})
+            if version == 5:
+                answer_video_capability(self)
+            self.rpc(32768, {"hmiLevel": "FULL"}, version=version)
             if video_accept:
-                self.video_start()
+                self.video_start(version=version)
             else:
                 self.until(lambda h, p: h[1:3] == bytes([11, 1]))
 
-    def video_start(self, timeout=5):
-        self.until(lambda h, p: h[1:3] == bytes([11, 1]), timeout)
-        os.write(self.master, frame(4, 0, 11, 2, 1))
+    def video_start(self, timeout=5, *, version=4):
+        self.until(lambda h, p: h[:4] == bytes([version << 4, 11, 1, 1]), timeout)
+        ack = bson(mtu=131072) if version == 5 else b""
+        os.write(self.master, frame(version, 0, 11, 2, 1, ack))
+
+    def assert_next_picture(self, expected, version):
+        # The first complete access unit must be decodable. A later matching IDR
+        # would hide an old predicted frame sent too early during the handoff.
+        def picture(h, p):
+            if h[1] != 11:
+                return False
+            assert h[0] >> 4 == version and h[3] == 1
+            if h[0] & 7 == 1:
+                assert p == expected
+                return True
+            assert h[0] & 7 == 2 and h[2] == 0
+            size, count = struct.unpack(">II", p)
+            assert size == len(expected) and 1 < count <= size
+            data = bytearray()
+            for i in range(count):
+                part, payload = read_frame(self.master)
+                sequence = 0 if i == count - 1 else i % 255 + 1
+                assert part[:4] == bytes([version << 4 | 3, 11, sequence, 1])
+                assert part[8:12] == h[8:12] and payload
+                data.extend(payload)
+            assert data == expected
+            return True
+
+        self.until(picture)
 
     def keyframe(self):
         got = b""
@@ -588,32 +625,32 @@ def unsupported_video_profile():
             r.close()
 
 
-def recover_video_only():
+def recover_video_only(version):
     with tempfile.TemporaryDirectory() as root:
         r = Rig(root, YAMAHA_VIDEO_ACK_GUARD="1")
         try:
             r.ccu()
             r.phone()
-            r.start()
+            r.start(version=version)
             r.keyframe()
             r.source.sendall(video(IDR) + video(P) * 4)
             wait_for(lambda: "VIDEO_GUARD_PAUSED" in r.text())
             for _ in range(3):
-                os.write(r.master, frame(4, 0, 11, 254, 1))
+                os.write(r.master, frame(version, 0, 11, 254, 1))
             # One missing credit must not leave the stream paused indefinitely.
             assert r.until(lambda h, p: h[1:3] == bytes([11, 4]), timeout=12) == b"\0\0\0\1"
-            os.write(r.master, frame(4, 0, 11, 5, 1))
-            r.video_start()
+            os.write(r.master, frame(version, 0, 11, 5, 1))
+            r.video_start(version=version)
             r.keyframe()
             r.source.sendall(video(P) + video(IDR))
-            r.assert_video(IDR)
+            r.assert_next_picture(IDR, version)
             assert "VIDEO_ACK_TIMEOUT restart_count=1" in r.text()
-            assert "RPC_SERVICE_ACK:" in r.text() and r.text().count("RPC_SERVICE_ACK:") == 1
+            assert r.text().count("RPC_SERVICE_ACK:") == 1
         finally:
             r.close()
 
 
-def recover_waiting_card():
+def recover_waiting_card(version, minor=0):
     with tempfile.TemporaryDirectory() as root:
         r = Rig(root, markers=True, YAMAHA_WIRELESS_VIDEO_WATCHDOG="1")
         try:
@@ -621,7 +658,7 @@ def recover_waiting_card():
             r.ccu()
             (Path(root) / "ccu-recover").unlink(missing_ok=True)
             r.phone()
-            r.start()
+            r.start(version=version, minor=minor)
             r.keyframe()
             r.source.sendall(video(IDR))
             r.assert_video(IDR)
@@ -630,19 +667,51 @@ def recover_waiting_card():
             r.assert_video(P)
             assert "RECOVERY_source_timeout" not in r.text()
             r.until(lambda h, p: h[1:3] == bytes([11, 4]), timeout=8)
-            os.write(r.master, frame(4, 0, 11, 5, 1))
-            r.video_start()
-            first = r.until(lambda h, p: h[:3] == bytes([0x41, 11, 0]))
-            assert first == Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
+            os.write(r.master, frame(version, 0, 11, 5, 1))
+            r.video_start(version=version)
+            r.assert_next_picture(Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes(), version)
             r.source.sendall(packet(5, struct.pack("<I", 3)))
             r.until(lambda h, p: h[1:3] == bytes([11, 4]))
-            os.write(r.master, frame(4, 0, 11, 5, 1))
-            r.video_start()
+            os.write(r.master, frame(version, 0, 11, 5, 1))
+            r.video_start(version=version)
             r.keyframe()
-            r.source.sendall(video(IDR))
-            r.assert_video(IDR)
+            r.source.sendall(video(P) + video(IDR))
+            r.assert_next_picture(IDR, version)
+            assert r.text().count("RPC_SERVICE_ACK:") == 1
             assert "RECOVERY_source_timeout" in r.text()
             assert "WAITING_CARD_QUEUED" in (Path(root) / "projection-events").read_text()
+        finally:
+            r.close()
+
+
+def recover_blocked_v5_usb(minor):
+    with tempfile.TemporaryDirectory() as root:
+        r = Rig(root, markers=True, YAMAHA_VIDEO_ACK_GUARD="1")
+        recovery = Path(root) / "ccu-recover"
+        try:
+            r.ccu()
+            recovery.unlink(missing_ok=True)
+            r.phone()
+            r.start(version=5, minor=minor)
+            r.keyframe()
+            r.source.sendall(video(IDR))
+            r.assert_next_picture(IDR, 5)
+            # A healthy v5 link must keep delivering with zero legacy ACKs.
+            for _ in range(12):
+                r.source.sendall(video(P))
+                r.assert_next_picture(P, 5)
+            # Stop consuming from USB. One picture exceeds the PTY output buffer.
+            r.source.sendall(video(P + b"x" * 64000))
+            wait_for(lambda: recovery.exists() and "CCU_TX_STALLED" in r.text())
+            assert "VIDEO_GUARD_PAUSED" not in r.text()
+            r.disconnect_ccu()
+            r.ccu()
+            recovery.unlink()
+            r.start(version=5, minor=minor)
+            r.keyframe()
+            r.source.sendall(video(P) + video(IDR))
+            r.assert_next_picture(IDR, 5)
+            assert r.text().count("RPC_SERVICE_ACK:") == 2
         finally:
             r.close()
 
@@ -699,8 +768,13 @@ if __name__ == "__main__":
     declined_video_capabilities()
     unsupported_video_profile()
     print("OK: SDL 2/3/4/5, fragmented RPC and H.264, main-window permission and profile refusal")
-    recover_video_only()
-    recover_waiting_card()
-    print("OK: missing credit recovers video service; wireless source loss goes directly to the waiting card")
+    for version in (2, 3, 4):
+        recover_video_only(version)
+        recover_waiting_card(version)
+        print(f"OK: SDL {version} missing credit, waiting card and fresh phone picture")
+    for minor in range(4):
+        recover_blocked_v5_usb(minor)
+        recover_waiting_card(5, minor)
+        print(f"OK: SDL 5.{minor} blocked USB, waiting card and fresh phone picture")
     display_geometry_order(False)
     display_geometry_order(True)

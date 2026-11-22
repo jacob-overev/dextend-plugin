@@ -63,7 +63,7 @@
       "path": "tests/test_recovery.py",
       "origin": "dongle-sdl/test_recovery.py",
       "import_sha256": "c9b49797027724643e30989a4f68d33a87c9ad12652595da9568255589c218fd",
-      "current_sha256": "cc87eb150acc6a52f2b03c1f37123799263b3e840250ad8ab15cecef5a448b2d",
+      "current_sha256": "a0f12b91c4d8234fb660d3cb5a4c55d056bcfadecd1698be6c0c0ab6358a802e",
       "merged_sources": [
         {
           "path": "tests/test_video_ack_guard.py",

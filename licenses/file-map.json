@@ -149,6 +149,20 @@
         "NOTICE"
       ]
     },
+    "docs/development/yamaha-1.9-beta.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "docs/development/yamaha-1.9-beta.pl.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "licenses/DejaVu-Bitstream-Vera.txt": {
       "license": "license-text",
       "notices": []
