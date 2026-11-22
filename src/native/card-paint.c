@@ -72,12 +72,13 @@ static unsigned glyph(const char **cursor)
     return '?' - 32;
 }
 
-static int line(int x, int y, int right, unsigned face, const char *str)
+static int paint_line(int x, int y, int right, unsigned face, const char *str, unsigned ink,
+                      int elide)
 {
     for (const char *p = str; *p;) {
         unsigned id = glyph(&p);
         const unsigned char *cell = atlas[face][id];
-        if (*p && x + cell[0] + atlas[face][COUNT - 1][0] > right) {
+        if (elide && *p && x + cell[0] + atlas[face][COUNT - 1][0] > right) {
             cell = atlas[face][COUNT - 1];
             p = "";
         }
@@ -86,11 +87,16 @@ static int line(int x, int y, int right, unsigned face, const char *str)
                 unsigned v = cell[1 + j * 16 + i / 2];
                 unsigned alpha = i % 2 ? v & 15 : v >> 4;
                 unsigned char *pixel = &canvas[(y + j) * W + x + i];
-                *pixel = (unsigned char)((*pixel * (15 - alpha) + 235 * alpha) / 15);
+                *pixel = (unsigned char)((*pixel * (15 - alpha) + ink * alpha) / 15);
             }
         x += cell[0];
     }
     return x;
+}
+
+static int line(int x, int y, int right, unsigned face, const char *str)
+{
+    return paint_line(x, y, right, face, str, 235, 1);
 }
 
 static void circle(int x, int y, unsigned tick)
@@ -147,21 +153,76 @@ static const char *failure_message(unsigned *code)
     return "Przyczyna nieznana.";
 }
 
-static void metadata(const char *file, unsigned y)
+enum { META_VALUE = 64, META_LEFT = 444, META_RIGHT = 624, META_FACE = 2 };
+
+static void read_metadata(const char *file, char value[META_VALUE])
 {
-    char value[64] = "-";
-    FILE *f = fopen(file, "r");
-    if (f) {
-        if (!fgets(value, sizeof value, f))
-            strcpy(value, "-");
-        fclose(f);
-        value[strcspn(value, "\r\n")] = 0;
-        size_t len =
-            strspn(value, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._");
-        if (!len || len != strlen(value) || len > 20)
-            strcpy(value, "-");
+    strcpy(value, "-");
+    FILE *f = fopen(file, "rb");
+    if (!f)
+        return;
+    /* Accept one complete OEM identifier, including files with CRLF or no newline. */
+    char bytes[META_VALUE + 2];
+    size_t n = fread(bytes, 1, sizeof bytes, f);
+    int ok = !ferror(f) && feof(f);
+    fclose(f);
+    if (n && bytes[n - 1] == '\n')
+        --n;
+    if (n && bytes[n - 1] == '\r')
+        --n;
+    if (!ok || !n || n >= META_VALUE)
+        return;
+    bytes[n] = 0;
+    if (strspn(bytes, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._+") != n)
+        return;
+    memcpy(value, bytes, n + 1);
+}
+
+static int metadata_width(const char *p)
+{
+    int width = 0;
+    while (*p)
+        width += atlas[META_FACE][glyph(&p)][0];
+    return width;
+}
+
+static void draw_metadata(const char *firmware_file)
+{
+    char revision[META_VALUE], firmware[META_VALUE], version[META_VALUE];
+    read_metadata("card-revision", revision);
+    read_metadata(firmware_file, firmware);
+    read_metadata("waiting-version", version);
+    struct row {
+        const char *label, *value;
+        int stacked;
+    } rows[] = {
+        {"Rewizja", revision, 0}, {"Firmware", firmware, 0},
+        {"Dextend", version, 0}, {"Instrukcja", "getdextend.com", 0},
+    };
+    const size_t count = sizeof rows / sizeof rows[0];
+    int label_width = 0;
+    for (size_t i = 0; i < count; i++) {
+        int w = metadata_width(rows[i].label);
+        if (w > label_width)
+            label_width = w;
     }
-    line(512, y, 638, 2, value);
+    int value_x = META_LEFT + label_width + 12;
+    int height = 0;
+    for (size_t i = 0; i < count; i++) {
+        rows[i].stacked = metadata_width(rows[i].value) > META_RIGHT - value_x;
+        height += 27 + 13 * rows[i].stacked;
+    }
+    /* Center the block between the QR and lower bezel, including expanded rows. */
+    int y = 284 - height / 2;
+    for (size_t i = 0; i < count; i++) {
+        memset(canvas + y * W + META_LEFT, 47, META_RIGHT - META_LEFT);
+        paint_line(META_LEFT, y + 6, META_RIGHT, META_FACE, rows[i].label, 168, 0);
+        int x = rows[i].stacked ? META_LEFT : value_x;
+        int value_y = y + 6 + 13 * rows[i].stacked;
+        paint_line(x, value_y, META_RIGHT, META_FACE, rows[i].value, 235,
+                   metadata_width(rows[i].value) > META_RIGHT - x);
+        y += 27 + 13 * rows[i].stacked;
+    }
 }
 
 struct report {
@@ -330,10 +391,7 @@ int main(int argc, char **argv)
         report.beat > (unsigned)ts.tv_sec)
         return 2;
     draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
-    metadata("card-revision", 236);
-    metadata("/etc/software_version", 264);
-    metadata("waiting-version", 291);
-    line(512, 318, 638, 2, "getdextend.com");
+    draw_metadata("/etc/software_version");
     if (argc == 5 && !strcmp(argv[4], "--yuv"))
         return fwrite(canvas, 1, sizeof canvas, stdout) == sizeof canvas ? 0 : 2;
     return encode_card() ? 0 : 2;

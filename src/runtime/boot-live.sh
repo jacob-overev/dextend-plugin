@@ -87,7 +87,6 @@ export YAMAHA_WAITING_FRAME=${YAMAHA_WAITING_FRAME:-$YAMAHA_RUNTIME/waiting.h264
 if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
     # OEM metadata is optional and cannot hold up registration.
     (revision=$(timeout 2 /usr/sbin/riddleBoxCfg -g hardwareVer 2>/dev/null) || revision=
-     case "$revision" in *[A-Za-z]*[0-9]*) ;; *) revision=- ;; esac
      printf '%s\n' "$revision" >card-revision.new && mv -f card-revision.new card-revision) &
 fi
 touch ccu-recover

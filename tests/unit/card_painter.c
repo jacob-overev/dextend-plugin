@@ -27,6 +27,55 @@ static void differences(int x0, int y0, int x1, int y1)
     }
     assert(count);
 }
+static void save_value(const char *path, const char *bytes, size_t n)
+{
+    FILE *f = fopen(path, "wb");
+    assert(f && fwrite(bytes, 1, n, f) == n && !fclose(f));
+}
+
+static void test_metadata_panel(void)
+{
+    char value[META_VALUE];
+    read_metadata("absent", value);
+    assert(!strcmp(value, "-"));
+    const char good[] = "2026.11-beta+3\r\n";
+    save_value("firmware", good, sizeof good - 1);
+    read_metadata("firmware", value);
+    assert(!strcmp(value, "2026.11-beta+3"));
+    const char bad[] = "2026\0.11";
+    save_value("firmware", bad, sizeof bad - 1);
+    read_metadata("firmware", value);
+    assert(!strcmp(value, "-"));
+    char wide[META_VALUE];
+    memset(wide, 'W', sizeof wide);
+    save_value("firmware", wide, sizeof wide);
+    read_metadata("firmware", value);
+    assert(!strcmp(value, "-"));
+
+    /* With real layout geometry, long values claim a second line. Their
+       separators move together while all ink stays inside the panel. */
+    fixture();
+    for (unsigned i = 0; i < COUNT; i++)
+        atlas[META_FACE][i][0] = 6;
+    draw_metadata("firmware");
+    differences(META_LEFT, 208, META_RIGHT, 360);
+    assert(canvas[230 * W + META_LEFT] == 47);
+    save_value("firmware", wide, sizeof wide - 1);
+    save_value("card-revision", wide, sizeof wide - 1);
+    save_value("waiting-version", wide, sizeof wide - 1);
+    read_metadata("firmware", value);
+    assert(strlen(value) == META_VALUE - 1);
+    memcpy(canvas, before, sizeof canvas);
+    draw_metadata("firmware");
+    differences(META_LEFT, 208, META_RIGHT, 360);
+    int top = 284 - (4 * 27 + 3 * 13) / 2;
+    for (int i = 0; i < 4; i++)
+        assert(canvas[(top + 40 * i) * W + META_LEFT] == 47);
+    unlink("firmware");
+    unlink("card-revision");
+    unlink("waiting-version");
+}
+
 static void test_encoder_bounds(void)
 {
     static struct bitstream writer;
@@ -55,6 +104,7 @@ static void test_encoder_bounds(void)
 int main(void)
 {
     test_encoder_bounds();
+    test_metadata_panel();
     for (unsigned i = 0; i < 95; i++) {
         char ch[2] = {(char)(32 + i), 0};
         const char *s = ch;

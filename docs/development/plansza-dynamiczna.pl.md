@@ -24,7 +24,7 @@ Renderer uruchamiany jest w normalnym trybie automatycznego wyboru CarPlay i And
 | Projekcja, oddanie obrazu przez Android Auto, rozłączenie | Mapa zastępuje planszę. Przy oddaniu obrazu mostek może pokazać wskazówkę o powrocie do Android Auto. Po rozłączeniu nowa sesja zaczyna od referencji. |
 | Utrata komunikacji z motocyklem | Błąd jest dostępny w diagnostyce dongla. Dopiero odzyskany tor wideo może wyświetlić nowy komunikat. Podczas fizycznego restartu dongiel przestaje nadawać. |
 
-Interfejs rozróżnia potwierdzoną pustą listę, brak odpowiedzi, odmowę lokalnej usługi Bluetooth i brak danych. Przejściowe czynności mogą zakończyć się między kolejnymi klatkami. Pytanie o zgodę po stronie telefonu i faktyczne narysowanie klatki na TFT wymagają oddzielnej obserwacji. Rewizja sprzętu jest opcjonalna. Nieczytelne dane OEM zastępuje kreska.
+Interfejs rozróżnia potwierdzoną pustą listę, brak odpowiedzi, odmowę lokalnej usługi Bluetooth i brak danych. Przejściowe czynności mogą zakończyć się między kolejnymi klatkami. Pytanie o zgodę po stronie telefonu i faktyczne narysowanie klatki na TFT wymagają oddzielnej obserwacji. Pod QR renderer rysuje etykiety, wartości i cienkie linie oddzielające wiersze. Rewizja sprzętu, firmware OEM i wersja Dextend pochodzą z adaptera. Wartość szersza od drugiej kolumny zajmuje osobny wiersz na pełną szerokość panelu. Przy braku miejsca końcówkę zastępuje wielokropek. Rewizja sprzętu jest opcjonalna. Nieczytelne dane OEM zastępuje kreska.
 
 ## Ograniczenia odbiornika i odzyskiwanie
 

@@ -25,6 +25,9 @@ for y0, y1, sample0, sample1, width in [
         [min(255, (width - x) * 10) for _ in range(strip.height) for x in range(width)]
     )
     art.paste(strip, (0, y0), mask)
+# The panel below the QR has an empty scanline with its original shading.
+# Extend its empty bottom scanline over the old labels and separator rules.
+art.paste(art.crop((443, 345, 626, 346)).resize((183, 115)), (443, 225))
 yuv = subprocess.run(
     [
         "ffmpeg",

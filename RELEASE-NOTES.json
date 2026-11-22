@@ -1,8 +1,10 @@
 {
   "pl": [
-    "Lokalny kandydat z dynamiczną planszą oczekiwania. Pierwszy obraz sesji i procedury przekazania projekcji pochodzą z 1.9-beta. Próba na motocyklu pozostaje otwarta."
+    "Lokalny kandydat z dynamiczną planszą oczekiwania. Pierwszy obraz sesji i procedury przekazania projekcji pochodzą z 1.9-beta. Próba na motocyklu pozostaje otwarta.",
+    "Panel pod kodem QR dopasowuje wiersze do długości rewizji i wersji oprogramowania."
   ],
   "en": [
-    "Local candidate with a dynamic waiting screen. The initial picture and projection handover retain the 1.9-beta behaviour. Physical validation is pending."
+    "Local candidate with a dynamic waiting screen. The initial picture and projection handover retain the 1.9-beta behaviour. Physical validation is pending.",
+    "The panel below the QR code adapts each row to the length of the hardware and software versions."
   ]
 }
