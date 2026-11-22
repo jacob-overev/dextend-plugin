@@ -6,6 +6,10 @@ Add a case under `tests/unit/` as `test_*.py`, a C program (`*.c`) or a panel te
 
 We run `sh tools/test.sh` from the repository root. The suite covers the protocol bridge, phone selection, recovery, installer transactions and driver ABI. Some installer tests need an external OEM fixture tree (`DEXTEND_OEM_TEST_ROOT`). When we report results, we list any skipped tests. For changes to packaging or rollback, we also [test the finished IMG](build.md).
 
+### 1.8-beta bridge coverage
+
+The pre-build C tests called all 64 functions in `probe.c` and executed 1190 of 1823 lines (65.3%, GCC `--coverage -O0`). The Android Auto queue test uses a local socket with a small send buffer and checks the complete command stream, including a single refresh after the queued button events. Separate cases exercise the 27- and 28-byte boundaries, a drained queue, Home, a phone disconnect and loss of video focus.
+
 ### 1.7-beta bridge coverage
 
 The pre-build C tests called all 64 functions in `probe.c` and executed 1163 of 1819 lines (63.9%, GCC `--coverage -O0`). They exercise the Android Auto startup refresh on USB and Wi-Fi, including a full control queue, and verify that video resumes after a stale CCU acknowledgement or a missing EndService reply.

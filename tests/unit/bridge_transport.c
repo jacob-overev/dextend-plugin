@@ -333,7 +333,7 @@ static void test_optional_refresh_preserves_full_queue(void)
     now_ms += 500;
     size_t queued = (sizeof(phone->out) / 28) * 28;
     for (size_t i = 0; i < queued; i += 28)
-        forward_button(2);
+        forward_button(1 + (i / 28) % 5);
     assert(phone->out_used == queued);
     unsigned char saved[sizeof(phone->out)];
     memcpy(saved, phone->out, queued);
@@ -342,13 +342,156 @@ static void test_optional_refresh_preserves_full_queue(void)
     assert(phone->fd == fd && phone->out_used == queued && carplay_ready && live_synced);
     assert(rc == 0);
     assert(!memcmp(phone->out, saved, queued));
-    assert(!aa_refresh_waiting_idr && !startup_refresh_at && !idr_wait_since);
-    phone->out_used = 0;
+    assert(!aa_refresh_waiting_idr && !idr_wait_since);
+    /* The socket can accept a prefix ending in the middle of a command. */
+    size_t needed = 28 - (sizeof(phone->out) - queued);
+    phone->out_sent = needed - 1; /* 27 bytes free across both ends. */
+    for (unsigned tick = 0; tick < 3; tick++) {
+        now_ms++;
+        assert(!request_keyframe() && phone->fd == fd && !aa_refresh_waiting_idr);
+        assert(phone->out_sent == needed - 1 && phone->out_used == queued);
+        assert(!memcmp(phone->out, saved, queued));
+    }
+    phone->out_sent++; /* Exactly 28 bytes free. */
+    assert(!request_keyframe() && phone->fd == fd && aa_refresh_waiting_idr);
+    assert(!phone->out_sent && phone->out_used == sizeof(phone->out));
+    assert(!memcmp(phone->out, saved + needed, queued - needed));
+    const unsigned char *refresh = phone->out + queued - needed;
+    assert(le32(refresh) == 0x55aa55aa && le32(refresh + 8) == 9 && le32(refresh + 24) == 12);
+    assert(!idr_wait_since);
+    phone->out_used = 0; /* OEM consumed the remaining controls and refresh. */
     assert(!request_keyframe() && !phone->out_used);
     picture(predictive, sizeof(predictive));
     assert(tx_head && tx_head->video && !marked("phone-restart"));
     clear_tx();
     close_client(phone);
+    close(link_fd);
+}
+
+static void test_deferred_refresh_on_socket(void)
+{
+    assert(!setenv("YAMAHA_CARPLAY_SOCKET", "phone.sock", 1));
+    assert(!live_init());
+    struct ipc_client *phone = start_aa_picture(2);
+    int pair[2], send_buffer = 2048;
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    assert(!setsockopt(pair[0], SOL_SOCKET, SO_SNDBUF, &send_buffer, sizeof(send_buffer)));
+    close(phone->fd);
+    phone->fd = pair[0];
+    phone->data = malloc(MAX_FRAME + 16);
+    assert(phone->data);
+    size_t queued = (sizeof(phone->out) / 28) * 28;
+    for (size_t i = 0; i < queued; i += 28)
+        forward_button(1 + (i / 28) % 5);
+    assert(phone->out_used == queued);
+    unsigned char expected[sizeof(phone->out)];
+    memcpy(expected, phone->out, queued);
+    now_ms += 500;
+    assert(!live_pending() && !aa_refresh_waiting_idr);
+    assert(phone->out_sent > 0 && phone->out_sent < queued);
+    unsigned char wire[sizeof(phone->out) + 28];
+    size_t received = 0;
+    while (received < queued + 28) {
+        ssize_t n = recv(pair[1], wire + received, sizeof(wire) - received, MSG_DONTWAIT);
+        assert(n > 0);
+        received += (size_t)n;
+        assert(!live_pending() && phone->fd == pair[0] && aa_refresh_waiting_idr);
+    }
+    assert(received == queued + 28 && !memcmp(wire, expected, queued));
+    assert(le32(wire + queued) == 0x55aa55aa && le32(wire + queued + 24) == 12);
+    assert(!live_pending() && !phone->out_used);
+    assert(recv(pair[1], wire, 1, MSG_DONTWAIT) < 0 && errno == EAGAIN);
+    assert(carplay_ready && live_synced && !idr_wait_since);
+    close_client(phone);
+    close(pair[1]);
+    close(ipc_listener);
+    close(ipc_lock);
+    close(link_fd);
+}
+
+static void test_deferred_refresh_after_queue_drains(void)
+{
+    struct ipc_client *phone = start_aa_picture(1);
+    now_ms += 500;
+    phone->out_used = sizeof(phone->out);
+    assert(!request_keyframe() && !aa_refresh_waiting_idr);
+    phone->out_used = 0;
+    assert(!request_keyframe() && phone->out_used == 28 && aa_refresh_waiting_idr);
+    assert(le32(phone->out + 24) == 12 && !idr_wait_since);
+    assert(!request_keyframe() && phone->out_used == 28);
+    close_client(phone);
+    close(link_fd);
+}
+
+static void test_home_supersedes_deferred_refresh(void)
+{
+    struct ipc_client *phone = start_aa_picture(1);
+    now_ms += 500;
+    phone->out_used = sizeof(phone->out);
+    assert(!request_keyframe());
+    forward_button(6);
+    phone->out_used = 0;
+    assert(!request_keyframe() && phone->out_used == 28 && idr_wait_since == now_ms);
+    assert(!aa_refresh_waiting_idr && refresh_requested);
+    picture(full_idr, sizeof(full_idr));
+    now_ms += 2001;
+    assert(!request_keyframe() && phone->out_used == 28 && !refresh_requested);
+    clear_tx();
+    close_client(phone);
+    close(link_fd);
+}
+
+static void test_disconnect_cancels_deferred_refresh(void)
+{
+    struct ipc_client *phone = start_aa_picture(2);
+    now_ms += 500;
+    phone->out_used = sizeof(phone->out);
+    assert(!request_keyframe());
+    close_client(phone);
+    close(link_fd);
+    phone = start_aa_picture(1);
+    now_ms += 499;
+    assert(!request_keyframe() && !phone->out_used);
+    now_ms++;
+    assert(!request_keyframe() && phone->out_used == 28 && aa_refresh_waiting_idr);
+    close_client(phone);
+    close(link_fd);
+}
+
+static void test_focus_yield_cancels_deferred_refresh(void)
+{
+    assert(!setenv("YAMAHA_CARPLAY_SOCKET", "phone.sock", 1));
+    assert(!live_init());
+    struct ipc_client *phone = start_aa_picture(1);
+    int pair[2];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    close(phone->fd);
+    phone->fd = pair[0];
+    phone->data = malloc(MAX_FRAME + 16);
+    assert(phone->data);
+    phone->out_used = sizeof(phone->out);
+    phone->out_since = now_ms;
+    now_ms += 500;
+    assert(!request_keyframe() && !aa_refresh_waiting_idr);
+    unsigned char yield[28] = {0};
+    aa_put32(yield, 0x55aa55aa);
+    aa_put32(yield + 4, 12);
+    aa_put32(yield + 8, 9);
+    aa_put32(yield + 12, ~9U);
+    aa_put32(yield + 16, 4);
+    aa_put32(yield + 20, 12);
+    aa_put32(yield + 24, 3);
+    assert(write(pair[1], yield, sizeof(yield)) == sizeof(yield));
+    assert(!live_pending() && aa_video_focus == 1 && !startup_refresh_at);
+    /* Getting the screen back in the same phone session must not replay the request. */
+    aa_video_focus = 0;
+    picture(full_idr, sizeof(full_idr));
+    assert(live_synced && !request_keyframe() && !aa_refresh_waiting_idr && !phone->out_used);
+    clear_tx();
+    close_client(phone);
+    close(pair[1]);
+    close(ipc_listener);
+    close(ipc_lock);
     close(link_fd);
 }
 
@@ -501,6 +644,11 @@ int main(void)
         {"usb-refresh", test_usb_refresh}, {"wifi-refresh", test_wireless_refresh},
         {"cancel-refresh", test_refresh_cancellation}, {"reconnect", test_recover_and_send_new_picture},
         {"full-queue", test_optional_refresh_preserves_full_queue}, {"queue-boundary", test_refresh_fits_exactly},
+        {"socket-deferred", test_deferred_refresh_on_socket},
+        {"drain-refresh", test_deferred_refresh_after_queue_drains},
+        {"home-deferred", test_home_supersedes_deferred_refresh},
+        {"disconnect-deferred", test_disconnect_cancels_deferred_refresh},
+        {"yield-deferred", test_focus_yield_cancels_deferred_refresh},
         {"session-refresh", test_refresh_does_not_cross_sessions}, {"clip", test_clip_boundaries}
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {

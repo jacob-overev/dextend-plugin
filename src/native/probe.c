@@ -1282,8 +1282,6 @@ static int request_keyframe(void)
     int startup = aa_mode && startup_refresh_at && ms >= startup_refresh_at &&
                   registered && hmi_full && video_ack && !video_ending && carplay_ready &&
                   live_synced && !refresh_requested && aa_video_focus == 0;
-    if (startup)
-        startup_refresh_at = 0;
     if (!initial && aa_mode && aa_video_focus == 1)
         return 0;
     if (!initial && (!carplay_ready ||
@@ -1308,14 +1306,19 @@ static int request_keyframe(void)
         for (unsigned w = 0; w < 7; w++)
             for (unsigned b = 0; b < 4; b++)
                 packet[w * 4 + b] = (unsigned char)(words[w] >> (8 * b));
-        /* A supplemental picture is optional. Keep the running AA session and
-         * its queued controls if this request would trigger overflow recovery. */
-        if (startup && !initial && sizeof(packet) > sizeof(clients[i].out) - clients[i].out_used) {
-            projection_event("STARTUP_REFRESH_SKIPPED");
-            return 0;
+        struct ipc_client *client = &clients[i];
+        if (startup && !initial && sizeof(packet) > sizeof(client->out) - client->out_used) {
+            size_t pending = client->out_used - client->out_sent;
+            if (sizeof(packet) > sizeof(client->out) - pending)
+                return 0; /* Keep the same due request for the next IPC poll. */
+            /* Reuse bytes already sent, even after a partial command write. */
+            memmove(client->out, client->out + client->out_sent, pending);
+            client->out_used = pending;
+            client->out_sent = 0;
         }
-        ssize_t n = ipc_send(&clients[i], packet, sizeof(packet)) ? -1 : (ssize_t)sizeof(packet);
+        ssize_t n = ipc_send(client, packet, sizeof(packet)) ? -1 : (ssize_t)sizeof(packet);
         if (startup) {
+            startup_refresh_at = 0;
             aa_refresh_waiting_idr = n >= 0;
             projection_event(n >= 0 ? "STARTUP_REFRESH" : "STARTUP_REFRESH_FAILED");
             event("STAGE", "AA_STARTUP_REFRESH queued=%d", n >= 0);

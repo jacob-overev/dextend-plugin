@@ -6,6 +6,10 @@ Nowy przypadek można dodać jako `tests/unit/test_*.py`, program `tests/unit/*.
 
 W głównym katalogu repozytorium uruchamiamy `sh tools/test.sh`. Zestaw sprawdza most protokołu, wybór telefonu, odzyskiwanie połączenia, transakcje instalatora i ABI sterownika. Część testów instalatora wymaga zewnętrznych plików OEM (`DEXTEND_OEM_TEST_ROOT`). W wynikach uwzględniamy pominięte testy. Po zmianach pakowania lub wycofania [sprawdzamy też gotowy IMG](build.pl.md).
 
+### Pokrycie mostu w 1.8-beta
+
+Testy jednostkowe C wywołały wszystkie 64 funkcje w `probe.c` i wykonały 1190 z 1823 linii (65,3%, GCC `--coverage -O0`). Test kolejki Android Auto odbiera przez lokalne gniazdo z małym buforem cały strumień poleceń i sprawdza, czy po poleceniach przycisków przychodzi dokładnie jedna prośba o klatkę. Osobne przypadki sprawdzają granicę 27 i 28 wolnych bajtów, opróżnienie kolejki, Home, rozłączenie telefonu i oddanie ekranu.
+
 ### Pokrycie mostu w 1.7-beta
 
 Testy jednostkowe C uruchamiane przed budową wywołały wszystkie 64 funkcje w `probe.c` i wykonały 1163 z 1819 linii (63,9%, GCC `--coverage -O0`). Sprawdzają dodatkową prośbę o klatkę przy starcie Android Auto po USB i Wi-Fi, także przy pełnej kolejce poleceń. Weryfikują też wznowienie obrazu, gdy w buforze licznika zostało potwierdzenie z poprzedniej sesji lub gdy licznik nie odpowiedział na EndService.
