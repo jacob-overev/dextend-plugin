@@ -3,13 +3,13 @@
 #include <sys/prctl.h>
 #include <sys/resource.h>
 
-#define CARD_LIMIT 40000
+#include "card-format.h"
 struct card_worker {
     pid_t pid;
     FILE *result;
     uint64_t started, next;
     size_t size;
-    int disabled, published;
+    int published;
     char key[480];
     unsigned char frame[CARD_LIMIT];
 };
@@ -71,13 +71,10 @@ static int card_nals(const unsigned char *p, size_t n, struct card_nal unit[8])
 }
 static int card_matches(const unsigned char *base, size_t bn, const unsigned char *frame, size_t n)
 {
-    struct card_nal a[8], b[8];
-    if (!n || n > CARD_LIMIT || !card_nals(base, bn, a) || !card_nals(frame, n, b))
-        return 0;
-    for (int i = 0; i < 6; i++)
-        if (a[i].size != b[i].size || memcmp(a[i].data, b[i].data, a[i].size))
-            return 0;
-    return 1;
+    struct card_nal units[8];
+    return base && bn == CARD_TOP_BYTES && n > bn && n <= CARD_LIMIT &&
+           !memcmp(base, frame, bn) && card_nals(frame, n, units) &&
+           (size_t)(units[6].data - frame) == bn + nal_prefix(frame + bn, n - bn);
 }
 
 static int card_key(const char *dir, const char *focus, char *out, size_t cap)
@@ -87,18 +84,19 @@ static int card_key(const char *dir, const char *focus, char *out, size_t cap)
         return 0;
     FILE *f = fopen(path, "r");
     if (!f)
-        return errno == ENOENT && snprintf(out, cap, "%s|missing", focus) < (int)cap;
+        return snprintf(out, cap, "%s|missing", focus) < (int)cap;
     int ok = fgets(header, sizeof header, f) && strchr(header, '\n') &&
              fgets(name, sizeof name, f) && strchr(name, '\n') && fgetc(f) == EOF;
     fclose(f);
     char *fields = ok ? strchr(header, ' ') : NULL;
-    return fields && snprintf(out, cap, "%s%s%s", focus, fields, name) < (int)cap;
+    return fields ? snprintf(out, cap, "%s%s%s", focus, fields, name) < (int)cap
+                  : snprintf(out, cap, "%s|invalid", focus) < (int)cap;
 }
 
 static void card_tick(uint64_t now, const char *assets, const char *dir, const char *focus,
                       const unsigned char *base, size_t bn)
 {
-    if (!assets || !dir || card.disabled)
+    if (!assets || !dir)
         return;
     if (!card.result && (now < card.next || card.pid > 0))
         return;
@@ -112,7 +110,7 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
             card.pid = 0;
         if (rc <= 0 || !WIFEXITED(status) || WEXITSTATUS(status)) {
             card_cancel();
-            card.next = now + 5000;
+            card.next = now + 1000;
             return;
         }
         if (card_key(dir, focus, key, sizeof key) && !strcmp(key, card.key) &&
@@ -126,13 +124,13 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
                 card.published = 1;
             } else {
                 card.size = 0;
-                card.disabled = 1;
+                card.next = now + 1000;
                 projection_event("WAITING_DYNAMIC_FORMAT_REJECTED");
             }
         } /* A newer decision arrived during encoding. Keep the last complete picture. */
         fclose(card.result);
         card.result = NULL;
-        if (card.disabled || now < card.next)
+        if (now < card.next)
             return;
     }
     card.next = now + 1000;

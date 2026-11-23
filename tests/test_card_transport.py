@@ -43,7 +43,7 @@ def run(pair):
     with tempfile.TemporaryDirectory() as root:
         path = Path(root)
         expected = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
-        (path / "waiting.h264").write_bytes(expected)
+        (path / "card-top.bin").write_bytes(expected[:18968])
         # The real CCU supervisor owns this barrier until the accessory exists.
         (path / "ccu-preparing").touch()
         r = Rig(
@@ -73,9 +73,8 @@ def run(pair):
                         r.master,
                         frame(version, 0, 11, 254, 1, struct.pack(">I", ordinal)),
                     )
-                if ordinal == 1:
-                    assert payload == expected
-                if payload != expected and payload not in images:
+                assert payload != expected and payload.startswith(expected[:18968])
+                if payload not in images:
                     images.append(payload)
                     if len(images) == 2:
                         break
@@ -173,16 +172,53 @@ def run(pair):
                 r.keyframe()
                 r.source.sendall(video(P) + video(IDR))
                 r.assert_next_picture(IDR, version)
+            now = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+            (path / "card-state").write_text(f"{now} failure NONE 0 0 0 101\n\n")
+            assets = Path(os.environ["CARD_TEST_ASSETS"])
+            returned = subprocess.check_output([assets/"card-paint", assets, path, "waiting"])
+            assert returned != expected and returned not in images
             r.source.shutdown(socket.SHUT_RDWR)
             r.until(ended, timeout=6)
             os.write(r.master, frame(version, 0, 11, 5, 1))
             r.video_start(version=version)
-            r.assert_next_picture(expected, version)
+            r.assert_next_picture(returned, version)
             platform = "Android Auto" if aa_picture else "CarPlay"
             print(
-                f"SDL {version}.{minor}: reference → two dynamic IDRs ({len(images[0])}/{len(images[1])} B) → {platform} IDR → reference",
+                f"SDL {version}.{minor}: two dynamic IDRs ({len(images[0])}/{len(images[1])} B) → {platform} IDR → current status",
                 flush=True,
             )
+        finally:
+            r.close()
+
+
+def reject_incomplete_first_render():
+    """A bad first result must never be queued as video or disable the renderer."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)
+        assets = Path(os.environ["CARD_TEST_ASSETS"])
+        reference = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
+        (path / "card-top.bin").write_bytes(reference[:18968])
+        (path / "ccu-preparing").touch()
+        for name in ("card.yuv", "card.font"):
+            (path / name).symlink_to(assets / name)
+        program = path / "card-paint"
+        program.write_text("#!/bin/sh\ncat \"$2/card-top.bin\"\n")
+        program.chmod(0o700)
+        boot = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+        (path / "card-state").write_text(f"{boot} failure NONE 0 0 0 101\n\n")
+        expected = subprocess.check_output([assets / "card-paint", path, path, "waiting"])
+        r = Rig(tmp, markers=True, DEXTEND_CARD_DIR=tmp, YAMAHA_SMOOTH_TRANSITIONS="1")
+        try:
+            r.ccu()
+            (path / "ccu-preparing").unlink()
+            r.start()
+            events = path / "projection-events"
+            wait_for(lambda: events.exists() and "WAITING_DYNAMIC_FORMAT_REJECTED" in events.read_text())
+            replacement = path / "replacement"
+            replacement.symlink_to(assets / "card-paint")
+            replacement.replace(program)
+            assert receive(r, 4) == expected
+            print("Rejected incomplete first render → first SDL picture contains the current status", flush=True)
         finally:
             r.close()
 
@@ -192,7 +228,7 @@ def stall(version):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
         expected = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
-        (path / "waiting.h264").write_bytes(expected)
+        (path / "card-top.bin").write_bytes(expected[:18968])
         (path / "ccu-preparing").touch()
         r = Rig(
             tmp,
@@ -208,15 +244,7 @@ def stall(version):
             now = int(time.clock_gettime(time.CLOCK_BOOTTIME))
             (path / "card-state").write_text(f"{now} empty NONE 0 0 0 0\n\n")
             r.start(version=version, minor=3 if version == 5 else 0)
-            for credit in range(1, 24):
-                picture = receive(r, version)
-                if picture != expected:
-                    break
-                if version < 5:
-                    os.write(
-                        r.master,
-                        frame(version, 0, 11, 254, 1, struct.pack(">I", credit)),
-                    )
+            picture = receive(r, version)
             assert picture != expected
             if version < 5:
                 r.until(
@@ -237,21 +265,25 @@ def stall(version):
                 (path / "ccu-recover").unlink()
                 r.start(version=5, minor=3)
             assert (
-                "WAITING_DYNAMIC_STATIC_FALLBACK"
+                "WAITING_DYNAMIC_RECOVERY"
                 in (path / "projection-events").read_text()
             )
             deadline = time.monotonic() + 4
             credit = 0
+            recovered = set()
             while time.monotonic() < deadline:
-                assert receive(r, version) == expected
+                picture = receive(r, version)
+                assert picture != expected and picture.startswith(expected[:18968])
+                recovered.add(picture)
                 credit += 1
                 if version < 5:
                     os.write(
                         r.master,
                         frame(version, 0, 11, 254, 1, struct.pack(">I", credit)),
                     )
+            assert len(recovered) > 1
             print(
-                f"SDL {version}: stalled dynamic picture → recovered service → stable reference",
+                f"SDL {version}: stalled dynamic picture → recovered service → changing status",
                 flush=True,
             )
         finally:
@@ -293,3 +325,4 @@ if __name__ == "__main__":
         )
 
         list(workers.map(stall, [4, 5]))
+    reject_incomplete_first_render()

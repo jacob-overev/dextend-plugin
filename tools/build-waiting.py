@@ -2,7 +2,7 @@
 # Dextend | Developed by Overev
 # Copyright (c) 2026 Overev | https://overev.com/
 
-"""Stage the waiting card verified on the physical Yamaha."""
+"""Stage the Yamaha-tested build fixture. Packaging extracts only its reusable upper slices."""
 
 import argparse
 import hashlib

@@ -40,15 +40,11 @@ esac
 phone_supervisor=./supervise-phone.sh
 if [ "${YAMAHA_PHONE_AUTO:-0}" = 1 ]; then
     phone_supervisor=./supervise-auto.sh
-    if [ ! -f /etc/yamaha-sdl/static-waiting ] && [ -z "${YAMAHA_WAITING_FRAME:-}" ]; then
-        export DEXTEND_CARD_DIR=/tmp/dextend-service
-    fi
     export YAMAHA_BT_AUTOCONNECT=0
     export YAMAHA_INPLACE_TRANSITIONS=0
 fi
 if [ -n "${YAMAHA_AA_MODE:-}" ]; then
     [ "${YAMAHA_AOA_DRIVER:-}" = independent ] && [ "${YAMAHA_CARPLAY_SOCKET:-}" = /var/run/adb-driver ] || exit 2
-    unset DEXTEND_CARD_DIR
     phone_supervisor=./supervise-aa.sh
     export YAMAHA_IAP2_WIFI_ROUTER_TEST=0 YAMAHA_WIRELESS_VIDEO_WATCHDOG=0
     export YAMAHA_INPLACE_TRANSITIONS=0 YAMAHA_FAST_STARTUP_REFRESH=0
@@ -83,7 +79,8 @@ if [ "${YAMAHA_PHONE_AUTO:-0}" = 1 ]; then
 fi
 # Allow factory USB/radio initialization; neither worker waits for the other link.
 sleep "${YAMAHA_INIT_DELAY:-20}"
-export YAMAHA_WAITING_FRAME=${YAMAHA_WAITING_FRAME:-$YAMAHA_RUNTIME/waiting.h264}
+export DEXTEND_CARD_DIR=/tmp/dextend-service
+unset YAMAHA_WAITING_FRAME
 if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
     # OEM metadata is optional and cannot hold up registration.
     (revision=$(timeout 2 /usr/sbin/riddleBoxCfg -g hardwareVer 2>/dev/null) || revision=

@@ -149,7 +149,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-Pakiet kopiuje bez zmian plik `src/assets/waiting.h264` sprawdzony na fizycznej Yamasze (640 × 360, Baseline Level 2.2, 35 417 bajtów). Wszystkie wersje OEM używają tej samej klatki. Numery w grafice pochodzą z próby 0.33-alpha z OEM 2025.10.15.1127. Aktualną wersję Dextend podaje panel.
+Narzędzie sprawdza plik wzorcowy z próby na fizycznej Yamasze i zapisuje w pakiecie jego pierwsze 18 968 bajtów jako `card-top.bin`. Ten fragment zawiera parametry kodowania i górę planszy. Dongiel koduje stan i metadane w dwóch dolnych wycinkach każdej klatki, również przy otwarciu usługi wideo. [Zasady renderowania i odzyskiwania](plansza-dynamiczna.pl.md)
 
 Paczka zawiera runtime LZMA, koordynator i hook startowy. Pakowanie nie
 nadpisuje katalogu wynikowego i nie wykonuje zapisu flash ani instalacji.

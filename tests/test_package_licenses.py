@@ -120,8 +120,8 @@ class LicensePackagingTests(unittest.TestCase):
             self.assertNotIn("test-unit.sh", members)
             self.assertNotIn("run_units.py", members)
             self.assertEqual(members["waiting-version"], b"fixture-version\n")
-            self.assertEqual([n for n in members if n.endswith(".h264")], ["waiting.h264"])
-            self.assertEqual(members["waiting.h264"], waiting.read_bytes())
+            self.assertNotIn("waiting.h264", members)
+            self.assertEqual(members["card-top.bin"], waiting.read_bytes()[:18968])
             self.assertTrue({"waiting-frame", "waiting-strip.bin", "waiting-font.bin"}.isdisjoint(members))
             self.assertEqual(
                 members["web/index.html"].count(b"data-plugin-version>fixture-version"), 2

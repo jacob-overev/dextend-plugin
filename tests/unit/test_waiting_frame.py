@@ -32,17 +32,18 @@ class PackagedCardTests(HostCase):
                 self.assertEqual(hashlib.sha256(card).hexdigest(),
                                  "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd")
 
-    def test_boot_passes_the_same_card_to_each_receiver_mode(self):
+    def test_boot_uses_renderer_even_with_legacy_static_override(self):
         run_dir = self.root / "tmp/yamaha-sdl"
         run_dir.mkdir(parents=True)
         store = self.root / "etc/yamaha-sdl"
         store.mkdir(parents=True)
+        (store / "static-waiting").touch()
         (run_dir / "debug-log.sh").write_text("debug() { :; }\n")
         for worker in ("supervise-ccu.sh", "supervise-phone.sh", "supervise-aa.sh", "supervise-auto.sh"):
             (run_dir / worker).write_text("exec /bin/sleep 5\n")
         (run_dir / "prepare-auto-radio.sh").write_text("exit 0\n")
         bridge = run_dir / "yamaha-sdl-live"
-        bridge.write_text('#!/bin/sh\nprintf "%s\\n" "$YAMAHA_WAITING_FRAME" >/tmp/selected\n'
+        bridge.write_text('#!/bin/sh\nprintf "%s\\n" "$DEXTEND_CARD_DIR" "$YAMAHA_WAITING_FRAME" >/tmp/selected\n'
                           'rm /etc/yamaha-sdl/enabled\n')
         bridge.chmod(0o700)
         clock = self.root / "sleep"
@@ -60,7 +61,7 @@ class PackagedCardTests(HostCase):
                                  commands={"sleep": clock})
                 self.assertEqual(run.returncode, 0, run.stderr)
                 self.assertEqual(selected.read_text().strip(),
-                                 mode.get("YAMAHA_WAITING_FRAME", "/tmp/yamaha-sdl/waiting.h264"))
+                                 "/tmp/dextend-service")
 
     def test_invalid_version_and_existing_output_fail_before_writing(self):
         output = self.root / "card"

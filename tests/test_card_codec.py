@@ -108,7 +108,7 @@ def verify():
     cases += [("dial", 0, "waiting", 90)]
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        (work / "waiting.h264").write_bytes(REFERENCE)
+        (work / "card-top.bin").write_bytes(REFERENCE[:18968])
         (work / "waiting-version").write_text("1.10-beta")
         (work / "card-revision").write_text("CPC200-0123456789012")
         start = int(time.clock_gettime(time.CLOCK_BOOTTIME))
@@ -128,9 +128,14 @@ def verify():
             pictures.append(au)
             rasters.append(subprocess.check_output(args + ["--yuv"]))
         (work / "card-state").unlink()
-        # With no status record, both left panels are identical. Updating just
-        # the revision must reflow the rules and labels under the QR.
+        first = subprocess.check_output(args)
+        assert first != REFERENCE and len(decode(first)) == FRAME
+        time.sleep(1.05)
+        second = subprocess.check_output(args)
+        assert first != second and second != REFERENCE and len(decode(second)) == FRAME
+        # A stable error state isolates the revision change under the QR.
         (work / "card-revision").unlink()
+        (work / "card-state").write_text(f"{start} failure NONE 0 0 0 101\n\n")
         plain = subprocess.check_output(args + ["--yuv"])
         (work / "card-revision").write_text("YMA0-WN16-0003-PREPRODUCTION-LONG")
         expanded = subprocess.check_output(args + ["--yuv"])
@@ -138,16 +143,17 @@ def verify():
         assert delta and all(444 <= i % W < 624 and 206 <= i // W < H for i in delta)
         assert len(decode(subprocess.check_output(args))) == FRAME
         for broken in (
+            f"{start + 3600} dial AAP 0 1 1 0\nTelefon\n".encode(),
             b"missing fields\n",
             b"0 dial AAP 1 2 3 0\ntruncated",
             b"0 idle NONE 0 0 0 0\n\nextra",
         ):
             (work / "card-state").write_bytes(broken)
             proc = subprocess.run(args, capture_output=True)
-            assert proc.returncode and not proc.stdout
+            assert proc.returncode == 0 and len(decode(proc.stdout)) == FRAME and proc.stdout != REFERENCE
         (work / "card-state").unlink()
-        for payload in (b"", REFERENCE[:-1], REFERENCE + b"0"):
-            (work / "waiting.h264").write_bytes(payload)
+        for payload in (b"", REFERENCE[:18967], REFERENCE):
+            (work / "card-top.bin").write_bytes(payload)
             proc = subprocess.run(args, capture_output=True)
             assert proc.returncode and not proc.stdout
     actual = decode(b"".join(pictures))

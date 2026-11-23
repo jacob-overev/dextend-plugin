@@ -2379,10 +2379,8 @@ static void end_rpc_service(void)
 /* CCU recovery keeps the phone session alive when possible. */
 static void recover_ccu(const char *reason)
 {
-    if (card.published && video_source==1 && strcmp(reason,"transport_preparing")) {
-        card.disabled=1;
-        projection_event("WAITING_DYNAMIC_STATIC_FALLBACK");
-    }
+    if (card.published && video_source == 1 && strcmp(reason, "transport_preparing"))
+        projection_event("WAITING_DYNAMIC_RECOVERY");
     static const struct { const char *reason, *event; } codes[] = {
         {"video_end_timeout","error dx=DX-502 reason=video_end_timeout"},
         {"response_timeout","error dx=DX-503 reason=response_timeout"},
@@ -2678,10 +2676,8 @@ static void connection_tick(void)
         (video_guard_written >= video_guard_acked + 4 ||
          (video_guard_blocked && video_guard_written > video_guard_acked)) &&
         now >= last_video_ack_progress + 8000) {
-        if (card.size && video_source == 1) {
-            card.disabled=1;
-            projection_event("WAITING_DYNAMIC_STATIC_FALLBACK");
-        }
+        if (card.published && video_source == 1)
+            projection_event("WAITING_DYNAMIC_RECOVERY");
         projection_event("error dx=DX-501 reason=video_ack_timeout");
         recovery_snapshot("video_ack_timeout");
         invalidate_video();
@@ -2718,11 +2714,10 @@ static void connection_tick(void)
         }
     }
     maybe_start_video();
-    const int dynamic_allowed = card_assets && !waiting_clip && video_source == 1 &&
-        desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending &&
-        waiting_started && now >= waiting_started + 2000;
+    const int dynamic_allowed = card_assets && waiting_frame && video_source != 2 &&
+        desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending;
     if (dynamic_allowed && !video_guard_blocked)
-        card_tick(now, card_assets, runtime_dir,
+        card_tick(now, card_assets, runtime_dir ? runtime_dir : "/tmp/yamaha-sdl",
                   aa_video_focus == 1 ? "background" : aa_video_focus == 2 ? "resume" : carplay_ready ? "image" : "waiting",
                   waiting_frame,waiting_size);
     else if (!dynamic_allowed && (card.size || card.result)) card_cancel();
@@ -2742,13 +2737,9 @@ static void connection_tick(void)
                 : (smooth_transitions && waiting_started && now - waiting_started < 2000 ? 200
                                                                                          : 1000);
         if ((!carplay_ready || (smooth_transitions && video_source == 1)) && !live_synced &&
-            profile_matches_source(0) && waiting_frame && (!waiting_last || now - waiting_last >= waiting_interval)) {
-            const unsigned char *picture = waiting_frame;
-            size_t picture_size = waiting_size;
-            if (dynamic_allowed && card.size) {
-                picture=card.frame;
-                picture_size=card.size;
-            }
+            profile_matches_source(0) && (card_assets ? dynamic_allowed && card.size : waiting_frame != NULL) && (!waiting_last || now - waiting_last >= waiting_interval)) {
+            const unsigned char *picture = card_assets ? card.frame : waiting_frame;
+            size_t picture_size = card_assets ? card.size : waiting_size;
             if (waiting_clip) {
                 if (waiting_pos == waiting_size)
                     waiting_pos = 8;
@@ -2911,12 +2902,18 @@ int main(int argc, char **argv)
     if (live) {
         marker("ccu-fd", "closed\n");
         const char *waiting = getenv("YAMAHA_WAITING_FRAME");
-        if (!waiting)
-            waiting = "/tmp/yamaha-sdl/waiting.h264";
+        char path[512];
+        if (card_assets || !waiting) {
+            if (!card_assets)
+                card_assets = "/tmp/dextend-service";
+            snprintf(path, sizeof path, "%s/card-top.bin", runtime_dir ? runtime_dir : "/tmp/yamaha-sdl");
+            waiting = path;
+        }
         waiting_frame = load_file(waiting, &waiting_size);
-        waiting_clip = waiting_frame && waiting_size >= 8 && !memcmp(waiting_frame, "YCPAU001", 8);
-        int valid =
-            waiting_frame && waiting_size <= 131072 && has_nal(waiting_frame, waiting_size, 5);
+        waiting_clip = !card_assets && waiting_frame && waiting_size >= 8 &&
+                       !memcmp(waiting_frame, "YCPAU001", 8);
+        int valid = waiting_frame && (card_assets ? waiting_size == CARD_TOP_BYTES :
+                    waiting_size <= 131072 && has_nal(waiting_frame, waiting_size, 5));
         if (waiting_clip) {
             valid = validate_clip(waiting_frame, waiting_size) > 0;
             for (size_t pos = 8; valid && pos < waiting_size;) {

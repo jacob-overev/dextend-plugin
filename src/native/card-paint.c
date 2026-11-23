@@ -271,6 +271,8 @@ static void draw_status(struct report *r, unsigned now, const char *focus)
     } else if (!strcmp(state, "missing")) {
         title = "Stan połączenia";
         phase = "Brak danych o ostatnim połączeniu";
+        snprintf(detail, sizeof detail, "Czas pracy adaptera: %u s", now);
+        hint = detail;
     } else if (now - r->beat > 30) {
         phase = "Brak danych o ostatnim połączeniu";
         snprintf(detail, sizeof detail, "Ostatnia informacja z adaptera %u s temu.", now - r->beat);
@@ -378,6 +380,7 @@ static void draw_status(struct report *r, unsigned now, const char *focus)
         line(16, y, 432, 1, position);
 }
 
+#include "card-format.h"
 #include "card-encode.h"
 
 int main(int argc, char **argv)
@@ -387,12 +390,23 @@ int main(int argc, char **argv)
         return 2;
     struct report report = {0};
     struct timespec ts;
-    if (clock_gettime(CLOCK_BOOTTIME, &ts) || !read_report(&report) ||
-        report.beat > (unsigned)ts.tv_sec)
+    if (clock_gettime(CLOCK_BOOTTIME, &ts))
         return 2;
+    if (!read_report(&report) || report.beat > (unsigned)ts.tv_sec) {
+        memset(&report, 0, sizeof report);
+        strcpy(report.state, "missing");
+    }
     draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
     draw_metadata("/etc/software_version");
     if (argc == 5 && !strcmp(argv[4], "--yuv"))
         return fwrite(canvas, 1, sizeof canvas, stdout) == sizeof canvas ? 0 : 2;
-    return encode_card() ? 0 : 2;
+    int result = encode_card();
+    if (result < 0 && read_assets(argv[1])) {
+        /* Abbreviate the expensive device title before sacrificing live status. */
+        strcpy(report.name, "Urządzenie");
+        draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
+        draw_metadata("/etc/software_version");
+        result = encode_card();
+    }
+    return result == 1 ? 0 : 2;
 }

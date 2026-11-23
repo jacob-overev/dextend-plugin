@@ -318,6 +318,13 @@
         "NOTICE"
       ]
     },
+    "src/native/card-format.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/native/card-paint.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [

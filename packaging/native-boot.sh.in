@@ -134,7 +134,7 @@ tar -xf "$work/runtime.tar" -C "$work/runtime"
 note verify_runtime_files
 (cd "$work/runtime" && sha256sum -c SHA256SUMS >/dev/null && sha256sum -c AOA.sha256 >/dev/null)
 note prepare_runtime
-chmod 600 "$work/runtime/waiting.h264" "$work/runtime/third-party/GCC-copyright.txt" \
+chmod 600 "$work/runtime/card-top.bin" "$work/runtime/third-party/GCC-copyright.txt" \
     "$work/runtime/third-party/GPL-3.txt" "$work/runtime/third-party/build-provenance.txt" \
     "$work/runtime/third-party/musl-COPYRIGHT.txt"
 chmod 700 "$work/runtime"/*.sh "$work/runtime/yamaha-sdl-live" "$work/runtime/receiver-native" "$work/runtime/iphone-usb-role" "$work/runtime/bluetooth-autoconnect" "$work/runtime/phone-policy" "$work/runtime/service-key"

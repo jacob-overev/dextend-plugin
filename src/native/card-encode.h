@@ -220,29 +220,16 @@ static int lower_slice(unsigned char *au, size_t *size, unsigned first, unsigned
 }
 static int encode_card(void)
 {
-    /* The package pins this asset by SHA-256. Also verify its third slice
-       boundary locally before copying the original two upper slices. */
     static unsigned char au[AU_LIMIT];
-    FILE *f = fopen("waiting.h264", "rb");
+    FILE *f = fopen("card-top.bin", "rb");
     if (!f)
         return 0;
-    size_t n = fread(au, 1, sizeof au, f);
-    int ok = n == 35417 && fgetc(f) == EOF && !ferror(f);
+    size_t size = fread(au, 1, CARD_TOP_BYTES, f);
+    int ok = size == CARD_TOP_BYTES && fgetc(f) == EOF && !ferror(f);
     fclose(f);
-    if (!ok)
+    if (!ok || !lower_slice(au, &size, 480, 680) || !lower_slice(au, &size, 680, 920))
         return 0;
-    unsigned slices = 0;
-    size_t size = 0;
-    for (size_t i = 0; i + 5 < n; i++) {
-        if (au[i] || au[i + 1] || au[i + 2] != 1 || au[i + 3] != 0x65)
-            continue;
-        if (++slices == 3) {
-            if (au[i + 4] != 0 || au[i + 5] != 0xf0)
-                return 0;
-            size = i && !au[i - 1] ? i - 1 : i;
-            break;
-        }
-    }
-    return size && lower_slice(au, &size, 480, 680) && lower_slice(au, &size, 680, 920) &&
-           fwrite(au, 1, size, stdout) == size && !fflush(stdout);
+    if (size > CARD_LIMIT)
+        return -1;
+    return fwrite(au, 1, size, stdout) == size && !fflush(stdout);
 }

@@ -96,7 +96,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-The package copies the Yamaha-tested `src/assets/waiting.h264` frame unchanged (640 × 360, Baseline Level 2.2, 35,417 bytes) for every OEM firmware. The artwork contains the historical 0.33-alpha and OEM 2025.10.15.1127 labels. The panel reports the installed Dextend version.
+Packaging checks the reference frame tested on Yamaha hardware and stores its first 18,968 bytes as `card-top.bin`. This asset contains the codec headers and the top of the card. The adapter encodes the current status and metadata into the two lower slices of every picture, including the first one.
 
 The package contains the LZMA runtime, coordinator and startup hook. Packaging refuses to overwrite the output directory and does not write flash or install the plugin. The [USB installation guide](../installation.md) covers installation on the adapter.
 
