@@ -1,5 +1,11 @@
 # Testing a change
 
+## 1.15-beta, build 202611230011
+
+The current HCI comparison request on hci0 supplies the number after the phone reports display and confirmation capability. The factory daemon handles consent. The bridge passes six digits directly to the process rendering the lower part of the card. Pairing completion or a disconnection clears the number. A 60-second limit bounds its lifetime if the terminal event goes missing.
+
+Synthetic HCI sessions on SDL 4 and 5 decoded frames before the request, with leading zeroes, and after cancellation using the ARM renderer from the signed image. Checks covered the signature, a 1376 KiB budget with the fixture radio, and USB and OTA upgrades from 1.14. Separate regression tests covered gestures and black-to-visible picture handoff on both platforms. Fresh pairing on the motorcycle remains open for Android and iPhone, including observing both displays while withholding consent, accepting and cancelling.
+
 ## 1.14-beta, build 202611230010
 
 The baseline is the compact OpenH264 picture checker and shared-file installation from `candidate/verified-phone-image`, captured in `b63492f`. On the ARM bridge from the signed IMG, four recorded Yamaha inputs passed for CarPlay and 48 for wired and wireless Android Auto. Short horizontal gestures produced rotary steps and holds produced one directional action. Both projections held the animated card through a black frame and delivered a verified dark-detail picture on SDL 4 and 5. All nine installer and OEM restoration cases passed. The fixture including radio settings required 1375 KiB of flash. Motorcycle validation remains open.

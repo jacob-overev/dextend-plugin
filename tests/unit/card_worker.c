@@ -67,8 +67,35 @@ static void worker_lifecycle(const unsigned char *frame, size_t n)
     waitpid(card.pid,NULL,0);
     card.pid=0;
 }
+static void pairing_lifecycle(void)
+{
+    uint8_t caps[] = {4,50,9,1,2,3,4,5,6,1,0,5};
+    uint8_t ask[] = {4,51,10,1,2,3,4,5,6,42,0,0,0};
+    uint8_t end[] = {4,54,7,0,1,2,3,4,5,6};
+    pairing_event(caps, sizeof caps, 100);
+    pairing_event(ask, sizeof ask - 1, 110);
+    assert(!pairing_display.digits[0]);
+    pairing_event(ask, sizeof ask, 110);
+    assert(!strcmp(pairing_display.digits, "000042"));
+    end[4]++;
+    pairing_event(end, sizeof end, 120);
+    assert(!strcmp(pairing_display.digits, "000042"));
+    end[4]--;
+    end[3] = 5;
+    pairing_event(end, sizeof end, 130);
+    assert(!pairing_display.digits[0]);
+    caps[9] = 3;
+    pairing_event(caps, sizeof caps, 140);
+    pairing_event(ask, sizeof ask, 150);
+    assert(!pairing_display.digits[0]);
+    caps[9] = 1;
+    pairing_event(caps, sizeof caps, 200);
+    pairing_event(ask, sizeof ask, 60200);
+    assert(!pairing_display.digits[0]);
+}
 int main(void)
 {
+    pairing_lifecycle();
     char path[4096] = __FILE__;
     strcpy(strrchr(path, '/'), "/../../src/assets/waiting.h264");
     size_t n = 0;

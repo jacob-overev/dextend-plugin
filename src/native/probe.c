@@ -1637,6 +1637,7 @@ static size_t nal_prefix(const unsigned char *p, size_t n)
     return 0;
 }
 
+#include "pairing-display.h"
 #include "card-worker.h"
 static const char *card_assets;
 static unsigned char *aa_test_picture;
@@ -3204,6 +3205,13 @@ int main(int argc, char **argv)
     time_t until = started.tv_sec + seconds, last_heartbeat = 0;
     uint64_t last_video_ms = 0;
     while (!stopped) {
+        if (live && card_assets) {
+            char previous[7];
+            memcpy(previous, pairing_display.digits, sizeof previous);
+            pairing_poll(mono_ms());
+            if (strcmp(previous, pairing_display.digits))
+                card_cancel();
+        }
         card_reap();
         poll_picture_check(mono_ms());
         if (live) {

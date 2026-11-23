@@ -1,5 +1,11 @@
 # Jak sprawdzić zmianę
 
+## 1.15-beta, build 202611230011
+
+Kod porównania pochodzi z bieżącego żądania HCI na hci0 po zgłoszeniu przez telefon możliwości wyświetlenia i potwierdzenia liczby. Fabryczny proces nadal obsługuje zgodę. Most przekazuje sześć cyfr bezpośrednio procesowi rysującemu dolną część planszy. Po zakończeniu parowania lub utracie łącza usuwa kod. Limit 60 s ogranicza czas wyświetlania przy braku końcowego zdarzenia.
+
+W symulacji HCI na SDL 4 i 5 zdekodowano klatki przed żądaniem, z kodem zawierającym zera wiodące i po anulowaniu. Renderer ARM pochodził z podpisanego IMG. Sprawdzono podpis, budżet 1376 KiB z testowym radiem oraz aktualizacje z 1.14 przez USB i OTA. Osobne próby regresji objęły gesty oraz przejście od czarnej klatki do widocznego obrazu w obu integracjach. Na motocyklu pozostaje porównać kod z ekranem Androida i iPhone’a przy świeżym parowaniu, odczekać z decyzją i osobno sprawdzić przyjęcie oraz anulowanie.
+
 ## 1.14-beta, build 202611230010
 
 Bazą są zmiany z gałęzi `candidate/verified-phone-image` utrwalone w `b63492f`, w tym kompaktowy dekoder OpenH264 i odtwarzanie wspólnych plików z archiwum serwisowego. Na programie ARM z podpisanego IMG odtworzono po cztery gesty Yamahy dla CarPlay i łącznie 48 gestów dla Android Auto po USB i Wi-Fi. Krótkie wychylenie poziome daje krok pokrętła, a przytrzymanie daje pojedynczy ruch w lewo lub prawo. W obu integracjach na SDL 4 i 5 plansza pozostała aktywna przy czarnej klatce, a następnie most podał sprawdzony obraz z ciemnym detalem. Instalator przeszedł 9 prób z przywracaniem OEM. Profil testowy z radiem wymagał 1375 KiB. Zachowanie na motocyklu pozostaje do potwierdzenia.

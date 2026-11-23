@@ -411,6 +411,17 @@ static void draw_status(const struct report *r, unsigned now, const char *focus)
 {
     struct card_text s;
     describe_status(&s, r, now, focus);
+    const char *digits = getenv("DEXTEND_PAIR_DIGITS");
+    int comparison = digits && strlen(digits) == 6 && strspn(digits, "0123456789") == 6 &&
+                     !strcmp(focus, "waiting") && strcmp(r->state, "usb") && strcmp(r->state, "wired");
+    if (comparison) {
+        s.title = !strcmp(r->state, "empty") ? "Dodaj pierwszy telefon" : "Dodaj telefon";
+        s.platform = "";
+        s.phase = digits;
+        s.hint = "Jeśli kod się zgadza, potwierdź na telefonie.";
+        s.spin = 1;
+        if (strncmp(s.position, "Automatyczne", 12)) s.position[0] = 0;
+    }
     int spin_title = s.spin && !*s.phase && !*s.hint;
     int end = line(16, 222, 432, 0, s.title, spin_title);
     if (spin_title)
@@ -419,8 +430,8 @@ static void draw_status(const struct report *r, unsigned now, const char *focus)
         line(16, 252, 432, 1, s.platform, 0);
     int y = *s.platform ? 290 : 271;
     if (*s.phase) {
-        end = line(16, y, 420, 1, s.phase, s.spin && !*s.hint);
-        y += 21;
+        end = line(16, y, 420, comparison ? 0 : 1, s.phase, s.spin && !*s.hint);
+        y += comparison ? 32 : 21;
     }
     if (*s.hint) {
         end = line(16, y, 420, 1, s.hint, s.spin);
