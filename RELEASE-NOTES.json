@@ -1,14 +1,14 @@
 {
   "pl": [
-    "Android Auto prosi teraz telefon o 140 DPI zamiast 120 DPI, aby powiększyć napisy i elementy nawigacji. Ustawienie działa od nowego połączenia z telefonem.",
+    "W zakładce Obraz możesz ustawić skalę interfejsu Android Auto od 120 do 240 DPI. Domyślnie jest to 140 DPI. Dongiel zapisuje wybraną wartość i stosuje ją przy ponownym połączeniu Android Auto.",
     "W zakładce Obraz można porównać ostrość napisów, linie i cztery krawędzie tej samej planszy na wyświetlaczu Yamahy. Dostępne są trzy obrazy 640 × 360: natywny, wycięty ze środka i wycięty od lewego górnego rogu klatki 800 × 480.",
     "Próbę uruchom przy odłączonej projekcji telefonu. Możesz ją zakończyć w panelu. Wybrana plansza wygasa po dwóch minutach. Ustawienia obrazu używane podczas nawigacji pozostają niezależne od próby.",
-    "Po aktualizacji zapisane telefony pozostają sparowane. Może być konieczne ponowne ustawienie ich kolejności w panelu Dextend."
+    "Po aktualizacji telefony pozostają sparowane. Instalator przywraca domyślne ustawienia obrazu i kolejności telefonów. Jeśli używasz własnej kalibracji, zapisz jej wartości przed aktualizacją."
   ],
   "en": [
-    "Android Auto now requests 140 DPI instead of 120 DPI for larger text and navigation controls. The setting takes effect on the next phone connection.",
+    "In the Video tab, you can set the Android Auto interface scale from 120 to 240 DPI. The default is 140 DPI. The adapter saves your choice and applies it when Android Auto reconnects.",
     "The Video tab lets you compare text sharpness, fine lines and all four edges of a test chart on the Yamaha display. Three 640 × 360 pictures are available: native, centre crop and top-left crop from an 800 × 480 frame.",
     "Start the test with phone projection disconnected. You can stop it in the panel. The selected chart expires after two minutes. Navigation uses the video settings you have saved separately.",
-    "Paired phones are kept during the update. You may need to set their priority order again in the Dextend panel."
+    "Phones stay paired after the update. The installer resets display settings and phone priority to their defaults. If you use custom display settings, make a note of them before updating."
   ]
 }

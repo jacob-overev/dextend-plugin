@@ -36,7 +36,13 @@ const i18n = (() => {
     'Wysokość AA (px)': 'AA height (px)',
     'Szerokość AA (px)': 'AA width (px)',
     'Wczytano profil z dongla.': 'Display profile loaded from the adapter.',
-    'Zapisano profil na donglu.': 'Display profile saved on the adapter.',
+    'Zapisano profil. Zlecono ponowne uruchomienie połączenia Android Auto.':
+      'Profile saved. An Android Auto connection restart was requested.',
+    'Skala interfejsu Android Auto (DPI)': 'Android Auto interface scale (DPI)',
+    'Wyższe DPI powiększa napisy i ikony na mapie.': 'Higher DPI makes map labels and icons larger.',
+    'Wyższe DPI powiększa napisy i ikony na mapie. Zakres {min}–{max}, domyślnie {dpi}.':
+      'Higher DPI makes map labels and icons larger. Range {min}–{max}, default {dpi}.',
+    'Wpisz całkowitą wartość DPI od {min} do {max}.': 'Enter a whole DPI value from {min} to {max}.',
     'Niezapisane zmiany profilu.': 'Unsaved profile changes.',
     'Podaj wartości parzyste. Marginesy muszą pozostawić widoczny kadr.':
       'Enter even values within the field limits. The margins must leave a visible frame.',
@@ -268,7 +274,6 @@ const i18n = (() => {
     'Wysokość własna': 'Custom height',
     'Wartości fabryczne trzeba odczytać z API; 0 = auto.':
       'The API supplies the factory values. Set to 0 for automatic selection.',
-    '0 = automatycznie.': 'Set to 0 for automatic selection.',
     'Rozmiar interfejsu': 'Interface size',
     Mały: 'Small',
     Duży: 'Large',

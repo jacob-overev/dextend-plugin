@@ -669,7 +669,7 @@ int main(int argc, char **argv)
         return fail(503, "Panel nie jest jeszcze gotowy.");
     char video_path[512];
     path(video_path, sizeof(video_path), AA_SETTINGS);
-    struct aa_geometry geometry;
+    struct aa_profile profile;
     if (method && !strcmp(method, "POST")) {
         const char *sent = getenv("HTTP_X_DEXTEND_TOKEN"), *origin = getenv("HTTP_ORIGIN"),
                    *ct = getenv("CONTENT_TYPE"), *cl = getenv("CONTENT_LENGTH");
@@ -689,7 +689,7 @@ int main(int argc, char **argv)
         data[n] = 0;
         if (test)
             return aa_test(token, data, n);
-        if (video && (memchr(data, 0, n) || aa_parse_geometry(data, &geometry)))
+        if (video && (memchr(data, 0, n) || aa_parse_profile(data, &profile)))
             return fail(400, "Nieprawidłowe ustawienia.");
         char forget_id[18];
         int forgetting = !video && !parse_forget(data, n, forget_id);
@@ -703,7 +703,9 @@ int main(int argc, char **argv)
         path(installer_lock, sizeof(installer_lock), "/tmp/dextend-usb-lock");
         if (mkdir(installer_lock, 0700))
             return fail(409, "Trwa operacja na oprogramowaniu adaptera.");
-        int result = video        ? aa_write_geometry(video_path, &geometry, 1)
+        if (video && !profile.dpi)
+            profile.dpi = aa_load_profile(video_path).dpi;
+        int result = video        ? aa_write_profile(video_path, &profile, 1)
                      : pairing    ? request_pairing()
                      : forgetting ? forget_phone(forget_id)
                                   : save();
@@ -765,13 +767,13 @@ int main(int argc, char **argv)
         return aa_test(token, NULL, 0);
     headers(200);
     if (video) {
-        geometry = aa_load_geometry(video_path);
+        profile = aa_load_profile(video_path);
         printf("{\"token\":\"%s\",\"geometry\":", token);
-        aa_print_geometry(stdout, &geometry);
-        const struct aa_geometry defaults = AA_YAMAHA_GEOMETRY;
+        aa_print_profile(stdout, &profile, 0);
+        const struct aa_profile defaults = AA_YAMAHA_PROFILE;
         fputs(",\"defaultGeometry\":", stdout);
-        aa_print_geometry(stdout, &defaults);
-        puts("}");
+        aa_print_profile(stdout, &defaults, 0);
+        printf(",\"dpi\":%u,\"defaultDpi\":%u}\n", profile.dpi, defaults.dpi);
         return 0;
     }
     printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"registryReady\":%s,\"devices\":[",

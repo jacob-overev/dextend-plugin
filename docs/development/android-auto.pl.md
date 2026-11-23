@@ -6,7 +6,9 @@ Na liczniku LYWW20 przy obszarze 624×332 pasek znalazł się po lewej stronie. 
 
 Most zmienia parametry kadrowania H.264, dzięki czemu adapter przekazuje zakodowane klatki bez dekodowania i ponownego kodowania. W porównaniu strumieni syntetycznych i nagrania z telefonu wszystkie 306 klatek odpowiadało oczekiwanemu wycinkowi piksel w piksel. W zakładce Obraz wracamy do profilu LYWW20 lub dobieramy marginesy do innego ekranu. Przewodowe Android Auto i inne liczniki wymagają osobnych prób sprzętowych.
 
-Od buildu 1.13-beta `202611230005` odbiornik Android Auto prosi telefon o **140 DPI**. Poprzedni build używał 120 DPI. Przy następnym połączeniu sprawdź rozmiar tej samej nazwy ulicy przy tym samym zbliżeniu mapy oraz położenie paska nawigacji. Plansze A, B i D mają ustalone rozmiary napisów i służą do porównania kadrowania.
+W 1.13-beta od buildu `202611230006` otwórz **Obraz → Skala interfejsu Android Auto (DPI)**. Wpisz liczbę całkowitą od 120 do 240 i wybierz **Zapisz i zastosuj**. Domyślna wartość to 140 DPI. Wyższa wartość pozwala telefonowi narysować większe napisy i ikony. Kadr i marginesy można regulować osobno. Dongiel zapisuje ustawienie i przy uruchomieniu sesji Android Auto przekazuje je do odbiornika. Ustawienie przetrwa ponowne uruchomienie dongla. Instalacja innego buildu przywraca ustawienia domyślne.
+
+Aby porównać czytelność, sprawdź tę samą nazwę ulicy przy tym samym zbliżeniu mapy. Zwróć też uwagę na położenie paska nawigacji i widoczność krawędzi. Plansze A, B i D mają stałe rozmiary napisów, więc do porównania DPI użyj mapy z telefonu.
 
 ## Porównanie obrazu na liczniku w 1.13-beta
 

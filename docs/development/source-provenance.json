@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "d2e5d6cc3cc3eb2275873d9f042f8d5caf63a05f89072c6412495be283f31a8b"
+      "current_sha256": "d3acce9715c9cf2b6b25bc3e54362a30e1332087c0ec6ec48c653e40612c4cb1"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -27,7 +27,7 @@
       "path": "src/native/receiver-native.c",
       "origin": "dongle-sdl/commercial/receiver-native.c",
       "import_sha256": "e7d39ec2a7ac9fa802973a67f5c532c9a3b6bac41d6e4c204d8542dfc4509a09",
-      "current_sha256": "654955f3a8b6aa3b5e28e1138500573e7cdffea83f94a8811ba34d119a89a1ee"
+      "current_sha256": "dde51fc1783dfa2a4f5656d2a3e2ed625f2781593f4460d5bc2c4f2d79402957"
     },
     {
       "path": "src/native/third-party/jsmn/jsmn.h",

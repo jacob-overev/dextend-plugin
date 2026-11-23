@@ -25,7 +25,7 @@
 #include "third-party/jsmn/jsmn.h"
 
 #include "aa-geometry.h"
-static struct aa_geometry aa_geometry = AA_YAMAHA_GEOMETRY;
+static struct aa_profile aa_profile = AA_YAMAHA_PROFILE;
 
 #define CONFIG_LIMIT 65536
 #define TOKEN_LIMIT 8192
@@ -114,9 +114,10 @@ static char *receiver_config(const char *input, size_t length, size_t *size, int
         return set_config(input, length, size, "AndroidWorkMode", "1");
     if (!aa)
         return set_config(input, length, size, "BtAudio", "1");
-    char w[16], h[16];
-    snprintf(w, sizeof(w), "%u", aa_geometry.width);
-    snprintf(h, sizeof(h), "%u", aa_geometry.height);
+    char w[16], h[16], dpi[16];
+    snprintf(w, sizeof(w), "%u", aa_profile.geometry.width);
+    snprintf(h, sizeof(h), "%u", aa_profile.geometry.height);
+    snprintf(dpi, sizeof(dpi), "%u", aa_profile.dpi);
     char *width = set_config(input, length, size, "AndroidAutoWidth", w);
     if (!width)
         return NULL;
@@ -130,7 +131,7 @@ static char *receiver_config(const char *input, size_t length, size_t *size, int
     free(height);
     if (!input_profile)
         return NULL;
-    char *out = set_config(input_profile, *size, size, "ScreenDPI", "140");
+    char *out = set_config(input_profile, *size, size, "ScreenDPI", dpi);
     free(input_profile);
     return out;
 }
@@ -140,7 +141,7 @@ static char *receiver_config(const char *input, size_t length, size_t *size, int
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "aa"))
-        aa_geometry = aa_load_geometry(AA_SETTINGS);
+        aa_profile = aa_load_profile(AA_SETTINGS);
     char input[CONFIG_LIMIT + 1];
     size_t n = fread(input, 1, sizeof(input), stdin), size = 0;
     char *out =
@@ -297,8 +298,8 @@ int main(int argc, char **argv)
     if (isolate())
         return failed();
     if (aa == 1) {
-        aa_geometry = aa_load_geometry(AA_SETTINGS);
-        if (aa_write_geometry(AA_SESSION, &aa_geometry, 0))
+        aa_profile = aa_load_profile(AA_SETTINGS);
+        if (aa_write_profile(AA_SESSION, &aa_profile, 0))
             return failed();
     }
     failure_stage = "persistent_config_bind";

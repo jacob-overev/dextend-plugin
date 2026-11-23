@@ -40,6 +40,7 @@ function panel(file, language, responses) {
     if (tag === 'input') inputs.push(element);
     return element;
   };
+  Object.assign(el('#aa-dpi'), {min: '120', max: '240'});
   el('#aa-video').querySelector = el;
   el('#aa-video').closest = () => el('#aa-panel');
   el('#aa-video').querySelectorAll = () => moves;
@@ -120,7 +121,7 @@ for (const [direction, expected] of [[0,[46,74,32,40]], [1,[42,78,32,40]],
   test('AA move ' + direction + ' preserves the visible size and saves exactly once', async () => {
     const original = [624,352,44,76,32,40];
     const p = panel('aa-video.js', 'en', [
-      {data: {geometry: original, defaultGeometry: original, token: 'session'}},
+      {data: {geometry: original, defaultGeometry: original, dpi: 140, defaultDpi: 140, token: 'session'}},
       {data: {saved: true, reloadRequested: true}}]);
     await settle();
     assert.equal(p.el('#aa-save').disabled, true);
@@ -132,7 +133,7 @@ for (const [direction, expected] of [[0,[46,74,32,40]], [1,[42,78,32,40]],
     await settle();
     assert.equal(p.calls.length, 2);
     assert.equal(p.calls[1].url, '/cgi-bin/dextend-phones?view=aa-video');
-    assert.deepEqual(JSON.parse(p.calls[1].body), [624,352,...expected]);
+    assert.deepEqual(JSON.parse(p.calls[1].body), [624,352,...expected,140]);
     assert.equal(p.calls[1].headers['X-Dextend-Token'], 'session');
     assert.equal(p.el('#aa-save').disabled, true);
   });
@@ -141,7 +142,7 @@ for (const [direction, expected] of [[0,[46,74,32,40]], [1,[42,78,32,40]],
 test('AA rejects invalid geometry and permits a corrected manual edit', async () => {
   const original = [624,352,44,76,32,40];
   const p = panel('aa-video.js', 'pl', [
-    {data: {geometry: original, defaultGeometry: original, token: 'token'}}]);
+    {data: {geometry: original, defaultGeometry: original, dpi: 140, defaultDpi: 140, token: 'token'}}]);
   await settle();
   for (const [index, value] of [[0,0], [1,482], [2,1], [3,798], [4,478], [5,-2]]) {
     p.inputs[index].value = value;
@@ -157,11 +158,49 @@ test('AA rejects invalid geometry and permits a corrected manual edit', async ()
   assert.equal(p.calls.length, 1);
 });
 
+test('AA saves a DPI-only change, validates its range and keeps it across geometry presets', async () => {
+  const original = [624,352,44,76,32,40];
+  const get = (dpi) => ({data: {geometry: original, defaultGeometry: original, dpi, defaultDpi: 140, token: 'session'}});
+  const p = panel('aa-video.js', 'pl', [get(120), {data: {saved: true, reloadRequested: false}}, get(161)]);
+  await settle();
+  const dpi = p.el('#aa-dpi'), profile = p.el('#aa-profile'), save = p.el('#aa-save');
+  assert.equal(dpi.valueAsNumber, 120);
+  assert.equal(save.disabled, true);
+  for (const invalid of ['', 119, 241, 140.5]) {
+    dpi.value = invalid;
+    dpi.emit('input');
+    assert.equal(save.disabled, true);
+    p.el('#aa-video').emit('submit');
+  }
+  for (const value of [240, 140, 160, 121]) {
+    dpi.value = value;
+    dpi.emit('input');
+    assert.equal(save.disabled, false);
+    assert.equal(profile.value, 'yamaha');
+  }
+  for (const preset of ['center', 'yamaha']) {
+    profile.value = preset;
+    profile.emit('change');
+    assert.equal(dpi.valueAsNumber, 121);
+    assert.equal(profile.value, preset);
+  }
+  p.el('#aa-video').emit('submit');
+  await settle();
+  assert.equal(p.calls.length, 2);
+  assert.deepEqual(JSON.parse(p.calls[1].body), [...original,121]);
+  assert.match(p.el('#aa-status').textContent, /Uruchom ponownie dongiel/);
+  assert.equal(save.disabled, true);
+  p.el('#aa-reload').emit('click');
+  await settle();
+  assert.equal(dpi.valueAsNumber, 161);
+  assert.equal(save.disabled, true);
+});
+
 test('AA pattern controls send temporary requests independently of live display settings', async () => {
   const original = [624,352,44,76,32,40];
   const testResponse = (requested, phoneReady = false) => ({data: {token: 'session', requested, phoneReady}});
   const p = panel('aa-video.js', 'en', [
-    {data: {geometry: original, defaultGeometry: original, token: 'session'}},
+    {data: {geometry: original, defaultGeometry: original, dpi: 140, defaultDpi: 140, token: 'session'}},
     testResponse(null), testResponse('b'), testResponse('b', true), testResponse(null, true),
   ]);
   const e = p.el;
