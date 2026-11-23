@@ -73,14 +73,17 @@ static unsigned glyph(const char **cursor)
 }
 
 static int paint_line(int x, int y, int right, unsigned face, const char *str, unsigned ink,
-                      int elide)
+                      int elide, int before_spinner)
 {
-    for (const char *p = str; *p;) {
+    const char *end = str + strlen(str);
+    if (before_spinner && end > str && end[-1] == '.')
+        --end;
+    for (const char *p = str; p < end;) {
         unsigned id = glyph(&p);
         const unsigned char *cell = atlas[face][id];
-        if (elide && *p && x + cell[0] + atlas[face][COUNT - 1][0] > right) {
+        if (elide && p < end && x + cell[0] + atlas[face][COUNT - 1][0] > right) {
             cell = atlas[face][COUNT - 1];
-            p = "";
+            p = end;
         }
         for (int j = 0; j < 32 && y + j < H; j++)
             for (int i = 0; i < 32 && x + i < right; i++) {
@@ -94,9 +97,9 @@ static int paint_line(int x, int y, int right, unsigned face, const char *str, u
     return x;
 }
 
-static int line(int x, int y, int right, unsigned face, const char *str)
+static int line(int x, int y, int right, unsigned face, const char *str, int before_spinner)
 {
-    return paint_line(x, y, right, face, str, 235, 1);
+    return paint_line(x, y, right, face, str, 235, 1, before_spinner);
 }
 
 static void circle(int x, int y, unsigned tick)
@@ -216,11 +219,11 @@ static void draw_metadata(const char *firmware_file)
     int y = 284 - height / 2;
     for (size_t i = 0; i < count; i++) {
         memset(canvas + y * W + META_LEFT, 47, META_RIGHT - META_LEFT);
-        paint_line(META_LEFT, y + 6, META_RIGHT, META_FACE, rows[i].label, 168, 0);
+        paint_line(META_LEFT, y + 6, META_RIGHT, META_FACE, rows[i].label, 168, 0, 0);
         int x = rows[i].stacked ? META_LEFT : value_x;
         int value_y = y + 6 + 13 * rows[i].stacked;
         paint_line(x, value_y, META_RIGHT, META_FACE, rows[i].value, 235,
-                   metadata_width(rows[i].value) > META_RIGHT - x);
+                   metadata_width(rows[i].value) > META_RIGHT - x, 0);
         y += 27 + 13 * rows[i].stacked;
     }
 }
@@ -363,22 +366,22 @@ static void draw_status(struct report *r, unsigned now, const char *focus)
         }
         hint = detail;
     }
-    line(16, 222, 432, 0, title);
+    line(16, 222, 432, 0, title, 0);
     if (*sys)
-        line(16, 252, 432, 1, sys);
+        line(16, 252, 432, 1, sys, 0);
     int y = *sys ? 290 : 271, end = 16;
     if (*phase) {
-        end = line(16, y, 420, 1, phase);
+        end = line(16, y, 420, 1, phase, spin && !*hint);
         y += 21;
     }
     if (*hint) {
-        end = line(16, y, 420, 1, hint);
+        end = line(16, y, 420, 1, hint, spin);
         y += 21;
     }
     if (spin)
         circle(end + 9, y - 10, now);
     if (*position)
-        line(16, y, 432, 1, position);
+        line(16, y, 432, 1, position, 0);
 }
 
 #include "card-format.h"

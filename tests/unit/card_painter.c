@@ -33,6 +33,39 @@ static void save_value(const char *path, const char *bytes, size_t n)
     assert(f && fwrite(bytes, 1, n, f) == n && !fclose(f));
 }
 
+static void test_spinner_punctuation(void)
+{
+    struct report r = {.beat = 100, .due = 112, .state = "geometry"};
+    const int phase_y = 271, hint_y = phase_y + 21;
+    fixture();
+    /* Give only the period ink, so the test can locate it without fixing the wording. */
+    memset(atlas[1], 0, sizeof atlas[1]);
+    for (unsigned i = 0; i < COUNT; i++)
+        atlas[1][i][0] = 5;
+    atlas[1]['.' - ' '][1] = 0xf0;
+    draw_status(&r, 100, "waiting");
+    unsigned char *period = memchr(canvas + phase_y * W, 235, 420);
+    assert(period);
+    int period_x = (int)(period - (canvas + phase_y * W));
+
+    /* With no deadline the phase ends in a ring where the period used to start. */
+    r.due = 0;
+    memset(canvas, 24, sizeof canvas);
+    draw_status(&r, 100, "waiting");
+    memcpy(before, canvas, sizeof canvas);
+    memset(canvas, 24, sizeof canvas);
+    circle(period_x + 9, phase_y + 11, 100);
+    assert(!memcmp(canvas + phase_y * W, before + phase_y * W, 21 * W));
+
+    /* An expired deadline moves the ring to the hint and restores the phase period. */
+    r.due = 99;
+    memset(canvas, 24, sizeof canvas);
+    draw_status(&r, 100, "waiting");
+    assert(*period == 235);
+    assert(!memchr(canvas + hint_y * W, 235, 420));
+    assert(memcmp(canvas + hint_y * W, before + hint_y * W, 21 * W));
+}
+
 static void test_metadata_panel(void)
 {
     char value[META_VALUE];
@@ -183,6 +216,7 @@ int main(void)
     strcpy(r.state, "dial");
     draw_status(&r, 131, "waiting");
     assert(!memcmp(canvas, before, sizeof canvas));
+    test_spinner_punctuation();
     puts(
         "card painter: character coverage, error codes, clipping, countdown, ring and stale state");
 }
