@@ -158,7 +158,10 @@ static const char *failure_message(unsigned *code)
     return failures[sizeof failures / sizeof failures[0] - 1].message;
 }
 
-enum { META_VALUE = 64, META_LEFT = 444, META_RIGHT = 624, META_FACE = 2 };
+enum {
+    META_VALUE = 64, META_LEFT = 474, META_RIGHT = 624, META_FACE = 2,
+    META_TOP = 192, META_ROW_HEIGHT = 40
+};
 
 static void read_metadata(const char *file, char value[META_VALUE])
 {
@@ -197,36 +200,19 @@ static void draw_metadata(const char *firmware_file)
     read_metadata("card-revision", revision);
     read_metadata(firmware_file, firmware);
     read_metadata("waiting-version", version);
-    struct row {
+    const struct {
         const char *label, *value;
-        int stacked;
     } rows[] = {
-        {"Wersja sprzętu", revision, 0}, {"Program adaptera", firmware, 0},
-        {"Dextend", version, 0}, {"Strona WWW", "getdextend.com", 0},
+        {"Wersja sprzętu", revision}, {"Program adaptera", firmware},
+        {"Dextend", version}, {"Strona WWW", "getdextend.com"},
     };
-    const size_t count = sizeof rows / sizeof rows[0];
-    int label_width = 0;
-    for (size_t i = 0; i < count; i++) {
-        int w = metadata_width(rows[i].label);
-        if (w > label_width)
-            label_width = w;
-    }
-    int value_x = META_LEFT + label_width + 12;
-    int height = 0;
-    for (size_t i = 0; i < count; i++) {
-        rows[i].stacked = metadata_width(rows[i].value) > META_RIGHT - value_x;
-        height += 27 + 13 * rows[i].stacked;
-    }
-    /* Center the block between the QR and lower bezel, including expanded rows. */
-    int y = 284 - height / 2;
-    for (size_t i = 0; i < count; i++) {
+    /* Match the QR edges and leave 16 px below the descender in getdextend.com. */
+    int y = META_TOP;
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++, y += META_ROW_HEIGHT) {
         memset(canvas + y * W + META_LEFT, 47, META_RIGHT - META_LEFT);
-        paint_line(META_LEFT, y + 6, META_RIGHT, META_FACE, rows[i].label, 168, 0, 0);
-        int x = rows[i].stacked ? META_LEFT : value_x;
-        int value_y = y + 6 + 13 * rows[i].stacked;
-        paint_line(x, value_y, META_RIGHT, META_FACE, rows[i].value, 235,
-                   metadata_width(rows[i].value) > META_RIGHT - x, 0);
-        y += 27 + 13 * rows[i].stacked;
+        paint_line(META_LEFT, y + 3, META_RIGHT, META_FACE, rows[i].label, 168, 0, 0);
+        paint_line(META_LEFT, y + 17, META_RIGHT, META_FACE, rows[i].value, 235,
+                   metadata_width(rows[i].value) > META_RIGHT - META_LEFT, 0);
     }
 }
 

@@ -27,7 +27,7 @@ def main():
     if not re.fullmatch(r"[a-zA-Z0-9._-]{1,16}", args.version):
         parser.error("The waiting screen needs a version of at most 16 ASCII characters")
     frame = (ROOT / "src/assets/waiting.h264").read_bytes()
-    if hashlib.sha256(frame).hexdigest() != "2a4f4330701ccf0a7ad155f4445d4c0de3a2dcfab229d3879c155e8732501b05":
+    if hashlib.sha256(frame).hexdigest() != "8cfcef72d744ec49d94c4de744e42e4163712fd216ac2c062516b3c15c4da616":
         raise ValueError("Waiting frame differs from the 1.12 connection card reference")
     output.mkdir(parents=True, mode=0o700)
     (output / "waiting.h264").write_bytes(frame)

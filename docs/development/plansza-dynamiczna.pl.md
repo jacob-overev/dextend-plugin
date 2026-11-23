@@ -1,6 +1,6 @@
 # Dynamiczna plansza Yamahy w 1.12-beta
 
-Wersja 1.12-beta rozwija planszę z 1.11-beta. Licznik motocykla otrzymuje pełną klatkę H.264 przez usługę wideo SDL. W górnym pasie znajduje się nagłówek „Połączenie z telefonem”, logo i kod QR. Dongiel rysuje tytuł stanu, instrukcje, czas i dane adaptera w dolnym pasie przed każdą wysyłką. Paczka przechowuje 18 086 B górnej części obrazu w pliku `card-top.bin`. [Zasób obrazu i parametry kompilacji](build.pl.md)
+Wersja 1.12-beta rozwija planszę z 1.11-beta. Licznik motocykla otrzymuje pełną klatkę H.264 przez usługę wideo SDL. W górnym pasie znajduje się nagłówek „Połączenie z telefonem”, logo i kod QR. Dongiel rysuje tytuł stanu, instrukcje, czas i dane adaptera w dolnym pasie przed każdą wysyłką. Paczka przechowuje 16 783 B górnej części obrazu w pliku `card-top.bin`. [Zasób obrazu i parametry kompilacji](build.pl.md)
 
 ## Od decyzji nadzorcy do obrazu
 
@@ -26,7 +26,7 @@ Renderer uruchamiany jest w normalnym trybie automatycznego wyboru CarPlay i And
 
 Wiersz zakończony animowanym kółkiem pomija kropkę kończącą zdanie. Jeśli kółko przechodzi z opisu do podpowiedzi, interpunkcja w opisie wraca do formy podstawowej. Nazwy użytkownika, kody DX i identyfikatory wersji mają własne pola.
 
-Pod kodem QR widać pola „Wersja sprzętu”, „Program adaptera”, „Dextend” i „Strona WWW”. QR prowadzi do strony głównej projektu. Zbyt długa wartość przechodzi do osobnego wiersza. Gdy przekracza pełną szerokość pola, końcówkę zastępuje wielokropek. Brakujący identyfikator ma wartość „-”.
+Pod kodem QR, od jego lewej krawędzi (x = 474), zaczynają się cztery pola: „Wersja sprzętu”, „Program adaptera”, „Dextend” i „Strona WWW”. Każda etykieta ma osobny wiersz, a wartość pojawia się bezpośrednio pod nią. Wartości szersze niż 150 px mają skróconą końcówkę z wielokropkiem. Brakujący identyfikator ma wartość „-”. W klatce 640 × 360 matryca QR zajmuje 150 × 150 px. Od góry i od prawej dzieli ją od krawędzi obrazu 16 px. Taki sam odstęp pozostaje pod ostatnim wierszem z adresem strony. QR prowadzi do tej strony.
 
 ## Ograniczenia odbiornika i odzyskiwanie
 

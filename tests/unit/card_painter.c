@@ -110,6 +110,17 @@ static void test_status_messages(void)
     assert(!strcmp(s.hint, "Wybierz nazwę adaptera z listy."));
 }
 
+static void assert_metadata_grid(void)
+{
+    differences(474, 192, 624, 344);
+    for (int y = 192; y <= 312; y += 40) {
+        for (int x = 474; x < 624; x++)
+            assert(canvas[y * W + x] == 47);
+        assert(canvas[(y + 3) * W + 474] == 168);
+        assert(canvas[(y + 17) * W + 474] == 235);
+    }
+}
+
 static void test_metadata_panel(void)
 {
     char value[META_VALUE];
@@ -129,17 +140,37 @@ static void test_metadata_panel(void)
     read_metadata("firmware", value);
     assert(!strcmp(value, "-"));
 
-    /* With real layout geometry, long values claim a second line. Their
-       separators move together while all ink stays inside the panel. */
+    /* Single-pixel glyphs with a second pixel to identify an ellipsis. */
     fixture();
-    for (unsigned i = 0; i < COUNT; i++)
+    memset(atlas[META_FACE], 0, sizeof atlas[META_FACE]);
+    for (unsigned i = 0; i < COUNT; i++) {
         atlas[META_FACE][i][0] = 6;
+        atlas[META_FACE][i][1] = 0xf0;
+    }
+    atlas[META_FACE][COUNT - 1][1 + 16] = 0xf0;
     draw_metadata("firmware");
-    /* With the new labels the website value occupies its own line. */
-    int top = 284 - (4 * 27 + 13) / 2;
-    differences(META_LEFT, top, META_RIGHT, 360);
-    for (int i = 0; i < 4; i++)
-        assert(canvas[(top + 27 * i) * W + META_LEFT] == 47);
+    assert_metadata_grid();
+    for (int y = 209; y <= 289; y += 40)
+        assert(canvas[y * W + 480] == 24);  /* "-" is the entire value. */
+
+    const char revision[] = "YMA0-WN16-0003";
+    const char firmware[] = "2026.07.31.1733";
+    const char version[] = "1.12-beta";
+    save_value("card-revision", revision, sizeof revision - 1);
+    save_value("firmware", firmware, sizeof firmware - 1);
+    save_value("waiting-version", version, sizeof version - 1);
+    memcpy(canvas, before, sizeof canvas);
+    draw_metadata("firmware");
+    assert_metadata_grid();
+    const size_t lengths[] = {
+        strlen(revision), strlen(firmware), strlen(version), strlen("getdextend.com")
+    };
+    for (size_t i = 0; i < sizeof lengths / sizeof lengths[0]; i++) {
+        int y = 209 + 40 * (int)i, end_x = 474 + 6 * (int)lengths[i];
+        assert(canvas[y * W + end_x - 6] == 235 && canvas[y * W + end_x] == 24);
+        assert(!memchr(canvas + (y + 1) * W + 474, 235, 150));
+    }
+
     save_value("firmware", wide, sizeof wide - 1);
     save_value("card-revision", wide, sizeof wide - 1);
     save_value("waiting-version", wide, sizeof wide - 1);
@@ -147,10 +178,9 @@ static void test_metadata_panel(void)
     assert(strlen(value) == META_VALUE - 1);
     memcpy(canvas, before, sizeof canvas);
     draw_metadata("firmware");
-    top = 284 - 4 * 40 / 2;
-    differences(META_LEFT, top, META_RIGHT, 360);
-    for (int i = 0; i < 4; i++)
-        assert(canvas[(top + 40 * i) * W + META_LEFT] == 47);
+    assert_metadata_grid();
+    for (int y = 209; y <= 289; y += 40)
+        assert(canvas[(y + 1) * W + 618] == 235);
     unlink("firmware");
     unlink("card-revision");
     unlink("waiting-version");

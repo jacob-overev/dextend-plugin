@@ -141,16 +141,29 @@ def verify():
         time.sleep(1.05)
         second = subprocess.check_output(args)
         assert first != second and second != fixture and len(decode(second)) == FRAME
-        # Apart from the rotating ring, only the metadata panel may change.
+        # Changing one value must preserve all other rows, even when it needs an ellipsis.
         (work / "card-revision").unlink()
         (work / "card-state").write_text(f"{start} failure NONE 0 0 0 101\n\n")
         plain = subprocess.check_output(args + ["--yuv"])
         (work / "card-revision").write_text("YMA0-WN16-0003-PREPRODUCTION-LONG")
         expanded = subprocess.check_output(args + ["--yuv"])
         delta = [i for i, (a, b) in enumerate(zip(plain, expanded)) if a != b]
-        panel_delta = [i for i in delta if i % W >= 444]
-        assert panel_delta and all(i % W < 624 and 206 <= i // W < H for i in panel_delta)
-        assert all(i % W >= 444 or 296 <= i // W <= 309 for i in delta)
+        panel_delta = [i for i in delta if i % W >= 474]
+        assert panel_delta and all(i % W < 624 and 209 <= i // W < 224 for i in panel_delta)
+        assert all(i % W >= 474 or (i % W < 434 and 296 <= i // W <= 309) for i in delta)
+        background = (assets / "card.yuv").read_bytes()
+        for raster in (plain, expanded):
+            panel = [
+                (x, y)
+                for y in range(192, H)
+                for x in range(434, W)
+                if raster[y * W + x] != background[(y - 192) * W + x]
+            ]
+            xs, ys = zip(*panel)
+            assert (min(xs), min(ys), max(xs), max(ys)) == (474, 192, 623, 343)
+            for separator in (192, 232, 272, 312):
+                for begin, end in ((3, 17), (17, 32)):
+                    assert min(x for x, y in panel if separator + begin <= y < separator + end) == 474
         assert len(decode(subprocess.check_output(args))) == FRAME
         for broken in (
             f"{start + 3600} dial AAP 0 1 1 0\nTelefon\n".encode(),

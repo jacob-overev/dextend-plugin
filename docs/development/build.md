@@ -96,7 +96,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-Packaging checks the 1.12-beta reference frame and stores its first 18,086 bytes as `card-top.bin`. This asset contains the H.264 headers and the two upper slices with the Polish title “Połączenie z telefonem”. The same encoding recipe reproduces the previous release fixture byte for byte. The new frame preserves the codec headers, slice positions and QR code. The new artwork still needs a physical display test. The adapter encodes the current status and metadata into the two lower slices of every picture, including the first one.
+Packaging checks the 1.12-beta reference frame and stores its first 16,783 bytes as `card-top.bin`. This asset contains the H.264 headers and the two upper slices with the Polish title “Połączenie z telefonem”. The same encoding recipe reproduces the previous release fixture byte for byte. The 150 × 150 px QR matrix sits 16 px from the top and right edges and links to the same address. The frame preserves the codec headers and slice positions. The new artwork still needs a physical display test. The adapter encodes the current status and metadata into the two lower slices of every picture, including the first one.
 
 The package contains the LZMA runtime, coordinator and startup hook. Packaging refuses to overwrite the output directory and does not write flash or install the plugin. The [USB installation guide](../installation.md) covers installation on the adapter.
 
