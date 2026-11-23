@@ -6,6 +6,8 @@ Na liczniku LYWW20 przy obszarze 624×332 pasek znalazł się po lewej stronie. 
 
 Most zmienia parametry kadrowania H.264, dzięki czemu adapter przekazuje zakodowane klatki bez dekodowania i ponownego kodowania. W porównaniu strumieni syntetycznych i nagrania z telefonu wszystkie 306 klatek odpowiadało oczekiwanemu wycinkowi piksel w piksel. W zakładce Obraz wracamy do profilu LYWW20 lub dobieramy marginesy do innego ekranu. Przewodowe Android Auto i inne liczniki wymagają osobnych prób sprzętowych.
 
+Od buildu 1.13-beta `202611230005` odbiornik Android Auto prosi telefon o **140 DPI**. Poprzedni build używał 120 DPI. Przy następnym połączeniu sprawdź rozmiar tej samej nazwy ulicy przy tym samym zbliżeniu mapy oraz położenie paska nawigacji. Plansze A, B i D mają ustalone rozmiary napisów i służą do porównania kadrowania.
+
 ## Porównanie obrazu na liczniku w 1.13-beta
 
 Przy odłączonej projekcji telefonu otwórz widok Motorize na liczniku i zakładkę **Obraz** w panelu Dextend. Wybieraj kolejno trzy warianty. Każdy przedstawia tę samą planszę z nazwami ulic, podziałkami przy krawędziach i liniami o szerokości 1 i 2 pikseli.

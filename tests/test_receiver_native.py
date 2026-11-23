@@ -55,7 +55,7 @@ class ConfigTests(unittest.TestCase):
                 "AndroidAutoWidth": 624,
                 "AndroidAutoHeight": 352,
                 "KnobMode": 0,
-                "ScreenDPI": 120,
+                "ScreenDPI": 140,
                 "nested": {"AndroidAutoHeight": 12, "KnobMode": 1},
                 "BtAudio": 0,
             },
@@ -68,14 +68,14 @@ class ConfigTests(unittest.TestCase):
         run = subprocess.run([str(self.binary), "aa"], input=b"{}", capture_output=True)
         self.assertEqual(run.returncode, 0)
         self.assertEqual(json.loads(run.stdout)["KnobMode"], 0)
-        self.assertEqual(json.loads(run.stdout)["ScreenDPI"], 120)
+        self.assertEqual(json.loads(run.stdout)["ScreenDPI"], 140)
 
     def test_custom_aa_profile_reaches_receiver_config(self):
         self.settings.write_text("[656,368,80,60,48,56]")
         self.addCleanup(self.settings.unlink)
         run = subprocess.run([self.binary, "aa"], input=b"{}", capture_output=True, check=True)
         self.assertEqual(json.loads(run.stdout), {
-            "AndroidAutoWidth": 656, "AndroidAutoHeight": 368, "KnobMode": 0, "ScreenDPI": 120
+            "AndroidAutoWidth": 656, "AndroidAutoHeight": 368, "KnobMode": 0, "ScreenDPI": 140
         })
         self.assertEqual(json.loads(self.run_config(b"{}").stdout), {"BtAudio": 1})
 
@@ -95,7 +95,7 @@ class ConfigTests(unittest.TestCase):
         from itertools import combinations
 
         patched = {"AndroidAutoWidth": 624, "AndroidAutoHeight": 352,
-                   "KnobMode": 0, "ScreenDPI": 120}
+                   "KnobMode": 0, "ScreenDPI": 140}
         for length in range(len(patched) + 1):
             for keys in combinations(patched, length):
                 with self.subTest(keys=keys):

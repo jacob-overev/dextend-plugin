@@ -6,6 +6,8 @@ On the LYWW20, a 624×332 content area put the bar on the left. At 624×352 and 
 
 The bridge changes the H.264 crop metadata, so the adapter can forward encoded frames without decoding and re-encoding them. A comparison using synthetic streams and a phone recording matched the expected crop pixel for pixel across 306 frames. The Video tab keeps the LYWW20 settings as a preset and allows another display to use different margins. Wired Android Auto and other CCUs need their own hardware tests.
 
+Starting with 1.13-beta build `202611230005`, the Android Auto receiver requests **140 DPI** from the phone. The previous build used 120 DPI. On the next connection, compare the same street label at the same map zoom and check the position of the navigation bar. The A, B and D test patterns use fixed text sizes to compare cropping.
+
 ## Comparing pictures on the motorcycle display in 1.13-beta
 
 With phone projection disconnected, open Motorize navigation on the motorcycle and the **Video** tab in the Dextend panel. Select each of the three pictures in turn. Each shows the same street names, edge markings, and one- and two-pixel lines.

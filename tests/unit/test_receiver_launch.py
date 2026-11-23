@@ -122,7 +122,7 @@ class ReceiverLaunchTests(HostCase):
                 original = [{"AndroidWorkMode": 4, "BtAudio": 0}, {"BtAudio": 0, "cached": 1}]
                 changes = {"cp": {"BtAudio": 1}, "auto": {"AndroidWorkMode": 1},
                            "aa": {"AndroidAutoWidth": 624, "AndroidAutoHeight": 352,
-                                  "ScreenDPI": 120, "KnobMode": 0}}[mode]
+                                  "ScreenDPI": 140, "KnobMode": 0}}[mode]
                 for index, old in zip((3, 5), original):
                     self.assertTrue(lines[index].startswith("data="))
                     self.assertEqual(json.loads(bytes.fromhex(lines[index][5:])), old | changes)

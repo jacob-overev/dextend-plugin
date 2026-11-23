@@ -130,7 +130,7 @@ static char *receiver_config(const char *input, size_t length, size_t *size, int
     free(height);
     if (!input_profile)
         return NULL;
-    char *out = set_config(input_profile, *size, size, "ScreenDPI", "120");
+    char *out = set_config(input_profile, *size, size, "ScreenDPI", "140");
     free(input_profile);
     return out;
 }

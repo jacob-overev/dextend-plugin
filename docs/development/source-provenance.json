@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "c37d0c527eee4918300330c73395af8ccc9f32c4c0ccd11d6efc732acd3e06dd"
+      "current_sha256": "d2e5d6cc3cc3eb2275873d9f042f8d5caf63a05f89072c6412495be283f31a8b"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -27,7 +27,7 @@
       "path": "src/native/receiver-native.c",
       "origin": "dongle-sdl/commercial/receiver-native.c",
       "import_sha256": "e7d39ec2a7ac9fa802973a67f5c532c9a3b6bac41d6e4c204d8542dfc4509a09",
-      "current_sha256": "adcbdaa78b6b7f92eb0500197a8ceadf89aaf57ca30fc51cce3a468b6a38b224"
+      "current_sha256": "654955f3a8b6aa3b5e28e1138500573e7cdffea83f94a8811ba34d119a89a1ee"
     },
     {
       "path": "src/native/third-party/jsmn/jsmn.h",
@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "725c48f0d10558b57be4108db81700f4b4f87823bd4058fb8e137b6f24243b9b"
+      "current_sha256": "07549b5159a53ecd338c87733c2bb13d1cf4ceb5ab88f1b8f4bf4c0fd35182fb"
     },
     {
       "path": "tools/build-musl.sh",

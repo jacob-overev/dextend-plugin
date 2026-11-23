@@ -1492,8 +1492,8 @@ static void forward_button(unsigned preset)
         static const unsigned aa_keys[6] = {106, 104, 100, 101, 102, 103};
         static const char *aa_names[6] = {"BACK", "SELECT",  "PREVIOUS",
                                           "NEXT", "AREA_UP", "AREA_DOWN"};
-        /* The 120 DPI layout has a bottom bar: up/down nudges between areas,
-         * while left/right sends rotary steps to select within an area.
+        /* Up/down nudges between focus areas. Left/right sends rotary steps
+         * to select an item within an area.
          * Both must be advertised by the receiver (OEM no_touch omits DPAD).
          * It emits its own press/release pair; CarPlay's 105 is not an AA release. */
         for (unsigned i = 0; i < IPC_CLIENTS; i++) {
