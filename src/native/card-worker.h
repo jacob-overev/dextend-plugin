@@ -94,7 +94,7 @@ static int card_key(const char *dir, const char *focus, char *out, size_t cap)
 }
 
 static void card_tick(uint64_t now, const char *assets, const char *dir, const char *focus,
-                      const unsigned char *base, size_t bn)
+                      const unsigned char *base, size_t bn, unsigned interval)
 {
     if (!assets || !dir)
         return;
@@ -133,7 +133,7 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
         if (now < card.next)
             return;
     }
-    card.next = now + 1000;
+    card.next = now + interval;
     if (!card_key(dir, focus, key, sizeof key)) {
         card.size = 0;
         return;

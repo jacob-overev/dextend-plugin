@@ -1,10 +1,12 @@
 {
   "pl": [
     "Lokalny kandydat z dynamiczną planszą oczekiwania. Od pierwszego obrazu i po wznowieniu sesji adapter renderuje bieżący stan. Próba na motocyklu pozostaje otwarta.",
-    "Panel pod kodem QR dopasowuje wiersze do długości rewizji i wersji oprogramowania."
+    "Panel pod kodem QR dopasowuje wiersze do długości rewizji i wersji oprogramowania.",
+    "Każda wysłana plansza powstaje na nowo. Przy błędzie bez terminu ponowienia kółko wskazuje oczekiwanie na dalsze informacje."
   ],
   "en": [
     "Local candidate with a dynamic waiting screen. The adapter renders the current state from the first frame and on session recovery. Physical validation is pending.",
-    "The panel below the QR code adapts each row to the length of the hardware and software versions."
+    "The panel below the QR code adapts each row to the length of the hardware and software versions.",
+    "Each waiting picture is rendered before transmission. A rotating indicator shows when the adapter is waiting for an update after an error with no retry deadline."
   ]
 }

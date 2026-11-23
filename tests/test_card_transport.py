@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import socket
+import select
 import struct
 import subprocess
 import tempfile
@@ -36,6 +37,15 @@ def receive(rig, version):
         payload = b"".join(pieces)
         assert len(payload) == size
     return payload
+
+
+def assert_dx101_picture(actual, expected):
+    # The ring after the second line advances on the dongle clock.
+    # Both title and error text decode identically above its first macroblock row.
+    from test_card_codec import decode, FRAME, W
+    a, b = decode(actual), decode(expected)
+    assert len(a) == len(b) == FRAME and a[:288 * W] == b[:288 * W]
+    assert sum(abs(x - y) > 12 for x, y in zip(a, b)) < 250
 
 
 def run(pair):
@@ -181,7 +191,7 @@ def run(pair):
             r.until(ended, timeout=6)
             os.write(r.master, frame(version, 0, 11, 5, 1))
             r.video_start(version=version)
-            r.assert_next_picture(returned, version)
+            assert_dx101_picture(receive(r, version), returned)
             platform = "Android Auto" if aa_picture else "CarPlay"
             print(
                 f"SDL {version}.{minor}: two dynamic IDRs ({len(images[0])}/{len(images[1])} B) → {platform} IDR → current status",
@@ -215,9 +225,20 @@ def reject_incomplete_first_render():
             events = path / "projection-events"
             wait_for(lambda: events.exists() and "WAITING_DYNAMIC_FORMAT_REJECTED" in events.read_text())
             replacement = path / "replacement"
-            replacement.symlink_to(assets / "card-paint")
+            (path / "encoder").symlink_to(assets / "card-paint")
+            replacement.write_text(
+                '#!/bin/sh\nif mkdir "$2/render-once" 2>/dev/null; then\n'
+                '    exec "$2/encoder" "$@"\nfi\nsleep 2\nexit 1\n'
+            )
+            replacement.chmod(0o700)
             replacement.replace(program)
-            assert receive(r, 4) == expected
+            assert_dx101_picture(receive(r, 4), expected)
+            deadline = time.monotonic() + 1.3
+            while time.monotonic() < deadline:
+                if select.select([r.master], [], [], 0.05)[0]:
+                    header, _ = read_frame(r.master)
+                    assert header[1] != 11 or (header[0] & 7) == 0, "replayed a consumed render"
+            assert r.process.poll() is None
             print("Rejected incomplete first render → first SDL picture contains the current status", flush=True)
         finally:
             r.close()

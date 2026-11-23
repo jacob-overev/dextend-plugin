@@ -2714,12 +2714,14 @@ static void connection_tick(void)
         }
     }
     maybe_start_video();
+    const unsigned waiting_interval = waiting_clip ? 100 :
+        smooth_transitions && (!waiting_started || now - waiting_started < 2000) ? 200 : 1000;
     const int dynamic_allowed = card_assets && waiting_frame && video_source != 2 &&
         desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending;
     if (dynamic_allowed && !video_guard_blocked)
         card_tick(now, card_assets, runtime_dir ? runtime_dir : "/tmp/yamaha-sdl",
                   aa_video_focus == 1 ? "background" : aa_video_focus == 2 ? "resume" : carplay_ready ? "image" : "waiting",
-                  waiting_frame,waiting_size);
+                  waiting_frame, waiting_size, waiting_interval);
     else if (!dynamic_allowed && (card.size || card.result)) card_cancel();
     if (video_ack && video_allowed) {
         /* A phone reconnect may begin with a valid but black startup IDR.
@@ -2731,11 +2733,6 @@ static void connection_tick(void)
             last_keyframe_request_ms = 0;
             event("STAGE", "CARPLAY_STARTUP_REFRESH reason=first_live_idr");
         }
-        unsigned waiting_interval =
-            waiting_clip
-                ? 100
-                : (smooth_transitions && waiting_started && now - waiting_started < 2000 ? 200
-                                                                                         : 1000);
         if ((!carplay_ready || (smooth_transitions && video_source == 1)) && !live_synced &&
             profile_matches_source(0) && (card_assets ? dynamic_allowed && card.size : waiting_frame != NULL) && (!waiting_last || now - waiting_last >= waiting_interval)) {
             const unsigned char *picture = card_assets ? card.frame : waiting_frame;
@@ -2747,6 +2744,8 @@ static void connection_tick(void)
                 picture = waiting_frame + waiting_pos + 4;
             }
             if (!send_video(picture, picture_size)) {
+                if (card_assets)
+                    card.size = 0; /* Each queued card consumes one completed render. */
                 if (waiting_clip)
                     waiting_pos += 4 + picture_size;
                 if (!waiting_last) {

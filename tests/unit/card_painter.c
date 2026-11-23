@@ -124,12 +124,23 @@ int main(void)
     assert(failure_message(&code) && code == 900);
     const char *states[] = {"empty",     "idle",       "start", "dial",    "channel",
                             "negotiate", "wifi",       "image", "usb",     "wired",
-                            "first",     "wifi_retry", "pair",  "failure", "silent"};
+                            "first",     "wifi_retry", "pair",  "failure", "silent",
+                            "incoming", "geometry", "receiver", "missing", "unknown"};
     for (unsigned i = 0; i < sizeof states / sizeof states[0]; i++) {
         struct report r = {.beat = 100, .index = 2, .total = 2, .due = 112, .code = 201};
         strcpy(r.name, "Bardzo długa nazwa urządzenia z polskimi znakami i emoji 📱");
         strcpy(r.profile, "IAP2");
         strcpy(r.state, states[i]);
+        const unsigned deadlines[] = {0, 99, 112};
+        for (unsigned j = 0; j < sizeof deadlines / sizeof deadlines[0]; j++) {
+            r.due = deadlines[j];
+            fixture();
+            draw_status(&r, 100, "waiting");
+            memcpy(before, canvas, sizeof canvas);
+            memset(canvas, 24, sizeof canvas);
+            draw_status(&r, 101, "waiting");
+            differences(16, 220, 436, 360);
+        }
         for (unsigned now = 100; now <= 133; now++) {
             memset(canvas, 24, sizeof canvas);
             fixture();
@@ -152,6 +163,18 @@ int main(void)
     memset(canvas, 24, sizeof canvas);
     draw_status(&r, 101, "waiting");
     differences(16, 265, 434, 320);
+    /* Every fresh error without a retry deadline must still change visibly. */
+    strcpy(r.state, "failure");
+    r.due = 0;
+    for (unsigned i = 0; i < sizeof failures / sizeof failures[0]; i++) {
+        r.code = failures[i].code;
+        fixture();
+        draw_status(&r, 100, "waiting");
+        memcpy(before, canvas, sizeof canvas);
+        memset(canvas, 24, sizeof canvas);
+        draw_status(&r, 101, "waiting");
+        differences(16, 288, 436, 360);
+    }
     /* Staleness uses the report timestamp. Rendering time does not refresh it. */
     fixture();
     draw_status(&r, 131, "waiting");

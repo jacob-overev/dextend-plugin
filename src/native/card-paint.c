@@ -323,11 +323,12 @@ static void draw_status(struct report *r, unsigned now, const char *focus)
                     : r->code == 104 || r->code == 105 ? "Sprawdzenie radia za"
                     : r->code == 303                   ? "Ponowny start najwcześniej za"
                                                        : "Kolejna próba najwcześniej za";
-        else if (r->code == 102) {
-            hint = "Otwórz parowanie ponownie.";
+        else {
+            hint = r->code == 101 ? "Liczba urządzeń nieznana."
+                 : r->code == 102 ? "Otwórz parowanie ponownie."
+                                  : "Czekam na dalsze informacje.";
             spin = 1;
-        } else if (r->code == 101)
-            hint = "Liczba urządzeń nieznana.";
+        }
     } else if (!strcmp(state, "geometry") || !strcmp(state, "receiver")) {
         phase = !strcmp(state, "geometry") ? "Zmieniam ustawienia obrazu." : "Czekam na odbiornik.";
         if (r->due)

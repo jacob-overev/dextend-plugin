@@ -133,14 +133,16 @@ def verify():
         time.sleep(1.05)
         second = subprocess.check_output(args)
         assert first != second and second != REFERENCE and len(decode(second)) == FRAME
-        # A stable error state isolates the revision change under the QR.
+        # Apart from the rotating ring, only the metadata panel may change.
         (work / "card-revision").unlink()
         (work / "card-state").write_text(f"{start} failure NONE 0 0 0 101\n\n")
         plain = subprocess.check_output(args + ["--yuv"])
         (work / "card-revision").write_text("YMA0-WN16-0003-PREPRODUCTION-LONG")
         expanded = subprocess.check_output(args + ["--yuv"])
         delta = [i for i, (a, b) in enumerate(zip(plain, expanded)) if a != b]
-        assert delta and all(444 <= i % W < 624 and 206 <= i // W < H for i in delta)
+        panel_delta = [i for i in delta if i % W >= 444]
+        assert panel_delta and all(i % W < 624 and 206 <= i // W < H for i in panel_delta)
+        assert all(i % W >= 444 or 296 <= i // W <= 309 for i in delta)
         assert len(decode(subprocess.check_output(args))) == FRAME
         for broken in (
             f"{start + 3600} dial AAP 0 1 1 0\nTelefon\n".encode(),
