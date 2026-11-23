@@ -1,6 +1,6 @@
-# Dynamiczna plansza Yamahy w 1.11-beta
+# Dynamiczna plansza Yamahy w 1.12-beta
 
-Implementacja bazuje na 1.9-beta (`bf70bf5`). Motocykl otrzymuje przez usługę wideo SDL pełną klatkę H.264. Napisy, licznik i kółko powstają na donglu. QR, nagłówek oraz zdjęcie pochodzą z dotychczasowej planszy. Od buildu 010 już pierwszy obraz zawiera bieżący stan i metadane. Paczka przechowuje 18 968 B wspólnej górnej części obrazu w pliku `card-top.bin`.
+Wersja 1.12-beta rozwija planszę z 1.11-beta. Licznik motocykla otrzymuje pełną klatkę H.264 przez usługę wideo SDL. W górnym pasie znajduje się nagłówek „Połączenie z telefonem”, logo i kod QR. Dongiel rysuje tytuł stanu, instrukcje, czas i dane adaptera w dolnym pasie przed każdą wysyłką. Paczka przechowuje 18 086 B górnej części obrazu w pliku `card-top.bin`. [Zasób obrazu i parametry kompilacji](build.pl.md)
 
 ## Od decyzji nadzorcy do obrazu
 
@@ -15,16 +15,18 @@ Renderer uruchamiany jest w normalnym trybie automatycznego wyboru CarPlay i And
 
 | Sytuacja | Zachowanie |
 | --- | --- |
-| Poprawnie odczytana pusta lista | „Brak sparowanych urządzeń”, instrukcja wyboru adaptera w telefonie i kółko. Błąd odczytu listy ma osobny kod DX-101. |
-| Oczekiwanie na urządzenie, profil, Wi-Fi lub odbiornik | Nazwa, jeśli znana, poniżej platforma. Sekundy pojawiają się, gdy nadzorca ma konkretny termin. Po jego upływie kółko wskazuje oczekiwanie na decyzję. |
-| Kolejka, okno parowania lub ponowienie | Pozycja „Urządzenie i z n” dotyczy celu kolejki. Okno parowania ma własny termin. Przy ponowieniu pokazujemy najwcześniejszy dopuszczalny czas. Przychodzący telefon może przerwać oczekiwanie wcześniej. |
-| Pełny obieg bez odpowiedzi | Potwierdzony brak odpowiedzi i liczba sprawdzonych urządzeń. Zasięg fizyczny telefonów jest nieznany. |
-| Potwierdzony błąd | Kod DX i opis. Kółko towarzyszy oczekiwaniu na kolejny stan lub działanie użytkownika. Odliczanie pojawia się po zgłoszeniu terminu przez nadzorcę. Kody DX-2xx opisują próby połączenia, DX-3xx odbiornik, DX-4xx obraz, DX-5xx komunikację z CCU. Szczegóły nierozpoznanej porażki trafiają do diagnostyki pod DX-900. |
-| Brak raportu lub raport starszy niż 30 s | „Brak danych o ostatnim połączeniu”, bez animacji. Starszy poprawny raport pokazuje swój wiek. Przy braku wiarygodnego raportu plansza podaje czas pracy adaptera. Próg 30 s jest ustawieniem kandydata i wymaga pomiaru na donglu. |
-| Projekcja, oddanie obrazu przez Android Auto, rozłączenie | Mapa zastępuje planszę. Przy oddaniu obrazu mostek może pokazać wskazówkę o powrocie do Android Auto. Po rozłączeniu nowa sesja zaczyna od aktualnie wyrenderowanej planszy. |
-| Utrata komunikacji z motocyklem | Błąd jest dostępny w diagnostyce dongla. Dopiero odzyskany tor wideo może wyświetlić nowy komunikat. Podczas fizycznego restartu dongiel przestaje nadawać. |
+| Pierwsze użycie lub dodawanie telefonu | „Dodaj pierwszy telefon” przy pustej liście, „Dodaj telefon” po otwarciu okna w panelu. Plansza wskazuje ustawienia Bluetooth telefonu. Gdy kontroler potwierdzi nazwę Dextend, użytkownik widzi „Wybierz Dextend z listy”. Przy otwartym oknie widzi również, kiedy wróci automatyczne łączenie. |
+| Trwające łączenie | Kierowca widzi nazwę telefonu i potwierdzony etap, np. „Telefon odpowiedział przez Bluetooth” albo „Uruchamianie Android Auto”. Nierozpoznana platforma zajmuje zero wierszy. „Na tę próbę zostało 12 s.” oznacza limit bieżącej próby. |
+| Oczekiwanie między próbami | „Następna próba najwcześniej za 5 s.” oznacza minimalną przerwę. Gdy czas minie, plansza czeka na nową decyzję nadzorcy. Przy aktywnym celu pozycja „Telefon 1 z 2” odnosi się do zapisanej listy telefonów. |
+| Brak odpowiedzi zapisanych telefonów | „Telefony nie odpowiedziały”, liczba sprawdzonych telefonów oraz termin kolejnej próby lub wskazówka dotycząca Bluetooth. |
+| Potwierdzony błąd | Najpierw opis objawu, poniżej podpowiedź lub termin, w osobnym wierszu kod DX do zgłoszenia. „Bluetooth w adapterze jest niedostępny” wskazuje, którego urządzenia dotyczy problem. Brak odczytu zapisanych telefonów ma własny kod DX-101. Dla nierozpoznanego błędu numer to DX-900. |
+| Brak aktualnej informacji | Po ponad 30 s od ostatniego raportu plansza pokazuje wiek informacji. Przy braku wiarygodnego rekordu podaje czas pracy adaptera. Poprzedni telefon znika z opisu. |
+| Oczekiwanie na obraz i Android Auto w tle | Po rozpoczęciu projekcji mapa zastępuje planszę. Po oddaniu ekranu przez Android Auto plansza może podpowiedzieć powrót do aplikacji. Po wznowieniu pojawia się informacja o oczekiwaniu na obraz. Widoczność zależy od dostępności toru wideo motocykla. |
+| Utrata komunikacji z motocyklem | Błąd zapisuje się w diagnostyce. Wyświetlenie kolejnego komunikatu wymaga odzyskania obrazu. Podczas fizycznego restartu adapter przestaje nadawać. |
 
-Interfejs rozróżnia potwierdzoną pustą listę, brak odpowiedzi, odmowę lokalnej usługi Bluetooth i brak danych. Przejściowe czynności mogą zakończyć się między kolejnymi klatkami. Pytanie o zgodę po stronie telefonu i faktyczne narysowanie klatki na TFT wymagają oddzielnej obserwacji. Pod QR renderer rysuje etykiety, wartości i cienkie linie oddzielające wiersze. Rewizja sprzętu, firmware OEM i wersja Dextend pochodzą z adaptera. Wartość szersza od drugiej kolumny zajmuje osobny wiersz na pełną szerokość panelu. Przy braku miejsca końcówkę zastępuje wielokropek. Rewizja sprzętu jest opcjonalna. Nieczytelne dane OEM zastępuje kreska.
+Wiersz zakończony animowanym kółkiem pomija kropkę kończącą zdanie. Jeśli kółko przechodzi z opisu do podpowiedzi, interpunkcja w opisie wraca do formy podstawowej. Nazwy użytkownika, kody DX i identyfikatory wersji mają własne pola.
+
+Pod kodem QR widać pola „Wersja sprzętu”, „Program adaptera”, „Dextend” i „Strona WWW”. QR prowadzi do strony głównej projektu. Zbyt długa wartość przechodzi do osobnego wiersza. Gdy przekracza pełną szerokość pola, końcówkę zastępuje wielokropek. Brakujący identyfikator ma wartość „-”.
 
 ## Ograniczenia odbiornika i odzyskiwanie
 

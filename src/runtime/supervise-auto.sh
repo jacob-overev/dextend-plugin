@@ -338,8 +338,22 @@ finish_slot() {
     if [ "$mode" = aa-wireless ] || [ "$negotiating" = 1 ]; then select_mode carplay ''; fi
     clear_slot
 }
+# Read the advertised name without holding the phone control lock. Only the verified
+# default unlocks the named pairing instruction; other names need no further probes.
+card_read_radio_name() {
+    local_name=$(timeout 2 hciconfig hci0 name 2>/dev/null |
+        sed -n "s/^[[:space:]]*Name: '\(.*\)'[[:space:]]*$/\1/p")
+    case "$local_name" in
+        '') return ;;
+        Dextend) label=Dextend ;;
+        *) label=other ;;
+    esac
+    (umask 077; printf '%s\n' "$label" >card-bluetooth-name.new &&
+        mv -f card-bluetooth-name.new card-bluetooth-name)
+}
 allow_carplay pending
-rm -f card-state card-radio card-wired
+card_name_attempts=0 card_name_due=0
+rm -f card-state card-radio card-wired card-bluetooth-name
 while [ -f /etc/yamaha-sdl/enabled ]; do
     exec 8>&-
     sleep 1
@@ -355,6 +369,14 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     elif [ "$pid" != "$bt_pid" ]; then
         bt_pid=$pid
         next_listen=0
+        card_name_attempts=0 card_name_due=0
+        rm -f card-bluetooth-name
+    fi
+    if [ -n "${DEXTEND_CARD_DIR:-}" ] && [ -n "$pid" ] && [ "$card_name_attempts" -lt 5 ] &&
+        [ "$now" -ge "$card_name_due" ] && [ ! -f card-bluetooth-name ]; then
+        card_name_attempts=$((card_name_attempts + 1))
+        card_name_due=$((now + 3 * card_name_attempts))
+        card_read_radio_name &
     fi
     # Serialize Bluetooth control with explicit forgetting in the panel.
     exec 8>phone-control.lock

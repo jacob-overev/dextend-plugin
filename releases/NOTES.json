@@ -1,14 +1,14 @@
 {
   "pl": [
-    "Plansza na liczniku pokazuje aktualne urządzenie, platformę CarPlay lub Android Auto oraz etap połączenia. Przy pustej liście informuje, że adapter czeka na sparowanie telefonu.",
-    "Gdy znany jest termin, plansza odlicza sekundy. Przy oczekiwaniu bez terminu obraca się kółko. Błędy mają opis i kod DX, a przy braku raportów widać wiek informacji lub czas pracy adaptera.",
-    "Adapter renderuje każdą wysyłaną planszę od nowa, także po odłączeniu telefonu i wznowieniu transmisji. Pod kodem QR pokazuje odczytane dane sprzętu i oprogramowania.",
-    "Próby obejmowały emulator SDL Core i programy ARM. Nowa plansza czeka na potwierdzenie na fizycznym liczniku. Po aktualizacji może być konieczne ponowne ustawienie kolejności telefonów."
+    "Plansza podpowiada, gdzie otworzyć ustawienia Bluetooth i jak wybrać adapter. Podczas łączenia pokazuje, czy adapter czeka na telefon, uruchamia CarPlay lub Android Auto, czy czeka już na obraz.",
+    "Osobne komunikaty podają, ile czasu zostało na bieżącą próbę i kiedy adapter najwcześniej spróbuje ponownie. Kółko oczekiwania pojawia się tuż po tekście, bez końcowej kropki.",
+    "Po błędzie najpierw widać, co się stało. Poniżej pojawia się termin ponowienia lub podpowiedź, a w osobnym wierszu kod DX do zgłoszenia. Nieaktualne informacje o poprzednim telefonie ustępują komunikatowi o braku nowych danych.",
+    "Po aktualizacji zapisane telefony pozostają sparowane. Może być konieczne ponowne ustawienie ich kolejności w panelu Dextend."
   ],
   "en": [
-    "The motorcycle display shows the current device, CarPlay or Android Auto, and the connection stage. With no paired phones, it shows that the adapter is waiting for pairing.",
-    "A countdown shows the remaining time when a deadline is known. A rotating indicator shows waits without a deadline. Errors include a description and a DX code. When reports stop, the display shows their age or the adapter uptime.",
-    "The adapter renders each waiting picture afresh, including after phone disconnection and video recovery. The panel below the QR code shows the hardware and software information read from the adapter.",
-    "Testing covered SDL Core emulation and ARM binaries. The new screen still needs confirmation on a physical motorcycle display. You may need to set the phone priority order again after updating."
+    "The display explains where to open the Bluetooth settings on your phone and how to select the adapter. It shows when the adapter is waiting for the phone, starting CarPlay or Android Auto, or waiting for the picture.",
+    "Separate messages show how much time the current attempt has left and how soon the adapter can try again. A waiting indicator follows the text without a trailing period.",
+    "If a connection fails, the screen explains what happened, then shows the retry time or a next step. The DX support code appears on its own line. When status information stops arriving, details from the previous phone are cleared.",
+    "Paired phones are kept during the update. You may need to set their priority order again in the Dextend panel."
   ]
 }

@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from check_licenses import OWN_LICENSE, validate
 from package import BINS, package
 from service_package import render_panel_version
+from test_card_codec import upper_slices
 
 
 class LicensePackagingTests(unittest.TestCase):
@@ -121,7 +122,7 @@ class LicensePackagingTests(unittest.TestCase):
             self.assertNotIn("run_units.py", members)
             self.assertEqual(members["waiting-version"], b"fixture-version\n")
             self.assertNotIn("waiting.h264", members)
-            self.assertEqual(members["card-top.bin"], waiting.read_bytes()[:18968])
+            self.assertEqual(members["card-top.bin"], upper_slices(waiting.read_bytes()))
             self.assertTrue({"waiting-frame", "waiting-strip.bin", "waiting-font.bin"}.isdisjoint(members))
             self.assertEqual(
                 members["web/index.html"].count(b"data-plugin-version>fixture-version"), 2

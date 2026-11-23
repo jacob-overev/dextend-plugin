@@ -7,8 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
-ASSETS = Path(os.environ["CARD_TEST_ASSETS"])
-REFERENCE = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
+START_CODE = re.compile(rb"\x00\x00(?:\x00)?\x01")
 W, H = 640, 360
 FRAME = W * H * 3 // 2
 
@@ -43,12 +42,21 @@ def decode(stream):
 
 
 def units(stream):
-    return re.split(rb"\x00\x00(?:\x00)?\x01", stream)[1:]
+    return START_CODE.split(stream)[1:]
+
+
+def upper_slices(frame):
+    offsets = list(START_CODE.finditer(frame))
+    assert [frame[m.end()] & 31 for m in offsets] == [9, 7, 8, 6, 5, 5, 5, 5]
+    return frame[:offsets[6].start()]
 
 
 def verify():
-    reference_units = units(REFERENCE)
-    reference = decode(REFERENCE)
+    assets = Path(os.environ["CARD_TEST_ASSETS"])
+    fixture = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
+    top = upper_slices(fixture)
+    reference_units = units(fixture)
+    reference = decode(fixture)
     pictures, rasters = [], []
     cases = [
         (s, 0, "waiting", 0)
@@ -108,7 +116,7 @@ def verify():
     cases += [("dial", 0, "waiting", 90)]
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        (work / "card-top.bin").write_bytes(REFERENCE[:18968])
+        (work / "card-top.bin").write_bytes(top)
         (work / "waiting-version").write_bytes((Path(__file__).resolve().parents[1] / "VERSION").read_bytes())
         (work / "card-revision").write_text("CPC200-0123456789012")
         start = int(time.clock_gettime(time.CLOCK_BOOTTIME))
@@ -119,7 +127,7 @@ def verify():
             (work / "card-state").write_text(
                 f"{start - age} {state} {platform} {deadline} 2 8 {code}\n{name}\n"
             )
-            args = [ASSETS / "card-paint", ASSETS, work, focus]
+            args = [assets / "card-paint", assets, work, focus]
             au = subprocess.check_output(args)
             nal = units(au)
             assert [v[0] & 31 for v in nal] == [9, 7, 8, 6, 5, 5, 5, 5]
@@ -129,10 +137,10 @@ def verify():
             rasters.append(subprocess.check_output(args + ["--yuv"]))
         (work / "card-state").unlink()
         first = subprocess.check_output(args)
-        assert first != REFERENCE and len(decode(first)) == FRAME
+        assert first != fixture and len(decode(first)) == FRAME
         time.sleep(1.05)
         second = subprocess.check_output(args)
-        assert first != second and second != REFERENCE and len(decode(second)) == FRAME
+        assert first != second and second != fixture and len(decode(second)) == FRAME
         # Apart from the rotating ring, only the metadata panel may change.
         (work / "card-revision").unlink()
         (work / "card-state").write_text(f"{start} failure NONE 0 0 0 101\n\n")
@@ -152,9 +160,9 @@ def verify():
         ):
             (work / "card-state").write_bytes(broken)
             proc = subprocess.run(args, capture_output=True)
-            assert proc.returncode == 0 and len(decode(proc.stdout)) == FRAME and proc.stdout != REFERENCE
+            assert proc.returncode == 0 and len(decode(proc.stdout)) == FRAME and proc.stdout != fixture
         (work / "card-state").unlink()
-        for payload in (b"", REFERENCE[:18967], REFERENCE):
+        for payload in (b"", top[:-1], fixture):
             (work / "card-top.bin").write_bytes(payload)
             proc = subprocess.run(args, capture_output=True)
             assert proc.returncode and not proc.stdout

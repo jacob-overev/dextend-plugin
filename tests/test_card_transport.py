@@ -11,6 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from test_recovery import Rig, frame, read_frame, video, IDR, P, wait_for
 from test_live import packet
+from test_card_codec import upper_slices
 
 
 def receive(rig, version):
@@ -53,7 +54,8 @@ def run(pair):
     with tempfile.TemporaryDirectory() as root:
         path = Path(root)
         expected = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
-        (path / "card-top.bin").write_bytes(expected[:18968])
+        top = upper_slices(expected)
+        (path / "card-top.bin").write_bytes(top)
         # The real CCU supervisor owns this barrier until the accessory exists.
         (path / "ccu-preparing").touch()
         r = Rig(
@@ -83,7 +85,7 @@ def run(pair):
                         r.master,
                         frame(version, 0, 11, 254, 1, struct.pack(">I", ordinal)),
                     )
-                assert payload != expected and payload.startswith(expected[:18968])
+                assert payload != expected and payload.startswith(top)
                 if payload not in images:
                     images.append(payload)
                     if len(images) == 2:
@@ -207,7 +209,7 @@ def reject_incomplete_first_render():
         path = Path(tmp)
         assets = Path(os.environ["CARD_TEST_ASSETS"])
         reference = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
-        (path / "card-top.bin").write_bytes(reference[:18968])
+        (path / "card-top.bin").write_bytes(upper_slices(reference))
         (path / "ccu-preparing").touch()
         for name in ("card.yuv", "card.font"):
             (path / name).symlink_to(assets / name)
@@ -249,7 +251,8 @@ def stall(version):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
         expected = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
-        (path / "card-top.bin").write_bytes(expected[:18968])
+        top = upper_slices(expected)
+        (path / "card-top.bin").write_bytes(top)
         (path / "ccu-preparing").touch()
         r = Rig(
             tmp,
@@ -294,7 +297,7 @@ def stall(version):
             recovered = set()
             while time.monotonic() < deadline:
                 picture = receive(r, version)
-                assert picture != expected and picture.startswith(expected[:18968])
+                assert picture != expected and picture.startswith(top)
                 recovered.add(picture)
                 credit += 1
                 if version < 5:

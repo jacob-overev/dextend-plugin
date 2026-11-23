@@ -33,37 +33,81 @@ static void save_value(const char *path, const char *bytes, size_t n)
     assert(f && fwrite(bytes, 1, n, f) == n && !fclose(f));
 }
 
+static void assert_ring_replaces_period(struct report *r, const char *caption, int y)
+{
+    /* Only the terminal period has visible ink with this test font. */
+    memset(canvas, 24, sizeof canvas);
+    line(16, y, 420, 1, caption, 0);
+    unsigned char *period = memchr(canvas + y * W, 235, 420);
+    assert(period);
+    int x = (int)(period - (canvas + y * W));
+    memset(canvas, 24, sizeof canvas);
+    circle(x + 9, y + 11, 100);
+    memcpy(before, canvas, sizeof canvas);
+    memset(canvas, 24, sizeof canvas);
+    draw_status(r, 100, "waiting");
+    assert(!memcmp(canvas + y * W, before + y * W, 21 * W));
+}
+
 static void test_spinner_punctuation(void)
 {
-    struct report r = {.beat = 100, .due = 112, .state = "geometry"};
-    const int phase_y = 271, hint_y = phase_y + 21;
     fixture();
-    /* Give only the period ink, so the test can locate it without fixing the wording. */
     memset(atlas[1], 0, sizeof atlas[1]);
     for (unsigned i = 0; i < COUNT; i++)
         atlas[1][i][0] = 5;
     atlas[1]['.' - ' '][1] = 0xf0;
-    draw_status(&r, 100, "waiting");
-    unsigned char *period = memchr(canvas + phase_y * W, 235, 420);
-    assert(period);
-    int period_x = (int)(period - (canvas + phase_y * W));
 
-    /* With no deadline the phase ends in a ring where the period used to start. */
-    r.due = 0;
+    struct report r = {.beat = 100, .state = "image"};
+    assert_ring_replaces_period(&r, "Czekam na obraz z telefonu.", 271);
+    strcpy(r.state, "failure");
+    r.code = 101;
+    assert_ring_replaces_period(&r, "Jeśli problem wraca, podaj kod w zgłoszeniu.", 292);
+    assert(memchr(canvas + 271 * W, 235, 420));  /* The preceding sentence keeps its period. */
+    r.due = 105;
     memset(canvas, 24, sizeof canvas);
     draw_status(&r, 100, "waiting");
-    memcpy(before, canvas, sizeof canvas);
-    memset(canvas, 24, sizeof canvas);
-    circle(period_x + 9, phase_y + 11, 100);
-    assert(!memcmp(canvas + phase_y * W, before + phase_y * W, 21 * W));
+    assert(memchr(canvas + 292 * W, 235, 420));  /* Scheduled retry, no ring. */
+}
 
-    /* An expired deadline moves the ring to the hint and restores the phase period. */
-    r.due = 99;
-    memset(canvas, 24, sizeof canvas);
-    draw_status(&r, 100, "waiting");
-    assert(*period == 235);
-    assert(!memchr(canvas + hint_y * W, 235, 420));
-    assert(memcmp(canvas + hint_y * W, before + hint_y * W, 21 * W));
+static void test_status_messages(void)
+{
+    struct report r = {.beat = 100, .index = 1, .total = 2, .due = 112,
+                       .state = "negotiate", .profile = "AAP", .name = "Pixel 8"};
+    struct card_text s;
+    describe_status(&s, &r, 100, "waiting");
+    assert(!strcmp(s.phase, "Uruchamianie Android Auto.") &&
+           !strcmp(s.hint, "Na tę próbę zostało 12 s.") && !*s.platform && !s.spin);
+
+    strcpy(r.state, "failure");
+    r.code = 202;
+    describe_status(&s, &r, 100, "waiting");
+    assert(!strcmp(s.title, "Pixel 8") && !strcmp(s.platform, "Android Auto"));
+    assert(!strcmp(s.phase, "Telefon zaczął się łączyć, ale minął czas próby."));
+    assert(!strcmp(s.hint, "Następna próba najwcześniej za 12 s.") &&
+           !strcmp(s.position, "Kod DX-202") && !s.spin);
+    describe_status(&s, &r, 113, "waiting");
+    assert(!strcmp(s.hint, "Czekam na następną próbę.") && s.spin);
+
+    r.code = 777;
+    describe_status(&s, &r, 100, "waiting");
+    assert(!strcmp(s.position, "Kod DX-900"));
+    describe_status(&s, &r, 131, "waiting");
+    assert(!strcmp(s.title, "Brak nowych informacji") && !*s.platform && !*s.position);
+
+    strcpy(r.state, "unrecognized");
+    describe_status(&s, &r, 100, "waiting");
+    assert(!strcmp(s.title, "Stan połączenia nieznany") && !*s.platform);
+
+    strcpy(r.state, "pair");
+    save_value("card-bluetooth-name", "Dextend\n", 8);
+    describe_status(&s, &r, 100, "waiting");
+    assert(!strcmp(s.title, "Dodaj telefon") && !*s.platform);
+    assert(!strcmp(s.phase, "Otwórz ustawienia Bluetooth w telefonie.") &&
+           !strcmp(s.hint, "Wybierz Dextend z listy.") &&
+           !strcmp(s.position, "Automatyczne łączenie wróci za 12 s."));
+    unlink("card-bluetooth-name");
+    describe_status(&s, &r, 100, "waiting");
+    assert(!strcmp(s.hint, "Wybierz nazwę adaptera z listy."));
 }
 
 static void test_metadata_panel(void)
@@ -91,8 +135,11 @@ static void test_metadata_panel(void)
     for (unsigned i = 0; i < COUNT; i++)
         atlas[META_FACE][i][0] = 6;
     draw_metadata("firmware");
-    differences(META_LEFT, 208, META_RIGHT, 360);
-    assert(canvas[230 * W + META_LEFT] == 47);
+    /* With the new labels the website value occupies its own line. */
+    int top = 284 - (4 * 27 + 13) / 2;
+    differences(META_LEFT, top, META_RIGHT, 360);
+    for (int i = 0; i < 4; i++)
+        assert(canvas[(top + 27 * i) * W + META_LEFT] == 47);
     save_value("firmware", wide, sizeof wide - 1);
     save_value("card-revision", wide, sizeof wide - 1);
     save_value("waiting-version", wide, sizeof wide - 1);
@@ -100,8 +147,8 @@ static void test_metadata_panel(void)
     assert(strlen(value) == META_VALUE - 1);
     memcpy(canvas, before, sizeof canvas);
     draw_metadata("firmware");
-    differences(META_LEFT, 208, META_RIGHT, 360);
-    int top = 284 - (4 * 27 + 3 * 13) / 2;
+    top = 284 - 4 * 40 / 2;
+    differences(META_LEFT, top, META_RIGHT, 360);
     for (int i = 0; i < 4; i++)
         assert(canvas[(top + 40 * i) * W + META_LEFT] == 47);
     unlink("firmware");
@@ -217,6 +264,7 @@ int main(void)
     draw_status(&r, 131, "waiting");
     assert(!memcmp(canvas, before, sizeof canvas));
     test_spinner_punctuation();
+    test_status_messages();
     puts(
         "card painter: character coverage, error codes, clipping, countdown, ring and stale state");
 }

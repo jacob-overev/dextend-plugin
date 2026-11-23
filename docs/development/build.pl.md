@@ -149,7 +149,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-Narzędzie sprawdza plik wzorcowy z próby na fizycznej Yamasze i zapisuje w pakiecie jego pierwsze 18 968 bajtów jako `card-top.bin`. Ten fragment zawiera parametry kodowania i górę planszy. Dongiel koduje stan i metadane w dwóch dolnych wycinkach każdej klatki, również przy otwarciu usługi wideo. [Zasady renderowania i odzyskiwania](plansza-dynamiczna.pl.md)
+Narzędzie sprawdza sumę wzorcowej klatki 1.12-beta i pakuje jej pierwsze 18 086 bajtów jako `card-top.bin`. Plik zawiera nagłówki H.264 i dwa górne wycinki z tytułem „Połączenie z telefonem”. Grafikę zakodowano tą samą recepturą, która odtwarza bajtowo wzorzec poprzedniego wydania. Nagłówki kodeka, pozycje wycinków i kod QR odpowiadają poprzedniej wersji. Odbiór nowego obrazu na fizycznej Yamasze wymaga próby. Dongiel koduje stan i metadane w dwóch dolnych wycinkach każdej klatki, również przy otwarciu usługi wideo. [Zasady renderowania i odzyskiwania](plansza-dynamiczna.pl.md)
 
 Paczka zawiera runtime LZMA, koordynator i hook startowy. Pakowanie nie
 nadpisuje katalogu wynikowego i nie wykonuje zapisu flash ani instalacji.

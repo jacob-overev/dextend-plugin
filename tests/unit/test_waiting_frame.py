@@ -30,7 +30,7 @@ class PackagedCardTests(HostCase):
                 self.assertEqual((output / "waiting-version").read_text(), version + "\n")
                 card = (output / "waiting.h264").read_bytes()
                 self.assertEqual(hashlib.sha256(card).hexdigest(),
-                                 "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd")
+                                 "2a4f4330701ccf0a7ad155f4445d4c0de3a2dcfab229d3879c155e8732501b05")
 
     def test_boot_uses_renderer_even_with_legacy_static_override(self):
         run_dir = self.root / "tmp/yamaha-sdl"

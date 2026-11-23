@@ -59,7 +59,7 @@ def package(userspace, module, waiting, output, version=None):
         raise ValueError("Unexpected waiting frame")
     # The first six NALs contain codec parameters, branding and QR. The last
     # two contain the archived status and must never reach the installed IMG.
-    boundary = 18968
+    boundary = 18086
     if reference[boundary:boundary+4] != b"\x00\x00\x01\x65":
         raise ValueError("Unexpected third IDR slice boundary")
     members["card-top.bin"] = reference[:boundary]

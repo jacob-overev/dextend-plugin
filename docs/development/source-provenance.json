@@ -99,13 +99,13 @@
       "path": "src/assets/waiting.png",
       "origin": "Approved layout based on dongle-sdl/assets/waiting-screen.jpg at 5cfcab1",
       "import_sha256": "a5a318df90f02ed51f1841869dd840e723341322d8560dd88e74635cbc61f67d",
-      "current_sha256": "f832e1ae8666ab551279dd0f7139e31005b2fe4bcd4e42a9cd212bf7e29575e0"
+      "current_sha256": "79f09267dded32190a5c97c2de2d57c4cf89be156da170cf92a7571842bb4593"
     },
     {
       "path": "tools/build-waiting.py",
       "origin": "dongle-sdl/commercial/build-distribution-waiting.py",
       "import_sha256": "16ddbe19f9418c5f8b6601fab4dca0fefd629ee9e20bf15a4ba0bcab433e5ef4",
-      "current_sha256": "b85d771074a9132265c2e04e88c11fbcab257e744f1a389c4272cab845fbe92d"
+      "current_sha256": "0f175b47fd090aa6313e7f14e575e40e526a2ac88e0bc294788d5896cf3920d2"
     },
     {
       "path": "licenses/Lato-OFL-1.1.txt",
@@ -213,7 +213,7 @@
       "path": "src/assets/waiting.h264",
       "origin": "0.33-alpha Yamaha-verified waiting-2025.10.15.1127.h264",
       "import_sha256": "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd",
-      "current_sha256": "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd"
+      "current_sha256": "2a4f4330701ccf0a7ad155f4445d4c0de3a2dcfab229d3879c155e8732501b05"
     }
   ]
 }

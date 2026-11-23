@@ -96,7 +96,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-Packaging checks the reference frame tested on Yamaha hardware and stores its first 18,968 bytes as `card-top.bin`. This asset contains the codec headers and the top of the card. The adapter encodes the current status and metadata into the two lower slices of every picture, including the first one.
+Packaging checks the 1.12-beta reference frame and stores its first 18,086 bytes as `card-top.bin`. This asset contains the H.264 headers and the two upper slices with the Polish title “Połączenie z telefonem”. The same encoding recipe reproduces the previous release fixture byte for byte. The new frame preserves the codec headers, slice positions and QR code. The new artwork still needs a physical display test. The adapter encodes the current status and metadata into the two lower slices of every picture, including the first one.
 
 The package contains the LZMA runtime, coordinator and startup hook. Packaging refuses to overwrite the output directory and does not write flash or install the plugin. The [USB installation guide](../installation.md) covers installation on the adapter.
 
