@@ -64,13 +64,13 @@ publish_card() {
     case "$state" in
         dial|incoming|channel|wifi|wifi_retry|negotiate) sys=$service ;;
         image) if [ -n "${usb:-}" ]; then
-                     name="Telefon przez USB" idx=0
+                     name="Smartfon przez USB" idx=0
                      case "$usb" in carplay) sys=IAP2 ;; *) sys=AAP ;; esac
                  elif [ -n "$service" ]; then sys=$service; fi ;;
         usb|wired) name= idx=0
              case "$usb" in carplay) sys=IAP2 ;; *) sys=AAP ;; esac ;;
         failure) if [ "$code" -lt 110 ]; then name= idx=0 sys=NONE
-                 elif [ "$code" = 303 ]; then name="Telefon przez USB" idx=0 sys=IAP2; fi ;;
+                 elif [ "$code" = 303 ]; then name="Smartfon przez USB" idx=0 sys=IAP2; fi ;;
         *) name= idx=0 sys=NONE ;;
     esac
     read -r beat rest </proc/uptime || return 0

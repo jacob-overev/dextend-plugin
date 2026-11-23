@@ -120,8 +120,8 @@ struct failure {
     const char *message;
 };
 static const struct failure failures[] = {
-    {101, "Adapter nie może odczytać listy telefonów."},
-    {102, "Nie udało się włączyć dodawania telefonu."},
+    {101, "Adapter nie może odczytać listy smartfonów."},
+    {102, "Nie udało się włączyć dodawania smartfona."},
     {103, "Adapter nie może przyjąć połączenia Bluetooth."},
     {104, "Bluetooth w adapterze jest niedostępny."},
     {105, "Wi-Fi w adapterze jest niedostępne."},
@@ -130,16 +130,16 @@ static const struct failure failures[] = {
     {112, "Adapter nie rozpoczął łączenia przez Bluetooth."},
     {113, "Adapter nie rozpoczął łączenia przez Bluetooth."},
     {200, "Minął czas na połączenie."},
-    {201, "Minął czas oczekiwania na połączenie z telefonem."},
-    {202, "Telefon zaczął się łączyć, ale minął czas próby."},
+    {201, "Minął czas oczekiwania na połączenie ze smartfonem."},
+    {202, "Smartfon zaczął się łączyć, ale minął czas próby."},
     {210, "Przerwano uruchamianie CarPlay."},
     {211, "CarPlay nie połączył się przez Wi-Fi na czas."},
     {212, "Przerwano łączenie CarPlay przez Bluetooth."},
-    {301, "Adapter przestał łączyć się z telefonem."},
-    {302, "Adapter nie dokończył łączenia z telefonem."},
+    {301, "Adapter przestał łączyć się ze smartfonem."},
+    {302, "Adapter nie dokończył łączenia ze smartfonem."},
     {303, "Nie udało się uruchomić CarPlay przez USB."},
-    {401, "Nie udało się wyświetlić obrazu z telefonu."},
-    {402, "Obraz z telefonu przestał docierać."},
+    {401, "Nie udało się wyświetlić obrazu ze smartfona."},
+    {402, "Obraz ze smartfona przestał docierać."},
     {403, "Adapter nie obsługuje tego formatu obrazu."},
     {501, "Brak odpowiedzi z ekranu motocykla."},
     {502, "Brak odpowiedzi z ekranu motocykla."},
@@ -262,7 +262,7 @@ static void status_timer(struct card_text *s, unsigned due, unsigned now, const 
 static void describe_status(struct card_text *s, const struct report *r, unsigned now,
                             const char *focus)
 {
-    const char *phone = *r->name ? r->name : "Telefon";
+    const char *phone = *r->name ? r->name : "Smartfon";
     const char *platform = !strcmp(r->profile, "IAP2") ? "CarPlay"
                            : !strcmp(r->profile, "AAP") ? "Android Auto"
                                                         : "";
@@ -273,11 +273,11 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
     int missing = !strcmp(r->state, "missing") || r->beat > now;
     const char *state = missing ? "" : r->state;
     int fresh = !missing && now - r->beat <= 30;
-    *s = (struct card_text){.title = "Telefon", .platform = "", .phase = "", .hint = ""};
+    *s = (struct card_text){.title = "Smartfon", .platform = "", .phase = "", .hint = ""};
     if (!strcmp(focus, "verify") || !strcmp(focus, "image") || !strcmp(focus, "resume") || !strcmp(focus, "background")) {
         /* Focus is confirmed by the bridge. A previous attempt may belong to another phone. */
         if (fresh && (!strcmp(state, "image") || !strcmp(state, "usb"))) {
-            s->title = !strcmp(state, "usb") ? "Telefon przez USB" : phone;
+            s->title = !strcmp(state, "usb") ? "Smartfon przez USB" : phone;
             s->platform = platform;
         }
         if (!strcmp(focus, "background")) {
@@ -289,7 +289,7 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
                 s->platform = "";
                 s->phase = "Czekam na obraz z Android Auto.";
             } else {
-                s->phase = !strcmp(focus, "verify") ? "Sprawdzam obraz z telefonu." : "Czekam na obraz z telefonu.";
+                s->phase = !strcmp(focus, "verify") ? "Sprawdzam obraz ze smartfona." : "Czekam na obraz ze smartfona.";
             }
             s->spin = 1;
         }
@@ -300,15 +300,15 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
         s->hint = s->countdown;
     } else if (!strcmp(state, "empty") || !strcmp(state, "pair")) {
         int pair = !strcmp(state, "pair");
-        s->title = pair ? "Dodaj telefon" : "Dodaj pierwszy telefon";
+        s->title = pair ? "Dodaj smartfon" : "Dodaj pierwszy smartfon";
         if (pair && r->due && r->due <= now) {
-            s->title = "Dodawanie telefonu";
-            s->hint = "Czas na dodawanie telefonu minął.";
+            s->title = "Dodawanie smartfona";
+            s->hint = "Czas na dodawanie smartfona minął.";
             s->spin = 1;
         } else {
             char bluetooth_name[META_VALUE];
             read_metadata("card-bluetooth-name", bluetooth_name);
-            s->phase = "Otwórz ustawienia Bluetooth w telefonie.";
+            s->phase = "Otwórz ustawienia Bluetooth w smartfonie.";
             s->hint = !strcmp(bluetooth_name, "Dextend") ? "Wybierz Dextend z listy."
                                                          : "Wybierz nazwę adaptera z listy.";
             if (pair && r->due)
@@ -322,28 +322,28 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
         s->title = phone;
         s->platform = platform;
         if (!strcmp(state, "dial"))
-            s->phase = "Adapter czeka na odpowiedź telefonu.";
+            s->phase = "Adapter czeka na odpowiedź smartfona.";
         else if (!strcmp(state, "incoming"))
-            s->phase = "Telefon próbuje się połączyć.";
+            s->phase = "Smartfon próbuje się połączyć.";
         else if (!strcmp(state, "channel"))
-            s->phase = "Telefon odpowiedział przez Bluetooth.";
+            s->phase = "Smartfon odpowiedział przez Bluetooth.";
         else if (!strcmp(state, "wifi")) {
             s->phase = "Łączenie CarPlay przez Wi-Fi.";
             s->platform = "";
         } else {
             s->phase = !strcmp(r->profile, "IAP2") ? "Uruchamianie CarPlay."
                        : !strcmp(r->profile, "AAP") ? "Uruchamianie Android Auto."
-                                                    : "Trwa łączenie z telefonem.";
+                                                    : "Trwa łączenie ze smartfonem.";
             s->platform = "";
         }
         status_timer(s, r->due, now, limit, wait_result);
         if (r->index > 0 && r->index <= r->total)
-            snprintf(s->position, sizeof s->position, "Telefon %d z %d", r->index, r->total);
+            snprintf(s->position, sizeof s->position, "Smartfon %d z %d", r->index, r->total);
     } else if (!strcmp(state, "first")) {
         s->title = "Pierwsza próba połączenia";
         status_timer(s, r->due, now, "Pierwsza próba najwcześniej za", wait_retry);
     } else if (!strcmp(state, "wired")) {
-        s->title = "Telefon przez USB";
+        s->title = "Smartfon przez USB";
         s->phase = "Uruchamianie CarPlay przez USB.";
         status_timer(s, r->due, now, limit, wait_result);
     } else if (!strcmp(state, "wifi_retry")) {
@@ -362,7 +362,7 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
         }
         snprintf(s->position, sizeof s->position, "Kod DX-%03u", code);
         if (!r->due) {
-            s->hint = code == 102 ? "W panelu Dextend wybierz ponownie Dodaj telefon."
+            s->hint = code == 102 ? "W panelu Dextend wybierz ponownie Dodaj smartfon."
                                   : "Jeśli problem wraca, podaj kod w zgłoszeniu.";
             s->spin = 1;
         } else if (code == 104 || code == 105) {
@@ -374,29 +374,29 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
                          wait_retry);
         }
     } else if (!strcmp(state, "silent")) {
-        s->title = "Telefony nie odpowiedziały";
+        s->title = "Smartfony nie odpowiedziały";
         if (r->total > 0)
-            snprintf(s->position, sizeof s->position, "Sprawdzone telefony: %d", r->total);
+            snprintf(s->position, sizeof s->position, "Sprawdzone smartfony: %d", r->total);
         if (r->due)
             status_timer(s, r->due, now, retry, wait_retry);
         else {
-            s->hint = "Sprawdź, czy Bluetooth w telefonie jest włączony.";
+            s->hint = "Sprawdź, czy Bluetooth w smartfonie jest włączony.";
             s->spin = 1;
         }
     } else if (!strcmp(state, "geometry") || !strcmp(state, "receiver")) {
         s->title = !strcmp(state, "geometry") ? "Zmiana ustawień obrazu" : "Przerwa w łączeniu";
         status_timer(s, r->due, now, retry, wait_retry);
     } else if (!strcmp(state, "image") || !strcmp(state, "usb")) {
-        s->title = !strcmp(state, "usb") ? "Telefon przez USB" : phone;
+        s->title = !strcmp(state, "usb") ? "Smartfon przez USB" : phone;
         s->platform = platform;
-        s->phase = "Czekam na obraz z telefonu.";
+        s->phase = "Czekam na obraz ze smartfona.";
         s->spin = 1;
     } else if (!strcmp(state, "idle")) {
-        s->title = "Połącz telefon";
+        s->title = "Połącz smartfon";
         s->phase = "W ustawieniach Bluetooth wybierz swój adapter.";
         s->spin = 1;
         if (r->total > 0)
-            snprintf(s->position, sizeof s->position, "Zapisane telefony: %d", r->total);
+            snprintf(s->position, sizeof s->position, "Zapisane smartfony: %d", r->total);
     } else if (!strcmp(state, "start")) {
         s->title = "Przygotowanie połączenia";
         s->spin = 1;
@@ -415,10 +415,10 @@ static void draw_status(const struct report *r, unsigned now, const char *focus)
     int comparison = digits && strlen(digits) == 6 && strspn(digits, "0123456789") == 6 &&
                      !strcmp(focus, "waiting") && strcmp(r->state, "usb") && strcmp(r->state, "wired");
     if (comparison) {
-        s.title = !strcmp(r->state, "empty") ? "Dodaj pierwszy telefon" : "Dodaj telefon";
+        s.title = !strcmp(r->state, "empty") ? "Dodaj pierwszy smartfon" : "Dodaj smartfon";
         s.platform = "";
         s.phase = digits;
-        s.hint = "Jeśli kod się zgadza, potwierdź na telefonie.";
+        s.hint = "Jeśli kod się zgadza, potwierdź na smartfonie.";
         s.spin = 1;
         if (strncmp(s.position, "Automatyczne", 12)) s.position[0] = 0;
     }
@@ -466,7 +466,7 @@ int main(int argc, char **argv)
     int result = encode_card();
     if (result < 0 && read_assets(argv[1])) {
         /* Abbreviate the expensive device title before sacrificing live status. */
-        strcpy(report.name, "Telefon");
+        strcpy(report.name, "Smartfon");
         draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
         draw_metadata("/etc/software_version");
         result = encode_card();

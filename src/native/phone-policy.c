@@ -555,7 +555,7 @@ static int aa_test(const char *token, const char *data, size_t n)
             if (n != 3 || data[0] != '"' || data[2] != '"' || !memchr("abd", data[1], 3))
                 return fail(400, "Nieprawidłowa plansza testowa.");
             if (ready)
-                return fail(409, "Rozłącz projekcję telefonu, aby uruchomić próbę.");
+                return fail(409, "Rozłącz projekcję smartfona, aby uruchomić próbę.");
             selected = data[1];
             char tmp[544];
             snprintf(tmp, sizeof(tmp), "%s.XXXXXX", file);
@@ -697,7 +697,7 @@ int main(int argc, char **argv)
         if (!video && !pairing && !registry_ready)
             return fail(503, "Rejestr parowań Bluetooth jest niedostępny.");
         if (!video && !forgetting && !pairing && parse(data, n, 1))
-            return fail(400, "Nieprawidłowa kolejność telefonów.");
+            return fail(400, "Nieprawidłowa kolejność smartfonów.");
         /* Serialize persistent writes with installation and OEM restoration. */
         char installer_lock[512];
         path(installer_lock, sizeof(installer_lock), "/tmp/dextend-usb-lock");
@@ -746,7 +746,7 @@ int main(int argc, char **argv)
             if (result == -2)
                 return fail(409, "Bluetooth jest zajęty. Spróbuj ponownie.");
             if (result)
-                return fail(503, "Nie udało się potwierdzić usunięcia telefonu. Odśwież listę.");
+                return fail(503, "Nie udało się potwierdzić usunięcia smartfona. Odśwież listę.");
             headers(200);
             puts("{\"forgotten\":true}");
             return 0;
@@ -785,7 +785,7 @@ int main(int argc, char **argv)
         fputs("{\"id\":", stdout);
         quote(p->id);
         fputs(",\"name\":", stdout);
-        quote(*p->name ? p->name : "Telefon bez nazwy");
+        quote(*p->name ? p->name : "Smartfon bez nazwy");
         fputs(",\"platform\":", stdout);
         quote(!strcmp(p->service, "AAP")    ? "android-auto"
               : !strcmp(p->service, "IAP2") ? "carplay"

@@ -58,7 +58,7 @@ static void test_spinner_punctuation(void)
     atlas[1]['.' - ' '][1] = 0xf0;
 
     struct report r = {.beat = 100, .state = "image"};
-    assert_ring_replaces_period(&r, "Czekam na obraz z telefonu.", 271);
+    assert_ring_replaces_period(&r, "Czekam na obraz ze smartfona.", 271);
     strcpy(r.state, "failure");
     r.code = 101;
     assert_ring_replaces_period(&r, "Jeśli problem wraca, podaj kod w zgłoszeniu.", 292);
@@ -82,7 +82,7 @@ static void test_status_messages(void)
     r.code = 202;
     describe_status(&s, &r, 100, "waiting");
     assert(!strcmp(s.title, "Pixel 8") && !strcmp(s.platform, "Android Auto"));
-    assert(!strcmp(s.phase, "Telefon zaczął się łączyć, ale minął czas próby."));
+    assert(!strcmp(s.phase, "Smartfon zaczął się łączyć, ale minął czas próby."));
     assert(!strcmp(s.hint, "Następna próba najwcześniej za 12 s.") &&
            !strcmp(s.position, "Kod DX-202") && !s.spin);
     describe_status(&s, &r, 113, "waiting");
@@ -101,8 +101,8 @@ static void test_status_messages(void)
     strcpy(r.state, "pair");
     save_value("card-bluetooth-name", "Dextend\n", 8);
     describe_status(&s, &r, 100, "waiting");
-    assert(!strcmp(s.title, "Dodaj telefon") && !*s.platform);
-    assert(!strcmp(s.phase, "Otwórz ustawienia Bluetooth w telefonie.") &&
+    assert(!strcmp(s.title, "Dodaj smartfon") && !*s.platform);
+    assert(!strcmp(s.phase, "Otwórz ustawienia Bluetooth w smartfonie.") &&
            !strcmp(s.hint, "Wybierz Dextend z listy.") &&
            !strcmp(s.position, "Automatyczne łączenie wróci za 12 s."));
     unlink("card-bluetooth-name");

@@ -1,5 +1,9 @@
 # Jak sprawdzić zmianę
 
+## 1.15-beta, build 202611230012
+
+Polskie napisy planszy i panelu używają słowa „smartfon”. Nagłówek „Połączenie ze smartfonem” wykorzystuje dotychczasowe tło i krój pisma. Renderer z podpisanego obrazu pokazał pełną instrukcję wraz z sześciocyfrowym kodem. W teście ze zdarzeniami Bluetooth na SDL 4 i 5 po anulowaniu wróciła instrukcja dodawania smartfona.
+
 ## 1.15-beta, build 202611230011
 
 Kod porównania pochodzi z bieżącego żądania HCI na hci0 po zgłoszeniu przez telefon możliwości wyświetlenia i potwierdzenia liczby. Fabryczny proces nadal obsługuje zgodę. Most przekazuje sześć cyfr bezpośrednio procesowi rysującemu dolną część planszy. Po zakończeniu parowania lub utracie łącza usuwa kod. Limit 60 s ogranicza czas wyświetlania przy braku końcowego zdarzenia.

@@ -1,5 +1,9 @@
 # Testing a change
 
+## 1.15-beta, build 202611230012
+
+The Polish card and panel now use “smartfon”. The connection heading uses the existing artwork and typeface. The signed image’s renderer displayed the full instruction and six-digit comparison value. In synthetic Bluetooth sessions on SDL 4 and 5, cancellation restored the add-smartphone instructions.
+
 ## 1.15-beta, build 202611230011
 
 The current HCI comparison request on hci0 supplies the number after the phone reports display and confirmation capability. The factory daemon handles consent. The bridge passes six digits directly to the process rendering the lower part of the card. Pairing completion or a disconnection clears the number. A 60-second limit bounds its lifetime if the terminal event goes missing.

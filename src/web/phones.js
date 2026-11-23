@@ -52,7 +52,7 @@
       pendingForget = null;
       i18n.set(
         status,
-        'Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.',
+        'Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego smartfona. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.',
       );
     } catch (error) {
       dialog.close();
@@ -97,7 +97,7 @@
     if (!devices.length || !registryReady) {
       const empty = document.createElement('li');
       empty.className = 'muted';
-      i18n.set(empty, registryReady ? 'Nie ma jeszcze sparowanych telefonów.' : 'Rejestr parowań Bluetooth jest niedostępny.');
+      i18n.set(empty, registryReady ? 'Nie ma jeszcze sparowanych smartfonów.' : 'Rejestr parowań Bluetooth jest niedostępny.');
       list.append(empty);
     }
     devices.forEach((device, index) => {
@@ -155,7 +155,7 @@
         forgetFocus = forget;
         i18n.set(
           document.querySelector('#phone-forget-description'),
-          'Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym telefonem.',
+          'Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym smartfonem.',
           { name: device.name },
         );
         dialog.showModal();
@@ -180,7 +180,7 @@
   async function load() {
     busy = true;
     controls();
-    i18n.set(status, 'Pobieranie telefonów z dongla…');
+    i18n.set(status, 'Pobieranie smartfonów z dongla…');
     try {
       const data = await request();
       if (
@@ -202,7 +202,7 @@
       list.replaceChildren();
       const item = document.createElement('li');
       item.className = 'muted';
-      i18n.set(item, 'Lista telefonów jest niedostępna. Spróbuj odświeżyć.');
+      i18n.set(item, 'Lista smartfonów jest niedostępna. Spróbuj odświeżyć.');
       list.append(item);
     } finally {
       busy = false;
@@ -224,7 +224,7 @@
         headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
         body: JSON.stringify({ action: 'pair' }),
       });
-      i18n.set(status, 'Żądanie przyjęte. Otwórz Bluetooth w nowym telefonie, wybierz Dextend i potwierdź parowanie. Następnie odśwież listę.');
+      i18n.set(status, 'Żądanie przyjęte. Otwórz Bluetooth w nowym smartfonie, wybierz Dextend i potwierdź parowanie. Następnie odśwież listę.');
     } catch (error) {
       i18n.set(status, i18n.errorKey(error));
     } finally {

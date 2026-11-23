@@ -230,7 +230,7 @@
       testToken = data.token;
       phoneReady = data.phoneReady;
       requested = data.requested;
-      if (phoneReady) i18n.set(testStatus, 'Rozłącz projekcję telefonu, aby uruchomić próbę.');
+      if (phoneReady) i18n.set(testStatus, 'Rozłącz projekcję smartfona, aby uruchomić próbę.');
       else if (requested) i18n.set(testStatus, 'Zlecono planszę {clip}. Sprawdź obraz na liczniku.',
         { clip: requested.toUpperCase() });
       else i18n.set(testStatus, 'Brak zleconej próby.');

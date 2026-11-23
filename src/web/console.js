@@ -41,7 +41,7 @@ const groups = [
       ),
       choice(
         'sdl.connection',
-        'Połączenie telefonu',
+        'Połączenie smartfona',
         ['USB', 'USB + wireless'],
         'USB + wireless',
         'USB ma pierwszeństwo. Wireless potwierdzono na motocyklu.',
@@ -49,9 +49,9 @@ const groups = [
       choice(
         'sdl.audio',
         'Dźwięk i mikrofon',
-        ['Telefon — potwierdzony profil'],
+        ['Smartfon — potwierdzony profil'],
         undefined,
-        'Dźwięk i mikrofon obsługuje telefon. Zmiana wymaga innego pakietu firmware.',
+        'Dźwięk i mikrofon obsługuje smartfon. Zmiana wymaga innego pakietu firmware.',
       ),
       number(
         'sdl.initDelay',
@@ -67,7 +67,7 @@ const groups = [
         'sdl.recovery',
         'Odzyskiwanie połączeń',
         true,
-        'Niezależny nadzór CCU i telefonu. Obecnie wbudowany.',
+        'Niezależny nadzór CCU i smartfona. Obecnie wbudowany.',
       ),
       choice(
         'sdl.waiting',
@@ -80,7 +80,7 @@ const groups = [
         'sdl.autoConnect',
         'AutoConnect Bluetooth',
         true,
-        'Automatycznie próbuje połączyć wcześniej sparowany telefon.',
+        'Automatycznie próbuje połączyć wcześniej sparowany smartfon.',
       ),
       choice(
         'sdl.btRetry',
@@ -105,7 +105,7 @@ const groups = [
         'sdl.smoothTransitions',
         'Płynne przejścia obrazu',
         true,
-        'Przygotowuje obraz telefonu przed przejściem z planszy oczekiwania.',
+        'Przygotowuje obraz smartfona przed przejściem z planszy oczekiwania.',
       ),
       toggle(
         'sdl.fastRefresh',
@@ -186,12 +186,12 @@ const groups = [
   ],
   [
     'Audio',
-    'Opcje fabryczne. W profilu Yamaha audio pozostaje po stronie telefonu.',
+    'Opcje fabryczne. W profilu Yamaha audio pozostaje po stronie smartfona.',
     [
       number('audio.delay', 'Opóźnienie mediów', 1000, 300, 2000, 'ms'),
       number('audio.echo', 'Opóźnienie echa', 80, 0, 2000, 'ms'),
       number('audio.micGain', 'Wzmocnienie mikrofonu', 0, 0, 100, ''),
-      choice('audio.microphone', 'Źródło mikrofonu', ['Telefon', 'Dongiel', 'Pojazd']),
+      choice('audio.microphone', 'Źródło mikrofonu', ['Smartfon', 'Dongiel', 'Pojazd']),
       choice('audio.micMode', 'Tryb mikrofonu', ['Domyślny', 'Tryb 1', 'Tryb 2']),
       choice('audio.category', 'Kategoria mediów', ['Domyślna', 'Tryb 1', 'Tryb 2']),
       choice('audio.callQuality', 'Jakość rozmów', ['Standard', 'HD']),

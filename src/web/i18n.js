@@ -6,7 +6,7 @@
 const i18n = (() => {
   const english = {
     'Porównaj obraz na liczniku': 'Compare images on the motorcycle display',
-    'Rozłącz projekcję telefonu i otwórz Motorize na liczniku. Wybieraj kolejno plansze i porównaj narożniki, cienkie linie oraz napisy. Każda próba trwa do dwóch minut.':
+    'Rozłącz projekcję smartfona i otwórz Motorize na liczniku. Wybieraj kolejno plansze i porównaj narożniki, cienkie linie oraz napisy. Każda próba trwa do dwóch minut.':
       'Disconnect phone projection and open Motorize on the motorcycle display. Select each pattern and compare the corners, fine lines and text. Each test lasts up to two minutes.',
     'A · Natywne 640 × 360': 'A · Native 640 × 360',
     'B · Środkowy wycinek': 'B · Center crop',
@@ -14,7 +14,7 @@ const i18n = (() => {
     'Zatrzymaj próbę': 'Stop test',
     'Brak zleconej próby.': 'No test requested.',
     'Zlecono planszę {clip}. Sprawdź obraz na liczniku.': 'Pattern {clip} requested. Check the motorcycle display.',
-    'Rozłącz projekcję telefonu, aby uruchomić próbę.': 'Disconnect phone projection to start a test.',
+    'Rozłącz projekcję smartfona, aby uruchomić próbę.': 'Disconnect phone projection to start a test.',
     'Nieprawidłowa plansza testowa.': 'Invalid test pattern.',
     'Nie udało się zlecić próby.': 'Could not request the test.',
     'Nie udało się zatrzymać próby.': 'Could not stop the test.',
@@ -56,7 +56,7 @@ const i18n = (() => {
     'W prawo →': 'Right →',
     '← W lewo': '← Left',
     'Przesuń obraz o 2 px': 'Move picture by 2 px',
-    'Rozdzielczość określa obszar rysowany przez telefon. Marginesy wycinają krawędzie klatki 800 × 480 px.':
+    'Rozdzielczość określa obszar rysowany przez smartfon. Marginesy wycinają krawędzie klatki 800 × 480 px.':
       'Resolution sets the area drawn by the phone. The margins crop the edges of the 800 × 480 px frame.',
     Własny: 'Custom',
     'Centralny 640 × 360': 'Centered 640 × 360',
@@ -65,17 +65,17 @@ const i18n = (() => {
     Usuń: 'Remove',
     'Usuń sparowanie': 'Forget pairing',
     'Usuń sparowanie: {name}': 'Forget pairing: {name}',
-    'Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym telefonem.':
+    'Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym smartfonem.':
       'Forget pairing with {name}? This may end the active connection to this phone.',
-    'Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.':
+    'Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego smartfona. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.':
       'Pairing removed. Forget Dextend in the old phone’s Bluetooth settings. On iPhone, also remove it under Settings → General → CarPlay.',
     'Bluetooth jest zajęty. Spróbuj ponownie.': 'Bluetooth is busy. Please try again.',
-    'Nie udało się potwierdzić usunięcia telefonu. Odśwież listę.':
+    'Nie udało się potwierdzić usunięcia smartfona. Odśwież listę.':
       'Could not confirm that the phone was removed. Refresh the list.',
-    'Dodaj telefon': 'Add phone',
-    'Aby dodać telefon, rozłącz aktywną projekcję. Na dwie minuty możesz wstrzymać automatyczne próby łączenia i wyszukać Dextend w ustawieniach Bluetooth telefonu.':
+    'Dodaj smartfon': 'Add phone',
+    'Aby dodać smartfon, rozłącz aktywną projekcję. Na dwie minuty możesz wstrzymać automatyczne próby łączenia i wyszukać Dextend w ustawieniach Bluetooth smartfona.':
       'Disconnect the active projection first. You can pause automatic connection attempts for two minutes and look for Dextend in the new phone’s Bluetooth settings.',
-    'Żądanie przyjęte. Otwórz Bluetooth w nowym telefonie, wybierz Dextend i potwierdź parowanie. Następnie odśwież listę.':
+    'Żądanie przyjęte. Otwórz Bluetooth w nowym smartfonie, wybierz Dextend i potwierdź parowanie. Następnie odśwież listę.':
       'Request received. Open Bluetooth on the new phone, select Dextend and confirm pairing. Then refresh the list.',
     'Nie udało się włączyć parowania.': 'Could not request pairing.',
     'Rejestr parowań Bluetooth jest niedostępny.': 'Bluetooth pairing records are unavailable.',
@@ -85,7 +85,7 @@ const i18n = (() => {
     'Aktualizacja Dextend': 'Update Dextend',
     'Sprawdź najnowszą wersję i zainstaluj ją przez Wi-Fi.':
       'Check the latest version and install it over Wi-Fi.',
-    'Pozostań w sieci Wi-Fi adaptera. Telefon potrzebuje też dostępu do Internetu, aby pobrać wydanie.':
+    'Pozostań w sieci Wi-Fi adaptera. Smartfon potrzebuje też dostępu do Internetu, aby pobrać wydanie.':
       'Stay on the adapter’s Wi-Fi. Your phone also needs Internet access to download the release.',
     'Na stronie aktualizacji wybierzesz wersję i potwierdzisz instalację. Podczas aktualizacji pozostaw adapter podłączony do zasilania.':
       'On the update page, select the version and confirm installation. Keep the adapter powered throughout the update.',
@@ -121,8 +121,8 @@ const i18n = (() => {
     'Wersja dodatku': 'Plugin version',
     'Numer seryjny': 'Serial number',
     'Adres IP / czas pracy': 'IP address / uptime',
-    'Sparowane telefony': 'Paired phones',
-    'CarPlay i Android Auto: wybierz preferowaną platformę i kolejność łączenia telefonów.':
+    'Sparowane smartfony': 'Paired phones',
+    'CarPlay i Android Auto: wybierz preferowaną platformę i kolejność łączenia smartfonów.':
       'Choose a preferred platform and connection order for CarPlay and Android Auto.',
     'Lista i priorytety są dostępne w zakładce Parowanie.':
       'Open the Pairing tab to view the list and set priorities.',
@@ -134,22 +134,22 @@ const i18n = (() => {
     'Zgłoś problem / załącz plik': 'Report an issue / attach a file',
     'Restart dongla': 'Restart adapter',
     'Reset ustawień aplikacji': 'Reset app settings',
-    'Sparowane telefony i priorytety': 'Paired phones and priorities',
+    'Sparowane smartfony i priorytety': 'Paired phones and priorities',
     'Automatyczne połączenie z CarPlay i Android Auto.':
       'Automatic connection to CarPlay and Android Auto.',
     'Priorytet połączenia': 'Connection priority',
     'Preferowana platforma': 'Preferred platform',
-    'Najpierw telefony wybranej platformy, następnie pozostałe.':
+    'Najpierw smartfony wybranej platformy, następnie pozostałe.':
       'Try phones on the preferred platform first.',
     'Według listy': 'List order',
-    'W obrębie platformy decyduje kolejność na liście. Jeśli telefon jest niedostępny, dongiel próbuje połączyć kolejny.':
+    'W obrębie platformy decyduje kolejność na liście. Jeśli smartfon jest niedostępny, dongiel próbuje połączyć kolejny.':
       'Within each platform, the adapter tries phones in list order. If a phone is unavailable, it tries the next one.',
     'Zmiana nie przerywa działającego połączenia. Obowiązuje przy następnym łączeniu i pozostaje zapisana po restarcie dongla.':
       'Changes take effect the next time the adapter connects and are kept after a restart. The current connection stays active.',
     'Odśwież listę': 'Refresh list',
-    'Kolejność łączenia telefonów': 'Phone connection order',
-    'Pobieranie telefonów…': 'Loading phones…',
-    'Pierwszy na liście ma najwyższy priorytet. Nowy telefon sparuj przez Bluetooth z donglem, a następnie odśwież listę.':
+    'Kolejność łączenia smartfonów': 'Phone connection order',
+    'Pobieranie smartfonów…': 'Loading phones…',
+    'Pierwszy na liście ma najwyższy priorytet. Nowy smartfon sparuj przez Bluetooth z donglem, a następnie odśwież listę.':
       'The first phone in the list has the highest priority. To add a phone, pair it with the adapter over Bluetooth and refresh the list.',
     'Łączenie z donglem…': 'Connecting to the adapter…',
     'Zapisz na donglu': 'Save to adapter',
@@ -199,20 +199,20 @@ const i18n = (() => {
     'FPS bezprzewodowego CarPlay': 'Wireless CarPlay frame rate',
     'Profil bezprzewodowy: 20 FPS. Liczba określa cel, nie bieżący pomiar.':
       'The wireless profile targets 20 FPS. This setting shows the target frame rate.',
-    'Połączenie telefonu': 'Phone connection',
+    'Połączenie smartfona': 'Phone connection',
     'USB + wireless': 'USB and wireless',
     'USB ma pierwszeństwo. Wireless potwierdzono na motocyklu.':
       'USB takes priority. Wireless was verified on a motorcycle.',
     'Dźwięk i mikrofon': 'Audio and microphone',
-    'Telefon — potwierdzony profil': 'Phone (verified profile)',
-    'Dźwięk i mikrofon obsługuje telefon. Zmiana wymaga innego pakietu firmware.':
+    'Smartfon — potwierdzony profil': 'Phone (verified profile)',
+    'Dźwięk i mikrofon obsługuje smartfon. Zmiana wymaga innego pakietu firmware.':
       'The phone handles audio and the microphone. Changing this requires a different firmware package.',
     'Opóźnienie startu mostu': 'Bridge startup delay',
     'Czas na inicjalizację fabrycznych usług.': 'Time for the original firmware services to start.',
     'Autostart mostu': 'Start bridge automatically',
     'Start dodatku po włączeniu dongla.': 'Start Dextend when the adapter powers on.',
     'Odzyskiwanie połączeń': 'Connection recovery',
-    'Niezależny nadzór CCU i telefonu. Obecnie wbudowany.':
+    'Niezależny nadzór CCU i smartfona. Obecnie wbudowany.':
       'Built-in monitoring for the CCU and phone connections.',
     'Plansza oczekiwania': 'Waiting screen',
     'Dextend — motocykl + QR': 'Dextend with motorcycle and QR code',
@@ -221,7 +221,7 @@ const i18n = (() => {
     'Projekt pakietu 2026-10-24; nie jest odczytem aktywnej planszy.':
       'Reference from the 2026-10-24 package. The active waiting screen may differ.',
     'AutoConnect Bluetooth': 'Bluetooth auto-connect',
-    'Automatycznie próbuje połączyć wcześniej sparowany telefon.':
+    'Automatycznie próbuje połączyć wcześniej sparowany smartfon.':
       'Automatically tries to connect a previously paired phone.',
     'Ponowienie Bluetooth': 'Bluetooth retry interval',
     'Odstęp prób w sekundach. Oczekiwanie po błędach narasta do 32 s.':
@@ -233,7 +233,7 @@ const i18n = (() => {
     'Po 2 s ciszy sprawdza źródło; po kolejnych 2 s próbuje odzyskać obraz.':
       'Checks the source after 2 seconds without video and tries to recover it after another 2 seconds.',
     'Płynne przejścia obrazu': 'Smooth video transitions',
-    'Przygotowuje obraz telefonu przed przejściem z planszy oczekiwania.':
+    'Przygotowuje obraz smartfona przed przejściem z planszy oczekiwania.':
       'Prepares the phone video before switching away from the waiting screen.',
     'Szybkie odświeżenie IDR': 'Early IDR refresh',
     'Odświeża klatkę kluczową po 500 ms od startu obrazu.':
@@ -286,13 +286,13 @@ const i18n = (() => {
     'Automatyczne odświeżanie': 'Automatic refresh',
     'Praca w tle': 'Run in background',
     'Wysyłanie pustej klatki': 'Send a blank frame',
-    'Opcje fabryczne. W profilu Yamaha audio pozostaje po stronie telefonu.':
+    'Opcje fabryczne. W profilu Yamaha audio pozostaje po stronie smartfona.':
       'Settings for the original firmware. In the Yamaha profile, the phone handles audio.',
     'Opóźnienie mediów': 'Media delay',
     'Opóźnienie echa': 'Echo delay',
     'Wzmocnienie mikrofonu': 'Microphone gain',
     'Źródło mikrofonu': 'Microphone source',
-    Telefon: 'Phone',
+    Smartfon: 'Phone',
     Dongiel: 'Adapter',
     Pojazd: 'Vehicle',
     'Tryb mikrofonu': 'Microphone mode',
@@ -361,18 +361,18 @@ const i18n = (() => {
       'Could not save. You can still export the configuration.',
     'Wyeksportowano projekt konfiguracji.': 'Configuration draft exported.',
     'Platforma jeszcze nierozpoznana': 'Platform not detected yet',
-    'Nie ma jeszcze sparowanych telefonów.': 'No paired phones yet.',
+    'Nie ma jeszcze sparowanych smartfonów.': 'No paired phones yet.',
     '↑ Wyżej': '↑ Move up',
     '↓ Niżej': '↓ Move down',
     'Wyżej: {name}': 'Move {name} up',
     'Niżej: {name}': 'Move {name} down',
     'Kolejność zmieniona. Zapisz ją na donglu.': 'Order changed. Save it to the adapter.',
     'Dongiel nie przyjął żądania.': 'The adapter rejected the request.',
-    'Pobieranie telefonów z dongla…': 'Loading phones from the adapter…',
+    'Pobieranie smartfonów z dongla…': 'Loading phones from the adapter…',
     'Nieprawidłowa odpowiedź dongla.': 'The adapter returned an unexpected response.',
     'Ustawienia odczytane z dongla.': 'Settings loaded from the adapter.',
     'Nie udało się odczytać ustawień. {detail}': 'Could not load settings. {detail}',
-    'Lista telefonów jest niedostępna. Spróbuj odświeżyć.':
+    'Lista smartfonów jest niedostępna. Spróbuj odświeżyć.':
       'The phone list is unavailable. Try refreshing it.',
     'Priorytet zmieniony. Zapisz go na donglu.': 'Priority changed. Save it to the adapter.',
     'Zapisywanie na donglu…': 'Saving to the adapter…',
@@ -444,7 +444,7 @@ const i18n = (() => {
     'Panel nie jest jeszcze gotowy.': 'The panel is still starting.',
     'Odśwież panel i spróbuj ponownie.': 'Refresh the panel and try again.',
     'Nieprawidłowe ustawienia.': 'Invalid settings.',
-    'Nieprawidłowa kolejność telefonów.': 'Invalid phone order.',
+    'Nieprawidłowa kolejność smartfonów.': 'Invalid phone order.',
     'Trwa operacja na oprogramowaniu adaptera.':
       'The adapter is already performing a firmware operation.',
     'Nie udało się zapisać ustawień. Odśwież panel.': 'Could not save settings. Refresh the panel.',
