@@ -9,6 +9,7 @@ The license permits use, modification and redistribution for the noncommercial p
 | Project files marked `PolyForm-Noncommercial-1.0.0` in the map | PolyForm Noncommercial License 1.0.0; `LICENSE`, `NOTICE` |
 | `src/aoa/` | GPL-2.0-only; `src/aoa/LICENSE` in the distribution repository |
 | `src/native/third-party/jsmn/` | MIT; original license and PROVENANCE.json |
+| FFmpeg 7.1.5 H.264 decoder in `check-picture` | LGPL-2.1-or-later. The service package includes `licenses/FFmpeg-LGPL-2.1.txt`. The pinned source and link recipe are in `tools/build-picture-check.sh`. |
 | musl | MIT and individual component notices; `licenses/musl-COPYRIGHT.txt` |
 | ARM memcpy | BSD-2-Clause; `licenses/musl-ARM-memcpy-BSD-2-Clause.txt` |
 | GCC runtime libraries | GCC notices and Runtime Library Exception; `licenses/GCC-copyright.txt` |

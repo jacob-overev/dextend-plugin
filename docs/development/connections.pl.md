@@ -32,9 +32,9 @@ Przy połączeniu przewodowym nadzorca rozpoznaje telefon po USB i wybiera CarPl
 
 ## Jak plansza ustępuje obrazowi telefonu
 
-1. Gdy nawigacja jest na pierwszym planie i CCU otworzy usługę wideo, most może wysyłać wspólną planszę H.264. Po zgłoszeniu gotowości telefonu daje źródłu co najmniej 2 s na ustabilizowanie się podczas przejścia z planszy.
-2. Most czeka na niezależnie dekodowalną klatkę IDR i parametry dekodera SPS/PPS. Zamyka usługę wideo planszy, czeka na potwierdzenie zamknięcia, po czym otwiera usługę dla telefonu. Sesja RPC pozostaje czynna. Po otwarciu usługi most prosi o świeży IDR, od którego licznik może rozpocząć dekodowanie mapy.
-3. Przyjęcie pierwszego IDR do kolejki daje zdarzenie `IDR_QUEUED`. Od tego momentu po około 500 ms obie integracje proszą o kolejną niezależną klatkę. Telefon może poprawnie zakodować całkowicie czarny obraz. Most nie analizuje koloru pikseli.
+1. Adapter renderuje animowaną planszę, a osobny proces dekoduje klatkę kluczową telefonu z parametrami SPS/PPS. W widocznej części obrazu szuka co najmniej 16 pikseli o jasności lub składowej barwnej powyżej progu szumu. Jasny napis na ciemnym tle wystarczy.
+2. Po potwierdzeniu treści most zachowuje dokładnie tę klatkę, zamyka usługę wideo planszy i uzgadnia profil telefonu. Wysyła sprawdzony obraz po potwierdzeniu nowej usługi przez CCU. Sesja RPC pozostaje aktywna.
+3. Jeżeli podczas przełączania dotarły kolejne klatki, most pozostawia sprawdzony obraz na ekranie i prosi o świeżą klatkę kluczową do wznowienia ruchu. Utrata połączenia anuluje oczekujący obraz. Po synchronizacji działa dotychczasowe odświeżenie startowe. Podczas uzgadniania usługi o zachowaniu wyświetlacza decyduje CCU.
 4. Obie ścieżki ograniczają liczbę wysłanych klatek oczekujących na potwierdzenie do czterech. AA może dodatkowo buforować lokalnie, do dwunastu klatek łącznie z wysłanymi. Przy niepotwierdzonych danych stosuje też próg 480 KiB kolejki. Po przeciążeniu most może potrzebować nowego IDR do synchronizacji.
 
 ## Co się dzieje po pierwszej klatce

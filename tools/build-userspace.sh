@@ -45,4 +45,5 @@ cp "$src/licenses/musl-ARM-memcpy-BSD-2-Clause.txt" "$out/third-party/"
 "$cc" -static "$page_size" -Os -march=armv7-a -mthumb -std=c11 -Wall -Wextra -Werror \
     -o "$out/card-paint" "$src/src/native/card-paint.c"
 arm-linux-gnueabi-strip "$out/card-paint"
+sh "$src/tools/build-picture-check.sh" "$out"
 echo "Built ARM userspace in $out; this is not an installer."

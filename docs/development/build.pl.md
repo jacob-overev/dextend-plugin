@@ -110,6 +110,8 @@ export YAMAHA_MUSL_PREFIX="$YAMAHA_MUSL_BUILD_DIR/musl-arm"
 sh tools/build-userspace.sh "$DEXTEND_BUILD_ROOT/userspace"
 ```
 
+Osobny proces sprawdza obraz startowy dekoderem H.264 z FFmpeg 7.1.5. Budowa weryfikuje sumę archiwum źródeł. Zmienna `DEXTEND_FFMPEG_ARCHIVE` pozwala użyć lokalnej kopii. Program ARM i licencja LGPL biblioteki FFmpeg trafiają do archiwum serwisowego. Aby włączyć próbę przejścia do zweryfikowanej klatki w testach hosta, ustaw `DEXTEND_TEST_PICTURE_CHECK` na program ARM lub skrypt uruchamiający go przez qemu-arm.
+
 Receptura pobiera musl 1.2.5 z przypiętą sumą SHA-256 i tworzy statyczny
 ARM soft-float toolchain. Buduje most z tożsamością SDL zgodności Yamaha
 (`Motorize`, `7a5f3f258b`, `7a5f3f25-8b82-4e0f-a173-80aefee79897`) oraz

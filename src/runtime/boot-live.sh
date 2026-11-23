@@ -80,6 +80,7 @@ fi
 # Allow factory USB/radio initialization; neither worker waits for the other link.
 sleep "${YAMAHA_INIT_DELAY:-20}"
 export DEXTEND_CARD_DIR=/tmp/dextend-service
+export DEXTEND_PICTURE_CHECK=$DEXTEND_CARD_DIR/check-picture
 unset YAMAHA_WAITING_FRAME
 if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
     # OEM metadata is optional and cannot hold up registration.

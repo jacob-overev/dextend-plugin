@@ -96,7 +96,7 @@ def verify_service(payload, version=None):
                 raise ValueError("Unsafe service member")
             files[entry.name] = t.extractfile(entry).read()
     if not REQUIRED <= files.keys() or any(
-        n not in REQUIRED | CARD_FILES | AA_TEST_FRAMES.keys() | {"phone-policy", "recovery.sh"}
+        n not in REQUIRED | CARD_FILES | AA_TEST_FRAMES.keys() | {"phone-policy", "recovery.sh", "check-picture"}
         and not n.startswith(("licenses/", "web/", "restore/"))
         for n in files
     ):
@@ -138,6 +138,11 @@ def verify_service(payload, version=None):
         data = files["card-paint"]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
             raise ValueError("Card executable must be ARM little-endian")
+    if "check-picture" in files:
+        program = files["check-picture"]
+        if (program[:6] != b"\x7fELF\x01\x01" or program[18:20] != b"\x28\x00"
+                or "licenses/FFmpeg-LGPL-2.1.txt" not in files):
+            raise ValueError("Invalid ARM picture checker or missing FFmpeg notice")
     if "phone-policy" in files:
         data = files["phone-policy"]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
@@ -181,6 +186,8 @@ def package(dependencies, api, output, userspace):
     )
     files["licenses/Barlow-OFL.txt"] = (ROOT / "licenses/Barlow-OFL.txt").read_bytes()
     files["card-paint"] = (userspace / "card-paint").read_bytes()
+    files["check-picture"] = (userspace / "check-picture").read_bytes()
+    files["licenses/FFmpeg-LGPL-2.1.txt"] = (userspace / "third-party/FFmpeg-LGPL-2.1.txt").read_bytes()
     for asset in ("card.yuv", "card.font", *AA_TEST_FRAMES):
         files[asset] = (ROOT / "src/assets" / asset).read_bytes()
     files["debug-api"] = api.read_bytes()
@@ -235,6 +242,7 @@ def package(dependencies, api, output, userspace):
                 or n
                 in (
                     "card-paint",
+                    "check-picture",
                     "debug-api",
                     "wpa_supplicant",
                     "dropbearmulti",

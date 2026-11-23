@@ -6,6 +6,10 @@ Add a case under `tests/unit/` as `test_*.py`, a C program (`*.c`) or a panel te
 
 We run `sh tools/test.sh` from the repository root. The suite covers the protocol bridge, phone selection, recovery, installer transactions and driver ABI. Some installer tests need an external OEM fixture tree (`DEXTEND_OEM_TEST_ROOT`). When we report results, we list any skipped tests. For changes to packaging or rollback, we also [test the finished IMG](build.md).
 
+### Verified first phone picture in local build 202611230009
+
+The ARM bridge, card renderer and FFmpeg 7.1.5 picture checker ran under qemu-arm with an emulated CCU. On SDL 4 and 5, both CarPlay and Android Auto kept producing distinct waiting pictures through a black startup IDR. After a white IDR, the first picture in the new service decoded to white with the phone silent during the handshake. Disconnecting CarPlay between EndService and its acknowledgement returned to the waiting card. The ARM checker accepted a 6 × 6 white mark on black and rejected a black visible area surrounded by blue outside the AA crop. Physical LCD blanking during the service handshake remains to be measured on Yamaha.
+
 ### Android Auto launcher and Yamaha joystick in 1.13-beta
 
 We replayed short and long horizontal joystick gestures recorded from a Yamaha CCU against the ARM bridge extracted from builds `202611230006` and `202611230007`. The 48 cases covered both builds, the wired and wireless receiver packet formats, and 120, 130 and 140 DPI. Build 006 sent the same rotary step for a short movement and a hold. Build 007 sent one rotary step for a short movement and one directional event for a hold. The four CarPlay gestures produced the same commands on both builds. A separate run through SDL Core 8.2.0 exercised all four directions, both rotary steps, Select and Back while decoding video on SDL v4 and v5.

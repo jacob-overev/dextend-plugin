@@ -367,6 +367,13 @@
         "NOTICE"
       ]
     },
+    "src/native/check-picture.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/native/debug-api.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -911,6 +918,13 @@
         "NOTICE"
       ]
     },
+    "tests/test_verified_handoff.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "tests/unit/bridge.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -1052,6 +1066,13 @@
       ]
     },
     "tools/build-musl.sh": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tools/build-picture-check.sh": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",

@@ -274,7 +274,7 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
     const char *state = missing ? "" : r->state;
     int fresh = !missing && now - r->beat <= 30;
     *s = (struct card_text){.title = "Telefon", .platform = "", .phase = "", .hint = ""};
-    if (!strcmp(focus, "image") || !strcmp(focus, "resume") || !strcmp(focus, "background")) {
+    if (!strcmp(focus, "verify") || !strcmp(focus, "image") || !strcmp(focus, "resume") || !strcmp(focus, "background")) {
         /* Focus is confirmed by the bridge. A previous attempt may belong to another phone. */
         if (fresh && (!strcmp(state, "image") || !strcmp(state, "usb"))) {
             s->title = !strcmp(state, "usb") ? "Telefon przez USB" : phone;
@@ -289,7 +289,7 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
                 s->platform = "";
                 s->phase = "Czekam na obraz z Android Auto.";
             } else {
-                s->phase = "Czekam na obraz z telefonu.";
+                s->phase = !strcmp(focus, "verify") ? "Sprawdzam obraz z telefonu." : "Czekam na obraz z telefonu.";
             }
             s->spin = 1;
         }

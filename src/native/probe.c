@@ -60,6 +60,7 @@ static int have_peer_frame_number;
 static unsigned guard_restarts;
 static unsigned long video_guard_sent, video_guard_acked, video_guard_written;
 static unsigned aa_mode;
+static int video_source; /* 0 unset, 1 card, 2 phone, or calibration variant */
 
 static int live_mode, ccu_failed;
 static const char *device_path, *runtime_dir;
@@ -134,6 +135,7 @@ static void clear_tx(void)
     tx_bytes = 0;
 }
 static void invalidate_video(void);
+static void invalidate_transport(void);
 static void recover_ccu(const char *reason);
 static void on_signal(int sig)
 {
@@ -406,6 +408,32 @@ static void source_dimensions(int phone, unsigned *width, unsigned *height)
     *height = phone && aa_mode ? 480 - aa_geometry.top - aa_geometry.bottom : 360;
 }
 
+/* Only one candidate IDR from the current phone is kept, in volatile memory.
+   The checker runs separately from USB, SDL, phone supervision and card rendering. */
+static const char *picture_check;
+static struct {
+    pid_t pid;
+    unsigned char *data;
+    size_t size;
+    uint64_t started;
+    int verified, switching, skipped_picture;
+} handoff;
+
+static void discard_handoff(void)
+{
+    if (handoff.pid > 0 && handoff.data)
+        kill(handoff.pid, SIGKILL);
+    free(handoff.data);
+    handoff.data = NULL;
+    handoff.size = 0;
+    handoff.verified = handoff.switching = handoff.skipped_picture = 0;
+}
+
+static int want_phone_profile(void)
+{
+    return carplay_ready && (!picture_check || handoff.switching || video_source == 2);
+}
+
 static int profile_matches_source(int phone)
 {
     unsigned width, height;
@@ -418,7 +446,7 @@ static int send_video_start(void)
     if (version < 5)
         return send_frame(version, 0, 11, 1, session, NULL, 0);
     unsigned char doc[100];
-    source_dimensions(carplay_ready, &offered_width, &offered_height);
+    source_dimensions(want_phone_profile(), &offered_width, &offered_height);
     unsigned char *at = bson_int(doc + 4, "width", offered_width);
     at = bson_int(at, "height", offered_height);
     at = bson_string(at, "videoCodec", "H264");
@@ -458,7 +486,7 @@ static int send_video(const unsigned char *data, size_t length)
 }
 static int registered, hmi_full, video_allowed, video_requested, video_ack, buttons_requested;
 /* A waiting card and the phone must never share a decoder configuration. */
-static int video_source, video_ending; /* 0 unset, 1 card, 2 phone, or 'a'/'b'/'d' calibration */
+static int video_ending;
 static uint64_t video_end_deadline, startup_refresh_at;
 static unsigned startup_refresh_ms = 2000;
 static void forward_button(unsigned preset, int long_press);
@@ -548,7 +576,7 @@ static void recovery_snapshot(const char *reason)
 }
 static void maybe_start_video(void)
 {
-    if ((incompatible_video || video_start_failures) && !profile_matches_source(carplay_ready)) {
+    if ((incompatible_video || video_start_failures) && !profile_matches_source(want_phone_profile())) {
         incompatible_video = 0;
         video_start_failures = 0;
     }
@@ -1061,7 +1089,7 @@ static void process_frame(const unsigned char *p, size_t n)
         video_source = 0;
         resume_video_watchdogs();
         video_deadline = 0;
-        invalidate_video();
+        invalidate_transport();
         projection_event("VIDEO_SERVICE_ACK");
         event("STAGE", "VIDEO_SERVICE_ACK: ready to send H.264 mtu=%u offered=%ux%u",
               video_mtu, offered_width, offered_height);
@@ -1079,8 +1107,11 @@ static void process_frame(const unsigned char *p, size_t n)
         int planned = video_ending;
         video_ack = video_requested = video_ending = video_source = 0;
         video_end_deadline = 0;
-        video_retry_at = mono_ms() + (planned ? 100 : 2000);
-        invalidate_video();
+        video_retry_at = mono_ms() + (handoff.switching && planned ? 0 : planned ? 100 : 2000);
+        if (handoff.switching && planned && info == 5)
+            invalidate_transport();
+        else
+            invalidate_video();
         if (info == 4)
             send_frame(ver, 0, 11, 5, sess, NULL, 0);
         event("STAGE", "VIDEO_SERVICE_ENDED info=%u planned=%d", info, planned);
@@ -1741,6 +1772,7 @@ static void stabilize_h264_level(unsigned char *p, size_t n)
             (p[start + 1] != 100 || p[start + 3] > 31)) {
             source_guard_blocked = 1;
             carplay_ready = 0;
+            discard_handoff();
             event("ERROR", "H264_SOURCE_REJECTED profile=%u level=%u; phone recovery requested",
                   p[start + 1], p[start + 3]);
             projection_event("error dx=DX-403 reason=unsupported_h264_configuration");
@@ -1775,6 +1807,66 @@ static void cache_source_parameters(const unsigned char *p, size_t n)
         i = end;
     }
 }
+static void check_source_picture(const unsigned char *p, size_t n)
+{
+    if (handoff.data || handoff.pid || !has_nal(p, n, 5))
+        return;
+    int need_sps = !has_nal(p, n, 7), need_pps = !has_nal(p, n, 8);
+    size_t sps = need_sps ? source_sps_size : 0, pps = need_pps ? source_pps_size : 0;
+    size_t size = sps + pps + n;
+    if ((need_sps && !sps) || (need_pps && !pps) || size > 480 * 1024)
+        return;
+    unsigned char *data = malloc(size);
+    if (!data) return;
+    memcpy(data, source_sps, sps);
+    memcpy(data + sps, source_pps, pps);
+    memcpy(data + sps + pps, p, n);
+    FILE *f = tmpfile();
+    pid_t pid = -1;
+    if (f && fwrite(data, 1, size, f) == size && !fseek(f, 0, SEEK_SET)) {
+        pid_t parent = getpid();
+        pid = fork();
+        if (!pid) {
+            if (prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() != parent ||
+                dup2(fileno(f), STDIN_FILENO) < 0)
+                _exit(2);
+            (void)setpriority(PRIO_PROCESS, 0, 5);
+            execl(picture_check, picture_check, (char *)NULL);
+            _exit(2);
+        }
+    }
+    if (f) fclose(f);
+    if (pid < 0) {
+        free(data);
+        return;
+    }
+    handoff.data = data;
+    handoff.size = size;
+    handoff.started = mono_ms();
+    handoff.pid = pid;
+}
+
+static void poll_picture_check(uint64_t now)
+{
+    if (handoff.pid) {
+        int status;
+        pid_t done = waitpid(handoff.pid, &status, WNOHANG);
+        if (done == handoff.pid) {
+            handoff.pid = 0;
+            if (handoff.data && WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+                handoff.verified = 1;
+                projection_event("PHONE_PICTURE_VERIFIED");
+            } else {
+                if (handoff.data)
+                    projection_event(WIFEXITED(status) && WEXITSTATUS(status) == 1 ?
+                                     "PHONE_PICTURE_BLACK" : "PHONE_PICTURE_CHECK_FAILED");
+                discard_handoff();
+            }
+        }
+    }
+    if (handoff.data && now > handoff.started + (handoff.switching ? 8000 : 2000))
+        discard_handoff();
+}
 static int send_source_idr(const unsigned char *p, size_t n)
 {
     size_t sps = has_nal(p, n, 7) ? 0 : source_sps_size;
@@ -1799,6 +1891,12 @@ static int send_source_idr(const unsigned char *p, size_t n)
 }
 /* Ask the live CarPlay session for a new IDR; never retain a trip's GOP. */
 static void invalidate_video(void)
+{
+    discard_handoff();
+    invalidate_transport();
+}
+
+static void invalidate_transport(void)
 {
     card_cancel();
     live_synced = 0;
@@ -1899,6 +1997,22 @@ static int request_keyframe(void)
         return n == (ssize_t)sizeof(packet) ? 0 : -1;
     }
     return 0;
+}
+static void first_live_picture(size_t n)
+{
+    if (aa_mode) {
+        aa_initial_focus_allowed = 0;
+        aa_initial_focus_at = 0;
+    }
+    projection_event("IDR_QUEUED");
+    if (!aa_mode)
+        startup_refresh_at = mono_ms() + startup_refresh_ms;
+    else if (aa_first_picture_pending) {
+        aa_first_picture_pending = 0;
+        startup_refresh_at = mono_ms() + 500;
+    }
+    event("STAGE", "LIVE_CARPLAY_IDR bytes=%zu dropped_before_start=%lu", n,
+          live_dropped);
 }
 static int live_packet(unsigned command, const unsigned char *p, size_t n)
 {
@@ -2014,6 +2128,16 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
             phone_ready_since = mono_ms();
         }
         carplay_ready = 1; /* A real video packet also proves wireless source readiness. */
+        if (picture_check && video_source != 2) {
+            if (handoff.data && (has_nal(p, n, 1) || has_nal(p, n, 5)))
+                handoff.skipped_picture = 1;
+            /* If the renderer itself failed, a verified phone picture can
+               still recover the display on an otherwise unused service. */
+            if (video_allowed && video_ack && !video_ending &&
+                (video_source == 1 || (video_source == 0 && mono_ms() - phone_ready_since >= 2000)))
+                check_source_picture(p, n);
+            return 0;
+        }
         if (smooth_transitions && video_ack && video_allowed && video_source == 1 &&
             mono_ms() - phone_ready_since >= 2000 && has_nal(p, n, 5) &&
             (has_nal(p, n, 7) || source_sps_size) && (has_nal(p, n, 8) || source_pps_size) &&
@@ -2050,21 +2174,9 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
             }
             if (result > 0 || video_guard_blocked)
                 return 0;
-            if (aa_mode) {
-                aa_initial_focus_allowed = 0;
-                aa_initial_focus_at = 0;
-            }
-            if (!live_synced) {
-                projection_event("IDR_QUEUED");
-                if (!aa_mode)
-                    startup_refresh_at = mono_ms() + startup_refresh_ms;
-                else if (aa_first_picture_pending) {
-                    aa_first_picture_pending = 0;
-                    startup_refresh_at = mono_ms() + 500;
-                }
-                event("STAGE", "LIVE_CARPLAY_IDR bytes=%zu dropped_before_start=%lu", n,
-                      live_dropped);
-            } else
+            if (!live_synced)
+                first_live_picture(n);
+            else
                 event("STAGE", "LIVE_CARPLAY_REFRESH_IDR bytes=%zu", n);
             if (aa_refresh_waiting_idr) {
                 aa_refresh_waiting_idr = 0;
@@ -2777,6 +2889,39 @@ static void connection_tick(void)
     if (smooth_transitions && video_source == 1 && carplay_ready &&
         ((inplace_transitions && profile_matches_source(1)) || now >= transition_ready_until))
         desired_source = 1;
+    if (picture_check && carplay_ready && video_source != 2) {
+        desired_source = handoff.verified ? 2 : 1;
+        if (handoff.verified && video_ack && video_allowed && !video_ending) {
+            if (!video_source && profile_matches_source(1))
+                handoff.switching = 1;
+            if (!handoff.switching) {
+                handoff.switching = 1;
+                invalidate_transport();
+                video_ack = 0;
+                video_ending = 1;
+                video_end_deadline = now + 8000;
+                if (end_service(11)) ccu_failed = 1;
+            } else if (handoff.switching && profile_matches_source(1)) {
+                int result = send_video(handoff.data, handoff.size);
+                if (result < 0) ccu_failed = 1;
+                if (!result) {
+                    video_source = 2;
+                    projection_event("VERIFIED_PICTURE_QUEUED");
+                    if (handoff.skipped_picture) {
+                        /* Hold the verified picture until references are current again. */
+                        last_keyframe_request_ms = 0;
+                        request_keyframe();
+                    } else {
+                        first_live_picture(handoff.size);
+                        live_synced = 1;
+                        idr_wait_since = 0;
+                        live_frames++;
+                    }
+                    discard_handoff();
+                }
+            }
+        }
+    }
     if (video_ack && video_allowed && ((video_source && video_source != desired_source) ||
         !profile_matches_source(desired_source == 2))) {
         int previous = video_source;
@@ -2804,7 +2949,9 @@ static void connection_tick(void)
         desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending;
     if (dynamic_allowed && !video_guard_blocked)
         card_tick(now, card_assets, runtime_dir ? runtime_dir : "/tmp/yamaha-sdl",
-                  aa_video_focus == 1 ? "background" : aa_video_focus == 2 ? "resume" : carplay_ready ? "image" : "waiting",
+                  aa_video_focus == 1 ? "background" : aa_video_focus == 2 ? "resume" :
+                  picture_check && carplay_ready && last_source_frame && last_source_frame >= phone_ready_since ? "verify" :
+                  carplay_ready ? "image" : "waiting",
                   waiting_frame, waiting_size, waiting_interval);
     else if (!dynamic_allowed && (card.size || card.result)) card_cancel();
     if (video_ack && video_allowed) {
@@ -2829,7 +2976,7 @@ static void connection_tick(void)
             last_keyframe_request_ms = 0;
             event("STAGE", "CARPLAY_STARTUP_REFRESH reason=first_live_idr");
         }
-        if ((!carplay_ready || (smooth_transitions && video_source == 1)) && !live_synced &&
+        if ((!carplay_ready || (picture_check && desired_source == 1) || (smooth_transitions && video_source == 1)) && !live_synced &&
             profile_matches_source(0) && (card_assets ? dynamic_allowed && card.size : waiting_frame != NULL) && (!waiting_last || now - waiting_last >= waiting_interval)) {
             const unsigned char *picture = card_assets ? card.frame : waiting_frame;
             size_t picture_size = card_assets ? card.size : waiting_size;
@@ -2924,6 +3071,7 @@ int main(int argc, char **argv)
     live_mode = live;
     device_path = argv[1];
     runtime_dir = getenv("YAMAHA_RUNTIME");
+    picture_check = getenv("DEXTEND_PICTURE_CHECK");
     card_assets = getenv("DEXTEND_CARD_DIR");
     source_snapshot_path = usb_logging ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
     const char *handover = getenv("YAMAHA_BT_HANDOVER_TEST");
@@ -3060,6 +3208,7 @@ int main(int argc, char **argv)
     uint64_t last_video_ms = 0;
     while (!stopped) {
         card_reap();
+        poll_picture_check(mono_ms());
         if (live) {
             connection_tick();
             health_tick();

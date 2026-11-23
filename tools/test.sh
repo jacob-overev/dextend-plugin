@@ -21,6 +21,9 @@ cc -O2 -std=c11 -Wall -Wextra -Werror "$src/src/native/card-paint.c" -o "$tmp/ca
 cp "$src/src/assets/card.font" "$src/src/assets/card.yuv" "$tmp/card/"
 export CARD_TEST_ASSETS="$tmp/card"
 python3 "$src/tests/test_card_transport.py"
+if [ -n "${DEXTEND_TEST_PICTURE_CHECK:-}" ]; then
+    DEXTEND_PICTURE_CHECK="$DEXTEND_TEST_PICTURE_CHECK" python3 "$src/tests/test_verified_handoff.py"
+fi
 python3 "$src/tests/test_card_codec.py"
 python3 "$src/tests/test_receiver_native.py"
 python3 "$src/tests/test_usb_logging.py"

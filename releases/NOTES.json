@@ -1,5 +1,6 @@
 {
   "pl": [
+    "Plansza pozostaje aktywna podczas sprawdzania obrazu z telefonu. Po potwierdzeniu usługi wideo adapter wysyła sprawdzoną klatkę CarPlay lub Android Auto.",
     "Profil Yamahy prosi telefon o pole 624 × 400 px przy 140 DPI. W próbie z Android Auto 17.9 ten profil dał dolny pasek i cztery kolumny aplikacji. Zaznaczenie pozostawało widoczne przy przechodzeniu między ikonami, a siatka przewijała się przy wejściu w dolny wiersz.",
     "W Android Auto krótkie wychylenie joysticka w lewo lub prawo wybiera poprzedni lub następny element. Przytrzymanie wysyła osobne polecenie kierunkowe. Gdy pasek jest po lewej stronie, przytrzymaj joystick w lewo, aby przejść z siatki na pasek. Krótkimi ruchami wybierz na pasku ikonę aplikacji i wciśnij joystick, aby ją otworzyć.",
     "W zakładce Obraz możesz ustawić skalę interfejsu Android Auto od 120 do 240 DPI. Domyślnie jest to 140 DPI. Dongiel zapisuje wybraną wartość i stosuje ją przy ponownym połączeniu Android Auto.",
@@ -8,6 +9,7 @@
     "Po aktualizacji telefony pozostają sparowane. Instalator przywraca domyślne ustawienia obrazu i kolejności telefonów. Jeśli używasz własnej kalibracji, zapisz jej wartości przed aktualizacją."
   ],
   "en": [
+    "The waiting screen stays active while the adapter checks the phone picture. Once the head unit acknowledges the video service, the adapter sends the verified CarPlay or Android Auto frame.",
     "The Yamaha preset requests 624 × 400 pixels at 140 DPI. In testing with Android Auto 17.9, this put the bar at the bottom and displayed four columns of apps. The focus outline stayed visible between icons and the grid scrolled when entering the bottom row.",
     "In Android Auto, a short left or right movement selects the previous or next item. Holding the joystick sends a separate directional command. With the bar on the left, hold left to move from the app grid to the bar. Use short movements to select an app on the bar and press the joystick to open it.",
     "In the Video tab, you can set the Android Auto interface scale from 120 to 240 DPI. The default is 140 DPI. The adapter saves your choice and applies it when Android Auto reconnects.",

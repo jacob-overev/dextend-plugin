@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "39f0398d3b1d15678825b659b50426d0aed078e781edfcec3e1cc0fde6ce215a"
+      "current_sha256": "c4ed3a9ca9a363aa364bcdc507542c745f0112816dbdb47b4100bce6f9506c69"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -123,7 +123,7 @@
       "path": "src/runtime/boot-live.sh",
       "origin": "verified-native-rc2-runtime:boot-live.sh",
       "import_sha256": "34131e764fef0426dd14fdcdcc6e6a1fbf1017502a6ab969553e7db0c55f25c3",
-      "current_sha256": "23870b755cb100f2c5f656019067a96c8ffc1fa9499dafcf0184938b8a6ba19c"
+      "current_sha256": "dc75352db50b091a79d41cc9169e38bf533b2c3c02326b641546590c53aa5a20"
     },
     {
       "path": "src/runtime/iap2-wifi-test-step.sh",
