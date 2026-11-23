@@ -1,5 +1,7 @@
 {
   "pl": [
+    "Przytrzymanie joysticka w lewo lub prawo wysyła jeden ruch kierunkowy w CarPlay i Android Auto. Krótkie wychylenie poziome działa jak krok pokrętła.",
+    "Plansza Yamahy pozostaje aktywna, gdy adapter sprawdza, czy pierwsza klatka z telefonu zawiera widoczny obraz.",
     "Profil Yamahy prosi telefon o pole 624 × 400 px przy 140 DPI. W próbie z Android Auto 17.9 pasek był na dole, a aplikacje w czterech kolumnach. Przy dziesięciu pozycjach ramka była widoczna na każdej ikonie. Przy osiemnastu Google chwilowo wyświetlił tylko część zaznaczonej ikony w trzecim wierszu. W ustawieniach Android Auto na telefonie można przenieść najczęściej używane aplikacje na początek listy.",
     "W Android Auto krótkie wychylenie joysticka w lewo lub prawo wybiera poprzedni lub następny element. Przytrzymanie wysyła osobne polecenie kierunkowe. Gdy pasek jest po lewej stronie, przytrzymaj joystick w lewo, aby przejść z siatki na pasek. Krótkimi ruchami wybierz na pasku ikonę aplikacji i wciśnij joystick, aby ją otworzyć.",
     "W zakładce Obraz możesz ustawić skalę interfejsu Android Auto od 120 do 240 DPI. Domyślnie jest to 140 DPI. Dongiel zapisuje wybraną wartość i stosuje ją przy ponownym połączeniu Android Auto.",
@@ -8,6 +10,8 @@
     "Po aktualizacji telefony pozostają sparowane. Instalator przywraca domyślne ustawienia obrazu i kolejności telefonów. Jeśli używasz własnej kalibracji, zapisz jej wartości przed aktualizacją."
   ],
   "en": [
+    "In CarPlay and Android Auto, holding the joystick left or right sends one directional input. A short movement sends one rotary step.",
+    "The Yamaha waiting screen stays active while the adapter verifies that the first phone frame contains a visible picture.",
     "The Yamaha preset requests 624 × 400 pixels at 140 DPI. In Android Auto 17.9 the bar appeared at the bottom with four columns of apps. All ten items in the first test had a visible focus outline. With eighteen items Google briefly showed only part of the selected icon in the third row. Android Auto settings on the phone let you move frequently used apps to the top of the list.",
     "In Android Auto, a short left or right movement selects the previous or next item. Holding the joystick sends a separate directional command. With the bar on the left, hold left to move from the app grid to the bar. Use short movements to select an app on the bar and press the joystick to open it.",
     "In the Video tab, you can set the Android Auto interface scale from 120 to 240 DPI. The default is 140 DPI. The adapter saves your choice and applies it when Android Auto reconnects.",

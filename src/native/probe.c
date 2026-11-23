@@ -1518,24 +1518,21 @@ static void forward_button(unsigned preset, int long_press)
         return;
     }
     /* 111/112 are HID X-axis; 100/101 are rotary wheel steps. */
-    static const unsigned keys[7] = {106, 104, 100, 101, 102, 103, 200};
-    static const char *names[7] = {"BACK", "SELECT", "ROTARY_PREVIOUS",  "ROTARY_NEXT",
-                                   "UP",   "DOWN",   "HOME_NOTIFICATION"};
+    static const struct joystick_action {
+        unsigned command;
+        const char *aa_name;
+        const char *carplay_name;
+    } buttons[] = {
+        {106, "BACK", "BACK"}, {104, "SELECT", "SELECT"},
+        {100, "PREVIOUS", "ROTARY_PREVIOUS"}, {101, "NEXT", "ROTARY_NEXT"},
+        {102, "AREA_UP", "UP"}, {103, "AREA_DOWN", "DOWN"}
+    }, horizontal_holds[] = {
+        {111, "AREA_LEFT", "LEFT"}, {112, "AREA_RIGHT", "RIGHT"}
+    };
+    const struct joystick_action *button = &buttons[preset];
+    if (long_press && (preset == 2 || preset == 3))
+        button = &horizontal_holds[preset - 2];
     if (aa_mode) {
-        struct aa_button { unsigned command; const char *name; };
-        static const struct aa_button buttons[] = {
-            {106, "BACK"}, {104, "SELECT"}, {100, "PREVIOUS"},
-            {101, "NEXT"}, {102, "AREA_UP"}, {103, "AREA_DOWN"}
-        };
-        static const struct aa_button horizontal_holds[] = {
-            {111, "AREA_LEFT"}, {112, "AREA_RIGHT"}
-        };
-        const struct aa_button *button = &buttons[preset];
-        /* Yamaha sends one OnButtonPress for a hold. Its separate down/up
-         * notifications must not also turn the wheel. The OEM sends the AAP
-         * key press/release pair itself. */
-        if (long_press && (preset == 2 || preset == 3))
-            button = &horizontal_holds[preset - 2];
         for (unsigned i = 0; i < IPC_CLIENTS; i++) {
             if (clients[i].fd < 0 || clients[i].type != 5)
                 continue;
@@ -1568,7 +1565,7 @@ static void forward_button(unsigned preset, int long_press)
             event("INPUT", "PRESET_%u action=%s aa_command=%u queued=%d", preset,
                   resume ? "RESUME_VIDEO"
                   : home ? "HOME_DOUBLE_BACK"
-                         : button->name,
+                         : button->aa_name,
                   key, result == 0);
             return;
         }
@@ -1581,14 +1578,14 @@ static void forward_button(unsigned preset, int long_press)
             continue;
         for (unsigned k = 0; k < 2; k++) {
             unsigned char *p = packets + k * 28;
-            unsigned values[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, k ? 105 : keys[preset]};
+            unsigned values[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, k ? 105 : button->command};
             for (unsigned w = 0; w < 7; w++)
                 for (unsigned b = 0; b < 4; b++)
                     p[w * 4 + b] = (unsigned char)(values[w] >> (8 * b));
         }
         ssize_t n = ipc_send(&clients[i], packets, sizeof(packets)) ? -1 : (ssize_t)sizeof(packets);
-        event("INPUT", "PRESET_%u action=%s carplay_key=%u sent=%zd", preset, names[preset],
-              keys[preset], n);
+        event("INPUT", "PRESET_%u action=%s carplay_key=%u sent=%zd", preset, button->carplay_name,
+              button->command, n);
         if (n != (ssize_t)sizeof(packets))
             event("ERROR", "INPUT_SEND_FAILED errno=%d", errno);
         return;

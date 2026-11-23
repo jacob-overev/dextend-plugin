@@ -1,5 +1,9 @@
 # Jak sprawdzić zmianę
 
+## 1.14-beta, build 202611230010
+
+Bazą są zmiany z gałęzi `candidate/verified-phone-image` utrwalone w `b63492f`, w tym kompaktowy dekoder OpenH264 i odtwarzanie wspólnych plików z archiwum serwisowego. Na programie ARM z podpisanego IMG odtworzono po cztery gesty Yamahy dla CarPlay i łącznie 48 gestów dla Android Auto po USB i Wi-Fi. Krótkie wychylenie poziome daje krok pokrętła, a przytrzymanie daje pojedynczy ruch w lewo lub prawo. W obu integracjach na SDL 4 i 5 plansza pozostała aktywna przy czarnej klatce, a następnie most podał sprawdzony obraz z ciemnym detalem. Instalator przeszedł 9 prób z przywracaniem OEM. Profil testowy z radiem wymagał 1375 KiB. Zachowanie na motocyklu pozostaje do potwierdzenia.
+
 Przed każdą budową wydania `sh tools/test-unit.sh` sprawdza m.in. wybór telefonu, cykle ponawiania, przełączanie ról USB, rejestrację Motorize, sterowanie, parametry H.264 i planszę oczekiwania. Testuje też zachowanie panelu, podpis aktualizacji, wznowienie przerwanej transakcji i przywracanie OEM. Testy C mostu i zmiany roli USB działają z ASan i UBSan. Skrypty startu, aktualizacji i przywracania pracują na tymczasowych drzewach plików.
 
 Nowy przypadek można dodać jako `tests/unit/test_*.py`, program `tests/unit/*.c` lub plik panelu `tests/unit/*.test.cjs`. Skrypt wykrywa te pliki automatycznie. Wybrane starsze zestawy Pythona są wymienione w `tests/run_units.py`. Raport Pythona podaje osobno liczbę metod i wariantów parametrycznych.

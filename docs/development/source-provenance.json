@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "c4ed3a9ca9a363aa364bcdc507542c745f0112816dbdb47b4100bce6f9506c69"
+      "current_sha256": "892fbdb43337a4ecb4e5916351e122a158724710e56e245acbaae8185f825cdd"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -51,7 +51,7 @@
       "path": "tests/test_live.py",
       "origin": "dongle-sdl/test_live.py",
       "import_sha256": "885a162c8272bed8f0e19cf0fe03b819db7deee482acb961243735a82f6b4ffa",
-      "current_sha256": "63665bed4beb6a96b5a0cff8aa29015ef7573765f3b01f88b9aef7a4898b71c3"
+      "current_sha256": "9f2405fb46c222cb60d3a8bb2b8ef2b92eaeef2f2722152a6c56efa390f0ab2d"
     },
     {
       "path": "tests/test_probe.py",

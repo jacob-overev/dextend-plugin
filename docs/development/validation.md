@@ -1,5 +1,9 @@
 # Testing a change
 
+## 1.14-beta, build 202611230010
+
+The baseline is the compact OpenH264 picture checker and shared-file installation from `candidate/verified-phone-image`, captured in `b63492f`. On the ARM bridge from the signed IMG, four recorded Yamaha inputs passed for CarPlay and 48 for wired and wireless Android Auto. Short horizontal gestures produced rotary steps and holds produced one directional action. Both projections held the animated card through a black frame and delivered a verified dark-detail picture on SDL 4 and 5. All nine installer and OEM restoration cases passed. The fixture including radio settings required 1375 KiB of flash. Motorcycle validation remains open.
+
 Before each release build, `sh tools/test-unit.sh` checks phone selection and retries, USB role switching, Motorize registration, controls, H.264 settings and the waiting screen. It also exercises the panel, update signatures, interrupted transactions and OEM restoration. The C bridge and USB role tests run under ASan and UBSan. Startup, update and restore scripts run against temporary filesystem fixtures.
 
 Add a case under `tests/unit/` as `test_*.py`, a C program (`*.c`) or a panel test (`*.test.cjs`). The runner discovers these automatically. Selected older Python suites are registered in `tests/run_units.py`. The Python report counts methods and parameterized examples separately.
