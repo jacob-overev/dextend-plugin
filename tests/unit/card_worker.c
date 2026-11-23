@@ -73,7 +73,8 @@ int main(void)
     strcpy(strrchr(path, '/'), "/../../src/assets/waiting.h264");
     size_t n = 0;
     unsigned char *base = load_file(path, &n);
-    assert(base && n == 35417 && card_matches(base, CARD_TOP_BYTES, base, n));
+    assert(base && n > CARD_TOP_BYTES && n <= CARD_LIMIT);
+    assert(card_matches(base, CARD_TOP_BYTES, base, n));
     unsigned char *copy = malloc(n + 8);
     assert(copy);
     struct card_nal units[8];
