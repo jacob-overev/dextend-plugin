@@ -461,7 +461,7 @@ static int registered, hmi_full, video_allowed, video_requested, video_ack, butt
 static int video_source, video_ending; /* 0 unset, 1 card, 2 phone, or 'a'/'b'/'d' calibration */
 static uint64_t video_end_deadline, startup_refresh_at;
 static unsigned startup_refresh_ms = 2000;
-static void forward_button(unsigned preset);
+static void forward_button(unsigned preset, int long_press);
 static unsigned diagnostic_correlation = 1000;
 static void diagnostic_rpc(unsigned fn, const unsigned char *json, size_t n)
 {
@@ -660,11 +660,13 @@ static unsigned dimension(struct json_span resolution, const char *field)
 
 static struct aa_geometry display_geometry(struct aa_geometry configured)
 {
-    const struct aa_geometry legacy = AA_YAMAHA_GEOMETRY;
+    const struct aa_geometry yamaha = AA_YAMAHA_GEOMETRY;
+    /* An older saved Yamaha preset also negotiated the CCU's own size. */
+    int yamaha_height = configured.height == yamaha.height || configured.height == 352;
     if (!display_width || !display_height || (display_width == 640 && display_height == 360) ||
-        configured.width != legacy.width || configured.height != legacy.height ||
-        configured.left != legacy.left || configured.right != legacy.right ||
-        configured.top != legacy.top || configured.bottom != legacy.bottom)
+        configured.width != yamaha.width || !yamaha_height ||
+        configured.left != yamaha.left || configured.right != yamaha.right ||
+        configured.top != yamaha.top || configured.bottom != yamaha.bottom)
         return configured;
     unsigned width = 800, height = 480;
     if (display_width * height > display_height * width)
@@ -822,7 +824,7 @@ static void log_rpc(const unsigned char *p, size_t n)
             char name[24];
             snprintf(name, sizeof(name), "\"PRESET_%u\"", i);
             if (json_top_equals((const char *)p + 12, json_size, "buttonName", name)) {
-                forward_button(i);
+                forward_button(i, json_top_equals(j, json_size, "buttonPressMode", "\"LONG\""));
             }
         }
     } else if (typ == 2 && fn == 32769) {
@@ -1451,7 +1453,7 @@ static uint64_t aa_resume_at;
  * An explicit focus yield cancels it for the lifetime of this AA client. */
 static int aa_initial_focus_allowed;
 static uint64_t aa_initial_focus_at;
-static void forward_button(unsigned preset)
+static void forward_button(unsigned preset, int long_press)
 {
     if (preset > 6)
         return;
@@ -1489,13 +1491,20 @@ static void forward_button(unsigned preset)
     static const char *names[7] = {"BACK", "SELECT", "ROTARY_PREVIOUS",  "ROTARY_NEXT",
                                    "UP",   "DOWN",   "HOME_NOTIFICATION"};
     if (aa_mode) {
-        static const unsigned aa_keys[6] = {106, 104, 100, 101, 102, 103};
-        static const char *aa_names[6] = {"BACK", "SELECT",  "PREVIOUS",
-                                          "NEXT", "AREA_UP", "AREA_DOWN"};
-        /* Up/down nudges between focus areas. Left/right sends rotary steps
-         * to select an item within an area.
-         * Both must be advertised by the receiver (OEM no_touch omits DPAD).
-         * It emits its own press/release pair; CarPlay's 105 is not an AA release. */
+        struct aa_button { unsigned command; const char *name; };
+        static const struct aa_button buttons[] = {
+            {106, "BACK"}, {104, "SELECT"}, {100, "PREVIOUS"},
+            {101, "NEXT"}, {102, "AREA_UP"}, {103, "AREA_DOWN"}
+        };
+        static const struct aa_button horizontal_holds[] = {
+            {111, "AREA_LEFT"}, {112, "AREA_RIGHT"}
+        };
+        const struct aa_button *button = &buttons[preset];
+        /* Yamaha sends one OnButtonPress for a hold. Its separate down/up
+         * notifications must not also turn the wheel. The OEM sends the AAP
+         * key press/release pair itself. */
+        if (long_press && (preset == 2 || preset == 3))
+            button = &horizontal_holds[preset - 2];
         for (unsigned i = 0; i < IPC_CLIENTS; i++) {
             if (clients[i].fd < 0 || clients[i].type != 5)
                 continue;
@@ -1506,7 +1515,7 @@ static void forward_button(unsigned preset)
                 return;
             }
             int home = !resume && preset == 0 && aa_back_at && now - aa_back_at <= 500;
-            unsigned key = resume ? 12 : home ? 200 : aa_keys[preset];
+            unsigned key = resume ? 12 : home ? 200 : button->command;
             unsigned char packet[28];
             /* OEM command 200 generates KEYCODE_HOME (3). A second Back
              * supplies a deliberate escape without guessing the phone's UI. */
@@ -1528,7 +1537,7 @@ static void forward_button(unsigned preset)
             event("INPUT", "PRESET_%u action=%s aa_command=%u queued=%d", preset,
                   resume ? "RESUME_VIDEO"
                   : home ? "HOME_DOUBLE_BACK"
-                         : aa_names[preset],
+                         : button->name,
                   key, result == 0);
             return;
         }
@@ -2338,7 +2347,7 @@ static int live_pending(void)
                 if (action <= 1)
                     show_navigation((int)action);
                 else if (action >= 10 && action <= 16)
-                    forward_button(action - 10);
+                    forward_button(action - 10, 0);
             }
             if (stable_h264_level && !source_guard_blocked && command == 6 && c->type == 3 &&
                 n >= 8 && le32(c->data + 16) == n - 8 && le32(c->data + 20) == 1)

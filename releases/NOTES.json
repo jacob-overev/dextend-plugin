@@ -1,11 +1,15 @@
 {
   "pl": [
+    "Profil Yamahy prosi telefon o pole 624 × 400 px przy 140 DPI. W próbie z Android Auto 17.9 ten profil dał dolny pasek i cztery kolumny aplikacji. Zaznaczenie pozostawało widoczne przy przechodzeniu między ikonami, a siatka przewijała się przy wejściu w dolny wiersz.",
+    "W Android Auto krótkie wychylenie joysticka w lewo lub prawo wybiera poprzedni lub następny element. Przytrzymanie wysyła osobne polecenie kierunkowe. Gdy pasek jest po lewej stronie, przytrzymaj joystick w lewo, aby przejść z siatki na pasek. Krótkimi ruchami wybierz na pasku ikonę aplikacji i wciśnij joystick, aby ją otworzyć.",
     "W zakładce Obraz możesz ustawić skalę interfejsu Android Auto od 120 do 240 DPI. Domyślnie jest to 140 DPI. Dongiel zapisuje wybraną wartość i stosuje ją przy ponownym połączeniu Android Auto.",
     "W zakładce Obraz można porównać ostrość napisów, linie i cztery krawędzie tej samej planszy na wyświetlaczu Yamahy. Dostępne są trzy obrazy 640 × 360: natywny, wycięty ze środka i wycięty od lewego górnego rogu klatki 800 × 480.",
     "Próbę uruchom przy odłączonej projekcji telefonu. Możesz ją zakończyć w panelu. Wybrana plansza wygasa po dwóch minutach. Ustawienia obrazu używane podczas nawigacji pozostają niezależne od próby.",
     "Po aktualizacji telefony pozostają sparowane. Instalator przywraca domyślne ustawienia obrazu i kolejności telefonów. Jeśli używasz własnej kalibracji, zapisz jej wartości przed aktualizacją."
   ],
   "en": [
+    "The Yamaha preset requests 624 × 400 pixels at 140 DPI. In testing with Android Auto 17.9, this put the bar at the bottom and displayed four columns of apps. The focus outline stayed visible between icons and the grid scrolled when entering the bottom row.",
+    "In Android Auto, a short left or right movement selects the previous or next item. Holding the joystick sends a separate directional command. With the bar on the left, hold left to move from the app grid to the bar. Use short movements to select an app on the bar and press the joystick to open it.",
     "In the Video tab, you can set the Android Auto interface scale from 120 to 240 DPI. The default is 140 DPI. The adapter saves your choice and applies it when Android Auto reconnects.",
     "The Video tab lets you compare text sharpness, fine lines and all four edges of a test chart on the Yamaha display. Three 640 × 360 pictures are available: native, centre crop and top-left crop from an 800 × 480 frame.",
     "Start the test with phone projection disconnected. You can stop it in the panel. The selected chart expires after two minutes. Navigation uses the video settings you have saved separately.",

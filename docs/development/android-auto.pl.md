@@ -10,6 +10,12 @@ W 1.13-beta od buildu `202611230006` otwórz **Obraz → Skala interfejsu Androi
 
 Aby porównać czytelność, sprawdź tę samą nazwę ulicy przy tym samym zbliżeniu mapy. Zwróć też uwagę na położenie paska nawigacji i widoczność krawędzi. Plansze A, B i D mają stałe rozmiary napisów, więc do porównania DPI użyj mapy z telefonu.
 
+Od buildu `202611230008` profil Yamahy ustawia 624 × 400 px przy 140 DPI. W próbie z Android Auto 17.9 telefon narysował cztery kolumny aplikacji i dolny pasek. Wszystkie dziesięć ikon dało się zaznaczyć kolejno. Siatka przewinęła się przy wejściu w ostatni wiersz. Pole 624 × 384 przy 130 DPI również dawało cztery kolumny. Domyślny kadr wysyłany do licznika nadal obejmuje 680 × 408 pikseli strumienia.
+
+## Joystick w Android Auto
+
+W 1.13-beta od buildu `202611230008` krótko wychyl joystick w lewo lub prawo, aby wybrać poprzednią lub następną ikonę. Wychylenie w górę lub w dół wysyła odpowiedni kierunek. Przytrzymanie joysticka w lewo albo w prawo wysyła do telefonu ten kierunek. Przy pasku po lewej przytrzymaj joystick w lewo, aby przejść z siatki na pasek. Krótkimi ruchami wybierz na pasku Mapy lub listę aplikacji i wciśnij joystick, aby otworzyć ten widok.
+
 ## Porównanie obrazu na liczniku w 1.13-beta
 
 Przy odłączonej projekcji telefonu otwórz widok Motorize na liczniku i zakładkę **Obraz** w panelu Dextend. Wybieraj kolejno trzy warianty. Każdy przedstawia tę samą planszę z nazwami ulic, podziałkami przy krawędziach i liniami o szerokości 1 i 2 pikseli.

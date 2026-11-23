@@ -10,6 +10,12 @@ In 1.13-beta build `202611230006` and later, open **Video → Android Auto inter
 
 To compare legibility, look at the same street name at the same map zoom. Check the navigation bar position and all four map edges. The A, B and D test pictures use fixed text sizes, so use a live map from the phone to compare DPI settings.
 
+Starting in build `202611230008`, the Yamaha preset requests 624 × 400 pixels at 140 DPI. In a test with Android Auto 17.9, the phone showed four columns and a bottom bar. All ten apps could be selected in order. The grid scrolled when entering the last row. A 624 × 384 area at 130 DPI also produced four columns. The default crop sent to the dashboard covers 680 × 408 pixels of the video stream.
+
+## Android Auto joystick controls
+
+In 1.13-beta build `202611230008` and later, move the joystick briefly left or right to select the previous or next item. Moving it up or down sends that direction. Holding it left or right sends a directional press to the phone. With the bar on the left, hold left to move from the app grid to the bar. Use short movements to select Maps or the app launcher on the bar, then press the joystick to open it.
+
 ## Comparing pictures on the motorcycle display in 1.13-beta
 
 With phone projection disconnected, open Motorize navigation on the motorcycle and the **Video** tab in the Dextend panel. Select each of the three pictures in turn. Each shows the same street names, edge markings, and one- and two-pixel lines.

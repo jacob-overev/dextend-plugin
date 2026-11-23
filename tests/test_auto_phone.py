@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
         reg = packet(0xF1, struct.pack("<I", 5))
         aa.sendall(reg[:12] + bytes(4) + reg[16:])
         response = exact(aa, 60)
-        assert struct.unpack_from("<4I", response, 24) == (1, 624, 352, 30)
+        assert struct.unpack_from("<4I", response, 24) == (1, 624, 400, 30)
         rig.rpc(32771, {"buttonName": "PRESET_4", "buttonPressMode": "SHORT"})
         command(aa, 9, 102)
         select("carplay\n", "carplay")

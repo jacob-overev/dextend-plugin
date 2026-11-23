@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "d3acce9715c9cf2b6b25bc3e54362a30e1332087c0ec6ec48c653e40612c4cb1"
+      "current_sha256": "39f0398d3b1d15678825b659b50426d0aed078e781edfcec3e1cc0fde6ce215a"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -51,7 +51,7 @@
       "path": "tests/test_live.py",
       "origin": "dongle-sdl/test_live.py",
       "import_sha256": "885a162c8272bed8f0e19cf0fe03b819db7deee482acb961243735a82f6b4ffa",
-      "current_sha256": "9e0823f0c59d578edf7382b3a5d7ab14c184a41019fbe40a85737e0881d6481f"
+      "current_sha256": "63665bed4beb6a96b5a0cff8aa29015ef7573765f3b01f88b9aef7a4898b71c3"
     },
     {
       "path": "tests/test_probe.py",
@@ -63,7 +63,7 @@
       "path": "tests/test_recovery.py",
       "origin": "dongle-sdl/test_recovery.py",
       "import_sha256": "c9b49797027724643e30989a4f68d33a87c9ad12652595da9568255589c218fd",
-      "current_sha256": "a0f12b91c4d8234fb660d3cb5a4c55d056bcfadecd1698be6c0c0ab6358a802e",
+      "current_sha256": "f3bb54f9c4831fe3aabd47bd86cb0fd0acfb9943ef35f2ce1ea0f81ee1f9e48c",
       "merged_sources": [
         {
           "path": "tests/test_video_ack_guard.py",
@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "07549b5159a53ecd338c87733c2bb13d1cf4ceb5ab88f1b8f4bf4c0fd35182fb"
+      "current_sha256": "aae3acb7348e6fa14c7b3a113d5e9af798344da14f08899833a28a4bd1f4c51a"
     },
     {
       "path": "tools/build-musl.sh",

@@ -53,7 +53,7 @@ class ConfigTests(unittest.TestCase):
             json.loads(run.stdout),
             {
                 "AndroidAutoWidth": 624,
-                "AndroidAutoHeight": 352,
+                "AndroidAutoHeight": 400,
                 "KnobMode": 0,
                 "ScreenDPI": 140,
                 "nested": {"AndroidAutoHeight": 12, "KnobMode": 1},
@@ -94,7 +94,7 @@ class ConfigTests(unittest.TestCase):
     def test_each_subset_of_android_fields_and_unrelated_oem_values(self):
         from itertools import combinations
 
-        patched = {"AndroidAutoWidth": 624, "AndroidAutoHeight": 352,
+        patched = {"AndroidAutoWidth": 624, "AndroidAutoHeight": 400,
                    "KnobMode": 0, "ScreenDPI": 140}
         for length in range(len(patched) + 1):
             for keys in combinations(patched, length):

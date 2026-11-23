@@ -68,7 +68,7 @@ for mode, reserved in [("usb", False), ("wireless", True)]:
         os.environ.update(YAMAHA_AA_MODE=mode, YAMAHA_AA_PEER="02:00:00:00:00:01")
         rfcomm = Path(tmp) / "rfcomm-ready"
         os.environ["YAMAHA_AA_RFCOMM_PATH"] = str(rfcomm)
-        view = (656, 368) if reserved else (624, 352)
+        view = (656, 368) if reserved else (624, 400)
         if reserved:
             (Path(tmp) / "aa-video-session").write_text("[656,368,84,72,58,56,181]")
         rig = Rig(tmp, markers=reserved)
@@ -107,8 +107,13 @@ for mode, reserved in [("usb", False), ("wireless", True)]:
                 (Path(tmp) / "ccu-recover").unlink(missing_ok=True)
                 rig.start()
 
-                def press(preset, key):
-                    rig.rpc(32771, {"buttonName": f"PRESET_{preset}", "buttonPressMode": "SHORT"})
+                def press(preset, key, press_mode="SHORT"):
+                    name = f"PRESET_{preset}"
+                    if press_mode == "LONG":
+                        rig.rpc(32770, {"buttonName": name, "buttonEventMode": "BUTTONDOWN"})
+                    rig.rpc(32771, {"buttonName": name, "buttonPressMode": press_mode})
+                    if press_mode == "LONG":
+                        rig.rpc(32770, {"buttonName": name, "buttonEventMode": "BUTTONUP"})
                     while True:
                         header = read_exact(peer, 16)
                         magic, size, command, check = struct.unpack("<4I", header)
@@ -122,6 +127,12 @@ for mode, reserved in [("usb", False), ("wireless", True)]:
 
                 for preset, key in enumerate((106, 104, 100, 101, 102, 103)):
                     press(preset, key)
+                # Holding a horizontal direction reaches a side rail without a rotary step.
+                press(2, 111, "LONG")
+                press(3, 112, "LONG")
+                press(4, 102, "LONG")
+                press(5, 103, "LONG")
+                press(2, 100)
                 press(0, 106)
                 press(0, 200)  # Explicit double Back -> AA Home.
                 press(0, 106)  # A completed pair does not latch Home.

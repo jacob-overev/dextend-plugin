@@ -89,7 +89,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_aa_video_profile_is_persisted_and_validated(self):
         self.env["QUERY_STRING"] = "view=aa-video"
-        default = [624, 352, 44, 76, 32, 40]
+        default = [624, 400, 44, 76, 32, 40]
         custom = [640, 360, 82, 78, 62, 58]
         self.assertEqual(self.get()["geometry"], default)
         self.assertEqual(self.get()["defaultGeometry"], default)

@@ -716,8 +716,10 @@ def recover_blocked_v5_usb(minor):
             r.close()
 
 
-def display_geometry_order(phone_first):
+def display_geometry_order(phone_first, saved_legacy=False):
     with tempfile.TemporaryDirectory() as root:
+        if saved_legacy:
+            (Path(root) / "aa-video-session").write_text("[624,352,44,76,32,40,130]")
         r = Rig(root, markers=True, YAMAHA_AA_MODE="usb")
         def connect_aa():
             peer = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -734,7 +736,7 @@ def display_geometry_order(phone_first):
         try:
             if phone_first:
                 peer, view = connect_aa()
-                assert view == (624, 352)
+                assert view == (624, 400)
             r.ccu()
             (Path(root) / "ccu-recover").unlink(missing_ok=True)
             r.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]))
@@ -778,3 +780,4 @@ if __name__ == "__main__":
         print(f"OK: SDL 5.{minor} blocked USB, waiting card and fresh phone picture")
     display_geometry_order(False)
     display_geometry_order(True)
+    display_geometry_order(False, saved_legacy=True)

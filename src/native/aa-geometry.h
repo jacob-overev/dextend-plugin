@@ -16,7 +16,7 @@
 struct aa_geometry {
     unsigned width, height, left, right, top, bottom;
 };
-#define AA_YAMAHA_GEOMETRY {624, 352, 44, 76, 32, 40}
+#define AA_YAMAHA_GEOMETRY {624, 400, 44, 76, 32, 40}
 
 struct aa_profile {
     struct aa_geometry geometry;

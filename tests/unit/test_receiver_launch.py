@@ -121,7 +121,7 @@ class ReceiverLaunchTests(HostCase):
                 self.assertEqual(lines[4], "/tmp/.riddle.conf")
                 original = [{"AndroidWorkMode": 4, "BtAudio": 0}, {"BtAudio": 0, "cached": 1}]
                 changes = {"cp": {"BtAudio": 1}, "auto": {"AndroidWorkMode": 1},
-                           "aa": {"AndroidAutoWidth": 624, "AndroidAutoHeight": 352,
+                           "aa": {"AndroidAutoWidth": 624, "AndroidAutoHeight": 400,
                                   "ScreenDPI": 140, "KnobMode": 0}}[mode]
                 for index, old in zip((3, 5), original):
                     self.assertTrue(lines[index].startswith("data="))
