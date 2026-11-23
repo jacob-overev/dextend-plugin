@@ -33,7 +33,7 @@ class PriorityCycle(unittest.TestCase):
         subprocess.run(["cc", "-O2", str(ROOT / "src/native/phone-policy.c"), "-o", cls.policy],
                        check=True)
 
-    def replay(self, phones, steps, ticks, preference="carplay", timed=False):
+    def replay(self, phones, steps, ticks, preference="carplay", timed=False, cards=False):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             work = root / "tmp/yamaha-sdl"
@@ -60,8 +60,12 @@ class PriorityCycle(unittest.TestCase):
                    'echo Connections:; cat /tmp/acl 2>/dev/null; exit 0')
             (root / "tmp/clock").write_text("100.00 0\n")
             (root / "tmp/node").touch()
+            if cards:
+                (bonds/"names").write_text("".join(f"{p} Telefon Łucji\n" for p,_ in phones))
+            capture = 'if [ -s card-state ]; then tr "\\n" "|" <card-state >>/tmp/cards; echo >>/tmp/cards; fi' if cards else ""
             cases = "\n".join(f"{tick}) {action} ;;" for tick, action in steps.items())
             script(root / "bin/sleep", f"""
+{capture}
 n=$(cat /tmp/tick 2>/dev/null || echo 0)
 n=$((n+1))
 echo "$n" >/tmp/tick
@@ -89,12 +93,99 @@ esac
                 mocks = ("sleep", "pidof", "killall", "hcitool", "hciconfig")
                 functions = "".join(f'{name}() {{ /opt/{name} "$@"; }}\n' for name in mocks)
                 shell = [busybox, "ash", "-c", functions + ". ./supervise-auto.sh"]
+            if cards:
+                cmd.extend(["--setenv", "DEXTEND_CARD_DIR", "/tmp/assets"])
             with socket.socket(socket.AF_UNIX) as sock:
                 sock.bind(str(root / "run/adb-driver"))
                 subprocess.run(cmd + ["--setenv", "PATH", "/opt:/usr/bin:/bin", "--chdir",
                                       "/tmp/yamaha-sdl"] + shell,
                                check=True, timeout=90)
+            if cards:
+                return (root/"tmp/cards").read_text().splitlines()
             return (root / ("tmp/timed" if timed else "tmp/events")).read_text().splitlines()
+
+    def test_card_distinguishes_empty_registry_from_unreadable(self):
+        events = self.replay(
+            [], {11: "rm -f /tmp/bluetooth/*/linkkeys"}, 22, cards=True
+        )
+        self.assertTrue(any(" empty NONE 0 0 0 0|" in x for x in events), events)
+        self.assertTrue(any(" failure NONE 0 0 0 101|" in x for x in events), events)
+
+    def test_card_tracks_actual_target_deadline_and_specific_failure(self):
+        events = self.replay([(ANDROID, "AAP")], {}, 22, cards=True)
+        self.assertTrue(
+            any(" dial AAP " in x and " 1 1 0|Telefon Łucji|" in x for x in events),
+            events,
+        )
+        failed = next(x for x in events if " failure AAP " in x)
+        head = failed.split("|")[0].split()
+        self.assertEqual(head[-1], "201")
+        self.assertGreater(int(head[3]), int(head[0]))
+        self.assertNotIn(ANDROID, " ".join(events))
+
+    def test_card_local_bluetooth_errors_and_indeterminate_call(self):
+        for rc, code in [(2, 110), (3, 111), (4, 112), (5, 113), (6, 201)]:
+            with self.subTest(rc=rc):
+                events = self.replay(
+                    [(ANDROID, "AAP")],
+                    {
+                        1: f"""echo '[ "$1" != --connect ] || exit {rc}' >>bluetooth-autoconnect"""
+                    },
+                    23,
+                    cards=True,
+                )
+                self.assertTrue(any(f" 1 1 {code}|" in row for row in events), events)
+
+    def test_card_pairing_window_and_queue_share_the_real_deadline(self):
+        events = self.replay(
+            [(IPHONE, "IAP2"), (ANDROID, "AAP")],
+            {3: "echo 124 >pairing-until"},
+            38,
+            cards=True,
+        )
+        self.assertTrue(any(" pair NONE 124 " in row for row in events), events)
+        attempts = [row.split("|")[0].split() for row in events if " dial " in row]
+        self.assertTrue(attempts, events)
+        self.assertGreaterEqual(int(attempts[0][0]), 124)
+        self.assertEqual(
+            attempts[0][2:6], ["IAP2", str(int(attempts[0][0]) + 10), "1", "2"]
+        )
+
+    def test_card_wifi_handover_deadline_yields_to_the_next_device(self):
+        events = self.replay(
+            [(IPHONE, "IAP2"), (ANDROID, "AAP")],
+            {
+                1: IAP2,
+                9: "cp priority-carplay priority-iap2-ended",
+            },
+            33,
+            cards=True,
+        )
+        self.assertTrue(any(" wifi IAP2 124 1 2 0|" in row for row in events), events)
+        self.assertTrue(
+            any(" dial AAP " in row and " 2 2 0|" in row for row in events), events
+        )
+
+    def test_card_wired_owner_does_not_report_wireless_attempt(self):
+        events = self.replay(
+            [(IPHONE, "IAP2"), (ANDROID, "AAP")],
+            {
+                1: "mkdir -p /sys/class/android_usb/android0; echo CONFIGURED >/sys/class/android_usb/android0/state",
+                15: "rm /sys/class/android_usb/android0/state",
+            },
+            21,
+            cards=True,
+        )
+        snapshot = [row.split("|")[0].split() for row in events]
+        self.assertTrue(
+            any(row[1] == "usb" and row[2] == "IAP2" for row in snapshot), events
+        )
+        self.assertFalse(
+            any(row[1] == "dial" and int(row[0]) < 115 for row in snapshot)
+        )
+        self.assertTrue(
+            any(row[1] == "dial" and row[4:6] == ["1", "2"] for row in snapshot)
+        )
 
     def test_first_attempt_and_wrap_follow_platform_preference(self):
         phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
@@ -139,6 +230,43 @@ esac
         self.assertIn(f"bt --connect {ANDROID} AUTO", events)
         self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)
         self.assertEqual(sum(e.startswith("bt --connect") for e in events), 1)
+
+    def test_missing_profile_retries_aap_on_its_own_turn_after_two_iphones(self):
+        phones = [(ANDROID, ""), (IPHONE, "IAP2"), (SECOND_ANDROID, "IAP2")]
+        events = self.replay(phones, {38: AAP, 42: "echo ready >phone-state"}, 51, preference="none")
+        self.assertEqual([e for e in events if e.startswith("bt --connect")], [
+            f"bt --connect {ANDROID} AUTO", f"bt --connect {IPHONE} AUTO",
+            f"bt --connect {SECOND_ANDROID} AUTO", f"bt --connect {ANDROID} AAP"])
+        self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)
+
+    def test_unknown_phone_can_answer_with_iap2_during_directed_aap_retry(self):
+        events = self.replay([(IPHONE, "")], {23: IAP2, 26: "echo ready >phone-state"}, 36)
+        self.assertEqual([e for e in events if e.startswith("bt --connect")],
+                         [f"bt --connect {IPHONE} AUTO", f"bt --connect {IPHONE} AAP"])
+        self.assertIn("priority_negotiating candidate=1 service=IAP2", events)
+        self.assertNotIn("STAGE AUTO_SELECT platform=aa-wireless", events)
+
+    def test_unknown_phone_answers_only_after_directed_iap2(self):
+        phones = [(IPHONE, ""), (ANDROID, "AAP")]
+        respond = f"""echo 'if [ "$2 $3" = "{IPHONE} IAP2" ]; then {IAP2}; fi' >>bluetooth-autoconnect"""
+        events = self.replay(phones, {1: respond}, 62, preference="none")
+        calls = [e for e in events if e.startswith("bt --connect")]
+        self.assertEqual(calls, [f"bt --connect {IPHONE} AUTO", f"bt --connect {ANDROID} AAP",
+                                 f"bt --connect {IPHONE} AAP", f"bt --connect {ANDROID} AAP",
+                                 f"bt --connect {IPHONE} IAP2"])
+        self.assertIn("priority_negotiating candidate=1 service=IAP2", events)
+        self.assertNotIn("STAGE AUTO_SELECT platform=aa-wireless", events)
+
+    def test_android_can_answer_during_directed_iap2(self):
+        respond = f"""echo 'if [ "$3" = IAP2 ]; then {AAP}; fi' >>bluetooth-autoconnect"""
+        events = self.replay([(ANDROID, "")], {1: respond}, 49)
+        self.assertIn(f"bt --connect {ANDROID} IAP2", events)
+        self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)
+
+    def test_unanswered_unknown_phone_returns_to_discovery(self):
+        events = self.replay([(IPHONE, "")], {}, 70)
+        self.assertEqual([e for e in events if e.startswith("bt --connect")],
+                         [f"bt --connect {IPHONE} {profile}" for profile in ("AUTO", "AAP", "IAP2", "AUTO")])
 
     def test_rejected_request_releases_turn_without_waiting_for_timeout(self):
         phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
@@ -211,6 +339,33 @@ esac
                                                   23: "echo ready >phone-state"}, 30)
         self.assertFalse(any(e.startswith("bt --connect") for e in events))
         self.assertIn("priority_incoming service=AAP", events)
+
+    def test_panel_window_pauses_dials_and_resumes_saved_priority(self):
+        phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
+        events = self.replay(phones, {3: "echo 124 >pairing-until"}, 37, timed=True)
+        calls = [line for line in events if " priority_attempt " in line]
+        self.assertTrue(calls and int(calls[0].split()[0]) >= 24)
+        self.assertIn("candidate=1 total=2 service=IAP2", calls[0])
+        self.assertIn("3 bluetooth_listen_accepted", events)
+
+    def test_panel_window_accepts_a_new_iphone_while_android_is_saved(self):
+        events = self.replay([(ANDROID, "AAP")], {
+            3: "echo 230 >pairing-until", 12: IAP2, 18: "echo ready >phone-state",
+        }, 40)
+        self.assertFalse(any(line.startswith("bt --connect") for line in events))
+        self.assertIn("priority_incoming service=IAP2", events)
+        self.assertIn("priority_negotiating candidate=incoming service=IAP2", events)
+
+    def test_forgotten_live_profile_stays_out_of_queue_until_paired_again(self):
+        phones = [(IPHONE, "IAP2")]
+        remove = f': > /tmp/bluetooth/02:00:00:00:AA:01/linkkeys; touch forgotten-{IPHONE}'
+        restore = f'echo "{IPHONE} fixture" >/tmp/bluetooth/02:00:00:00:AA:01/linkkeys'
+        events = self.replay(phones, {9: IAP2, 12: remove, 75: restore}, 82, timed=True)
+        self.assertTrue(any("priority_negotiating" in line for line in events))
+        self.assertFalse(any(12 <= int(line.split()[0]) < 75 and
+                             ("priority_attempt" in line or "priority_incoming" in line)
+                             for line in events))
+        self.assertIn("75 priority_incoming service=IAP2", events)
 
     def test_quiet_period_after_each_failure(self):
         events = self.replay([(IPHONE, "IAP2")], {}, 222, timed=True)

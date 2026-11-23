@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "015df4965eadd8fdcc9d6a8ef0281065d3cfc199d69efdee4cf77c6f379f6c28"
+      "current_sha256": "8f35b38dfccc875642845c402facf4697252fc289acb039dca208cd8b13ea0fb"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -63,7 +63,7 @@
       "path": "tests/test_recovery.py",
       "origin": "dongle-sdl/test_recovery.py",
       "import_sha256": "c9b49797027724643e30989a4f68d33a87c9ad12652595da9568255589c218fd",
-      "current_sha256": "94b4a8789a50f31f488eed1a9bb692c2c1b224a83c895054db3c05c33588b70e",
+      "current_sha256": "a0f12b91c4d8234fb660d3cb5a4c55d056bcfadecd1698be6c0c0ab6358a802e",
       "merged_sources": [
         {
           "path": "tests/test_video_ack_guard.py",
@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "dfbbcac5609cce3e378eca5e4f3c1ec432520b87e22d4356b31e9e04e88922db"
+      "current_sha256": "725c48f0d10558b57be4108db81700f4b4f87823bd4058fb8e137b6f24243b9b"
     },
     {
       "path": "tools/build-musl.sh",
@@ -105,7 +105,7 @@
       "path": "tools/build-waiting.py",
       "origin": "dongle-sdl/commercial/build-distribution-waiting.py",
       "import_sha256": "16ddbe19f9418c5f8b6601fab4dca0fefd629ee9e20bf15a4ba0bcab433e5ef4",
-      "current_sha256": "8ac5c7dbe5f53eeda7aff9e3447489038ce566415061019f464df119d0bbf3f3"
+      "current_sha256": "b85d771074a9132265c2e04e88c11fbcab257e744f1a389c4272cab845fbe92d"
     },
     {
       "path": "licenses/Lato-OFL-1.1.txt",
@@ -123,7 +123,7 @@
       "path": "src/runtime/boot-live.sh",
       "origin": "verified-native-rc2-runtime:boot-live.sh",
       "import_sha256": "34131e764fef0426dd14fdcdcc6e6a1fbf1017502a6ab969553e7db0c55f25c3",
-      "current_sha256": "c98d6a4de516e6832065b9713bcc8af1596ce555ec348587ff975607c2c9e4c5"
+      "current_sha256": "23870b755cb100f2c5f656019067a96c8ffc1fa9499dafcf0184938b8a6ba19c"
     },
     {
       "path": "src/runtime/iap2-wifi-test-step.sh",
@@ -135,7 +135,7 @@
       "path": "src/runtime/prepare-aoa-independent.sh",
       "origin": "verified-native-rc2-runtime:prepare-aoa-independent.sh",
       "import_sha256": "de616d9d82a675d34aa8eea85874204ada0345f102316b1a260e08a26aab9de5",
-      "current_sha256": "8ee43b5bb4fedda60cf47e81e9d17e660667886fc3af57e3192c9d681dc87d25"
+      "current_sha256": "c5fe7efc8c35f3b55b503f186266ed0b50887f07163b319b2f29b544aa12fdd5"
     },
     {
       "path": "src/runtime/restart-live-carplay.sh",
@@ -159,13 +159,13 @@
       "path": "src/runtime/supervise-ccu.sh",
       "origin": "verified-native-rc2-runtime:supervise-ccu.sh",
       "import_sha256": "968d39d1f1dd88c8e64c68cecd8f2a3244b5d58ae48a43b36b283ec9784eda3f",
-      "current_sha256": "d0a416c342f403136a924db43db47fa854af03f348e5d721b5e416edda14088e"
+      "current_sha256": "1066cd33e9a698b998c1fd3f265fc85d4c872d66cd7738422cfea549534ac2b6"
     },
     {
       "path": "src/runtime/supervise-phone.sh",
       "origin": "verified-native-rc2-runtime:supervise-phone.sh",
       "import_sha256": "97ef9feaab0d95dd19c588e7df49e25561df06acfa4a121991dca35dbe3be3fc",
-      "current_sha256": "63e475873f1ae9685e616b3a119055938a6eb7ae6039311d9e580542eab5f198"
+      "current_sha256": "8c790130e61eaeb6e789301abbd7ec25005c7dd1c979f34e0506dc703e2e4392"
     },
     {
       "path": "licenses/GCC-copyright.txt",
@@ -195,19 +195,25 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "c79e9d5c43170f14691af972a11b3c5d094ca087910eb98b1ea090d3906411da"
+      "current_sha256": "27b3d353c900309adee74318e57ff5ee4a399e271d2ecd8b5ab9d67a27d32507"
     },
     {
       "path": "packaging/native-boot.sh.in",
       "origin": "native-clean-rc2 generated native-boot.sh (digest placeholders only)",
       "import_sha256": "82c8306faec4f28bc4cb3707842b55899d3bba27aecb6180d594c205395ec749",
-      "current_sha256": "bbc02c6a9cb18899dbeca201216dac0d32570302bdeb89fea9bbc140769cebe9"
+      "current_sha256": "c2b4ef603f539296528a2f4d880fa19b3aadc147eb8cc9346c3bfe1ac3b91b48"
     },
     {
       "path": "packaging/custom_init.sh.in",
       "origin": "native-clean-rc2 generated custom_init.sh (digest placeholders only)",
       "import_sha256": "db90131b2ec8f155f842fed8fe1b67f029573477ec4de68c1a6616695d23672b",
       "current_sha256": "2f1f8cd354a59aba1513f39980974d53fe03513521ff52d4e3e78087d9ac3a53"
+    },
+    {
+      "path": "src/assets/waiting.h264",
+      "origin": "0.33-alpha Yamaha-verified waiting-2025.10.15.1127.h264",
+      "import_sha256": "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd",
+      "current_sha256": "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd"
     }
   ]
 }

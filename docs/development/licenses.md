@@ -15,6 +15,6 @@ The license permits use, modification and redistribution for the noncommercial p
 | Lato | SIL OFL 1.1; `licenses/Lato-OFL-1.1.txt` |
 | DejaVu Sans Mono Bold | Glyph bitmaps on the waiting screen; license in `licenses/DejaVu-Bitstream-Vera.txt` |
 
-Paths in `licenses/file-map.json` are relative to the repository root. The map covers the project's programs, scripts, tests and accompanying materials, along with separately licensed components in that scope. The package includes the original PolyForm text, the Overev notice and the source map. It preserves driver, library and font notices. No additional noncommercial restriction applies to those separate licenses. We check the map with `python3 tools/check_licenses.py`.
+Paths in `licenses/file-map.json` are relative to the repository root. The map covers the project's programs, scripts, tests and accompanying materials, along with separately licensed components in that scope. The package includes the original PolyForm text, the Overev notice and a copy of the source map that omits host-only files under `tests/`. Their individual entries are available in the repository. It preserves driver, library and font notices. No additional noncommercial restriction applies to those separate licenses. We check the map with `python3 tools/check_licenses.py`.
 
 © 2026 Overev · [overev.com](https://overev.com/)

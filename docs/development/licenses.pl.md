@@ -28,7 +28,8 @@ Mapa `licenses/file-map.json` używa ścieżek względem głównego katalogu
 repozytorium i obejmuje własne programy, skrypty, testy i materiały
 towarzyszące oraz odrębnie licencjonowane składniki z tego zakresu. Pakowanie dostarcza oryginalny
 tekst PolyForm, notę Overev i mapę źródeł oraz zachowuje noty sterownika,
-bibliotek i fontu. Te odrębne licencje nie otrzymują dodatkowych ograniczeń NC.
+bibliotek i fontu. Wpisy plików z `tests/` są dostępne w pełnej mapie w repozytorium.
+Paczka na urządzenie pomija te wpisy. Te odrębne licencje nie otrzymują dodatkowych ograniczeń NC.
 Mapę sprawdzamy poleceniem `python3 tools/check_licenses.py`.
 
 © 2026 Overev · [overev.com](https://overev.com/)

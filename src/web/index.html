@@ -7,11 +7,11 @@
     <meta name="color-scheme" content="dark" />
     <title>Dextend / Console by Overev</title>
     <link rel="stylesheet" href="console.css?v=build" />
-    <script defer src="i18n.js?v=build"></script>
+    <script defer src="i18n.js?v=build-pairing"></script>
     <script defer src="console.js?v=build"></script>
     <script defer src="aa-video.js?v=build"></script>
     <script defer src="debug.js?v=build"></script>
-    <script defer src="phones.js?v=build"></script>
+    <script defer src="phones.js?v=build-pairing"></script>
     <script defer src="restore.js?v=build"></script>
     <script defer src="diagnostics.js?v=build"></script>
   </head>
@@ -185,10 +185,13 @@
                   <li class="muted" data-i18n>Pobieranie telefonów…</li>
                 </ol>
                 <p class="help" data-i18n>
-                  Pierwszy na liście ma najwyższy priorytet. Nowy telefon sparuj przez Bluetooth z
-                  donglem, a następnie odśwież listę.
+                  Aby dodać telefon, rozłącz aktywną projekcję. Na dwie minuty możesz wstrzymać
+                  automatyczne próby łączenia i wyszukać Dextend w ustawieniach Bluetooth telefonu.
                 </p>
               </div>
+            </div>
+            <div class="actions">
+              <button id="phone-pair" type="button" disabled data-i18n>Dodaj telefon</button>
             </div>
             <p id="phone-status" role="status" aria-live="polite" data-i18n>Łączenie z donglem…</p>
             <div class="actions">

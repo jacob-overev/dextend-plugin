@@ -85,6 +85,18 @@ class DiagnosticsTests(unittest.TestCase):
         )
         self.assertIn("stage=namespace errno=1", (self.logs / "events").read_text())
 
+    def test_last_boot_failure_reports_the_recorded_reason_or_absence(self):
+        state = self.base / "usb-v1"
+        state.mkdir()
+        self.script.write_text(self.script.read_text().replace("/etc/yamaha-sdl/usb-v1", str(state)))
+        failure = state / "last-boot-failure"
+        for value in (None, "factory_not_ready rc=75", "native_start_failed rc=1"):
+            with self.subTest(value=value):
+                if value:
+                    failure.write_text(value + "\n")
+                self.assertIn("last-boot-failure=" + (value or "absent") + "\n",
+                              self.run_log("report").stdout)
+
     def test_report_includes_events_but_not_configuration_files(self):
         self.run_log("event", "native", "failed", "stage=probe_auto_runtime", "rc=2")
         report = self.run_log("report")
@@ -231,11 +243,12 @@ esac
         self.assertIn("healthy", result.stdout)
         self.assertNotIn("resume-factory", (self.root / "actions").read_text())
 
-    def test_probe_failure_does_not_pause_factory(self):
-        # Probe exit=1 is deliberately accepted by OEM; use the factory barrier.
+    def test_factory_timeout_leaves_oem_running_and_returns_retry_code(self):
         result = self.run_boot("factory-ready")
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 75, result.stderr)
         actions = (self.root / "actions").read_text().splitlines()
+        self.assertNotIn("resume-factory", actions)
+        self.assertNotIn("stop", actions)
         self.assertNotIn("pause-factory", actions)
         self.assertNotIn("start", actions)
 

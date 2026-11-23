@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <signal.h>
+#include <time.h>
 #include <unistd.h>
 #define JSMN_STRICT
 #define JSMN_PARENT_LINKS
@@ -72,11 +73,12 @@ static FILE *read_file(const char *name)
     }
     return fdopen(fd, "r");
 }
-static void lines(const char *file, int kind)
+static int lines(const char *file, int kind)
 {
     FILE *f = read_file(file);
     if (!f)
-        return;
+        return -1;
+    int complete = 1;
     char line[1024];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -89,8 +91,11 @@ static void lines(const char *file, int kind)
             continue;
         line[17] = 0;
         struct phone *p = find(line, kind == 0);
-        if (!p)
+        if (!p) {
+            if (kind == 0 && address(line))
+                complete = 0;
             continue;
+        }
         char *v = line + 18;
         v[strcspn(v, "\r\n")] = 0;
         if (kind == 0)
@@ -100,27 +105,41 @@ static void lines(const char *file, int kind)
         } else if (!strcmp(v, "IAP2") || !strcmp(v, "AAP"))
             snprintf(p->service, sizeof(p->service), "%.7s", v);
     }
+    complete = complete && !ferror(f);
     fclose(f);
+    return complete ? 0 : -1;
 }
-static void discover(void)
+static int discover(void)
 {
     char base[512];
     path(base, sizeof(base), "/tmp/bluetooth");
     DIR *d = opendir(base);
     if (!d)
-        return;
+        return -1;
+    int controllers = 0, complete = 1;
     struct dirent *e;
     char file[1024];
-    while ((e = readdir(d)))
+    for (;;) {
+        errno = 0;
+        e = readdir(d);
+        if (!e) {
+            if (errno)
+                complete = 0;
+            break;
+        }
         if (address(e->d_name)) {
+            controllers++;
             snprintf(file, sizeof(file), "%s/%s/linkkeys", base, e->d_name);
-            lines(file, 0);
+            if (lines(file, 0))
+                complete = 0;
             snprintf(file, sizeof(file), "%s/%s/names", base, e->d_name);
             lines(file, 1);
         }
+    }
     closedir(d);
     snprintf(file, sizeof(file), "%s/services", base);
     lines(file, 2);
+    return controllers && complete ? 0 : -1;
 }
 static int token_eq(const char *s, jsmntok_t *t, const char *v)
 {
@@ -224,7 +243,11 @@ static int parse_forget(const char *s, size_t size, char id[18])
         } else
             return -1;
     }
-    return seen == 3 && address(id) && find(id, 0) ? 0 : -1;
+    struct phone *phone = seen == 3 ? find(id, 0) : NULL;
+    if (!phone)
+        return -1;
+    strcpy(id, phone->id);
+    return 0;
 }
 /* The daemon owns bond persistence; success also requires the bond to vanish.
  * A method-return alone only acknowledges its request handler. */
@@ -235,9 +258,12 @@ static int forget_phone(const char *id)
     int lock = open(file, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (lock < 0)
         return -1;
-    if (flock(lock, LOCK_EX | LOCK_NB)) {
-        close(lock);
-        return -2;
+    for (unsigned i = 0; flock(lock, LOCK_EX | LOCK_NB); i++) {
+        if (errno != EWOULDBLOCK || i == 10) {
+            close(lock);
+            return -2;
+        }
+        usleep(100000);
     }
     path(file, sizeof(file), "/tmp/yamaha-sdl/bluetooth-autoconnect");
     pid_t child = fork();
@@ -272,9 +298,12 @@ static int forget_phone(const char *id)
         } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
             for (unsigned i = 0; i < 10; i++) {
                 count = 0;
-                discover();
-                if (!find(id, 0)) {
-                    result = 0;
+                if (!discover() && !find(id, 0)) {
+                    /* The supervisor can still see the old RFCOMM node after
+                     * BlueZ removes the bond. Ignore it until a new bond exists. */
+                    snprintf(file, sizeof(file), "%s/tmp/yamaha-sdl/forgotten-%s", root, id);
+                    int fd = open(file, O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600);
+                    result = fd < 0 ? -1 : close(fd);
                     break;
                 }
                 usleep(100000);
@@ -417,6 +446,35 @@ static int save(void)
     close(l);
     return rc;
 }
+/* The supervisor compares the same boot clock with /proc/uptime. */
+static int request_pairing(void)
+{
+    char dest[512], tmp[544];
+    struct timespec now;
+    if (clock_gettime(CLOCK_BOOTTIME, &now))
+        return -1;
+    path(dest, sizeof(dest), "/tmp/yamaha-sdl/pairing-until");
+    snprintf(tmp, sizeof(tmp), "%s.XXXXXX", dest);
+    int fd = mkstemp(tmp);
+    if (fd < 0)
+        return -1;
+    int ok = dprintf(fd, "%ld\n", (long)now.tv_sec + 120) > 0;
+    if (close(fd) || !ok || rename(tmp, dest)) {
+        unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+static int pair_action(const char *s, size_t size)
+{
+    jsmn_parser p;
+    jsmntok_t t[4];
+    jsmn_init(&p);
+    return !memchr(s, 0, size) && jsmn_parse(&p, s, size, t, 4) == 3 &&
+           t[0].type == JSMN_OBJECT && t[0].size == 1 &&
+           token_eq(s, &t[1], "action") && token_eq(s, &t[2], "pair") &&
+           strspn(s + t[0].end, " \t\r\n") == size - (size_t)t[0].end;
+}
 static int csrf(char out[65], int create)
 {
     char file[512];
@@ -498,8 +556,9 @@ int main(int argc, char **argv)
 #endif
     const char *query = getenv("QUERY_STRING");
     int video = argc == 1 && query && !strcmp(query, "view=aa-video");
+    int registry_ready = 0;
     if (!video) {
-        discover();
+        registry_ready = discover() == 0;
         load();
         sort();
     }
@@ -507,10 +566,18 @@ int main(int argc, char **argv)
         char token[65];
         return csrf(token, 1) ? 2 : 0;
     }
-    if (argc == 2 && !strcmp(argv[1], "--candidates")) {
+    if (argc == 3 && !strcmp(argv[1], "--card-name")) {
+        struct phone *phone = find(argv[2], 0);
+        if (phone) {
+            for (const unsigned char *c = (const unsigned char *)phone->name; *c; ++c)
+                putchar(*c < 32 || *c == 127 ? ' ' : *c);
+        }
+        return 0;
+    }
+    if (argc == 2 && (!strcmp(argv[1], "--candidates") || !strcmp(argv[1], "--card-candidates"))) {
         for (unsigned i = 0; i < count; i++)
             printf("%s %s\n", phones[i].id, *phones[i].service ? phones[i].service : "AUTO");
-        return 0;
+        return !registry_ready && !strcmp(argv[1], "--card-candidates") ? 3 : 0;
     }
     if (argc == 4 && !strcmp(argv[1], "--choose")) {
         if (!address(argv[2]) || !address(argv[3]))
@@ -555,7 +622,10 @@ int main(int argc, char **argv)
             return fail(400, "Nieprawidłowe ustawienia.");
         char forget_id[18];
         int forgetting = !video && !parse_forget(data, n, forget_id);
-        if (!video && !forgetting && parse(data, n, 1))
+        int pairing = !video && pair_action(data, n);
+        if (!video && !pairing && !registry_ready)
+            return fail(503, "Rejestr parowań Bluetooth jest niedostępny.");
+        if (!video && !forgetting && !pairing && parse(data, n, 1))
             return fail(400, "Nieprawidłowa kolejność telefonów.");
         /* Serialize persistent writes with installation and OEM restoration. */
         char installer_lock[512];
@@ -563,6 +633,7 @@ int main(int argc, char **argv)
         if (mkdir(installer_lock, 0700))
             return fail(409, "Trwa operacja na oprogramowaniu adaptera.");
         int result = video        ? aa_write_geometry(video_path, &geometry, 1)
+                     : pairing    ? request_pairing()
                      : forgetting ? forget_phone(forget_id)
                                   : save();
         int reload_requested = 0;
@@ -575,8 +646,30 @@ int main(int argc, char **argv)
                 reload_requested = 1;
             }
         }
+        if (forgetting && !result) {
+            /* Reread under the installer lock to preserve the latest priorities. */
+            load();
+            for (unsigned i = 0; i < orders; i++) {
+                if (!strcasecmp(order[i], forget_id)) {
+                    memmove(order + i, order + i + 1, (orders - i - 1) * sizeof(*order));
+                    orders--;
+                    if (save())
+                        result = -3;
+                    break;
+                }
+            }
+        }
         rmdir(installer_lock);
+        if (pairing) {
+            if (result)
+                return fail(503, "Nie udało się włączyć parowania.");
+            headers(200);
+            puts("{\"requested\":true}");
+            return 0;
+        }
         if (forgetting) {
+            if (result == -3)
+                return fail(500, "Usunięto sparowanie, ale zapis kolejności nie powiódł się.");
             if (result == -2)
                 return fail(409, "Bluetooth jest zajęty. Spróbuj ponownie.");
             if (result)
@@ -608,7 +701,8 @@ int main(int argc, char **argv)
         puts("}");
         return 0;
     }
-    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"devices\":[", preferred, token);
+    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"registryReady\":%s,\"devices\":[",
+           preferred, token, registry_ready ? "true" : "false");
     for (unsigned i = 0; i < count; i++) {
         struct phone *p = phones + i;
         if (i)

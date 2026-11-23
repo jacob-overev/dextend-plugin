@@ -13,6 +13,7 @@ dist/
 *.tar.gz
 *.tar.lzma
 *.h264
+!src/assets/waiting.h264
 *.png
 .env
 .env.*

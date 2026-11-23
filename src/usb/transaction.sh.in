@@ -329,7 +329,8 @@ for n in /etc/yamaha-sdl /etc/wifi-usb; do
 done
 if exists /script/custom_init.sh.dextend-new; then
     matches /script/custom_init.sh.dextend-new "$hook_sha" ||
-        matches /script/custom_init.sh.dextend-new "${beta1_hook_sha:-}" ||
+        matches /script/custom_init.sh.dextend-new "${beta15_hook_sha:-}" ||
+    matches /script/custom_init.sh.dextend-new "${beta1_hook_sha:-}" ||
         matches /script/custom_init.sh.dextend-new "${v033_hook_sha:-}" ||
         matches /script/custom_init.sh.dextend-new "${recent_hook_sha:-}" ||
         matches /script/custom_init.sh.dextend-new "${previous_hook_sha:-}" ||
@@ -352,7 +353,7 @@ if exists "$s"; then
         rel=${x#"$s"}
         case "$rel" in
             '' | /releases | /radio | /radio.new) [ -d "$x" ] || reject BAD_STATE_TYPE ;;
-            /radio-output | /install-result | /install-result.new | /install-detail | /install-detail.new | /install-version | /install-version.new | /service-release | /service-release.new | /format | /boot.sh | /original-hook-absent | /active | /previous | /pending | /attempted | /confirmed | /status | /transaction | /active.new | /previous.new | /pending.new | /attempted.new | /confirmed.new | /status.new | /transaction.new)
+            /last-boot-failure | /last-boot-failure.new | /radio-output | /install-result | /install-result.new | /install-detail | /install-detail.new | /install-version | /install-version.new | /service-release | /service-release.new | /format | /boot.sh | /original-hook-absent | /active | /previous | /pending | /attempted | /confirmed | /status | /transaction | /active.new | /previous.new | /pending.new | /attempted.new | /confirmed.new | /status.new | /transaction.new)
                 regular "$x" || reject BAD_STATE_TYPE
                 ;;
             /radio/* | /radio.new/*)
@@ -447,6 +448,9 @@ installed_boot_sha=$boot_sha
 if exists "$hook"; then
     if matches "$hook" "$hook_sha"; then
         hook_state=managed
+    elif matches "$hook" "${beta15_hook_sha:-}"; then
+        hook_state=managed
+        installed_boot_sha=$beta15_boot_sha
     elif matches "$hook" "${beta1_hook_sha:-}"; then
         hook_state=managed
         installed_boot_sha=$beta1_boot_sha
@@ -618,6 +622,9 @@ restore_oem() {
     # Make the next boot OEM before deleting the runtime. Running services end
     # only at the deliberate power cycle, after the updater has finished.
     [ "$hook_state" = absent ] || rm "$hook"
+    if [ "$(readlink /tmp/not_change_mass_storage 2>/dev/null || true)" = /mnt/UPAN/dongle-logs/. ]; then
+        rm /tmp/not_change_mass_storage
+    fi
     sync
     # Remove side files before the ownership marker so retries still recognise them.
     while read -r path; do

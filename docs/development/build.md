@@ -1,6 +1,6 @@
 # Building the plugin
 
-We build locally and use a new output directory outside the repository. The build does not connect to the adapter. Our build environment includes Python 3.11+, OpenSSL, BusyBox, bwrap, host GCC, make, curl, tar, QEMU user (qemu-arm), the OpenSSH client, ARM soft-float binutils, `arm-linux-gnueabi-gcc`, FFmpeg with libx264, fontconfig, Pillow and DejaVu Sans Mono Bold. The kernel module requires ARM GCC **4.9.4**.
+We build locally and use a new output directory outside the repository. The build does not connect to the adapter. Our build environment includes Python 3.11+ with `cryptography`, Node.js 18.15+, OpenSSL, BusyBox, bwrap, host GCC with ASan and UBSan, make, curl, tar, QEMU user (qemu-arm), the OpenSSH client, ARM soft-float binutils, `arm-linux-gnueabi-gcc`, FFmpeg with libx264, fontconfig, Pillow and DejaVu Sans Mono Bold. The kernel module requires ARM GCC **4.9.4**.
 
 <a id="budowa-img-wydania"></a>
 
@@ -49,6 +49,10 @@ python3 tests/test_usb_packages.py --check-release-img /absolute/path/to/A15W_Up
 
 ## Host tests
 
+`build-release.sh` runs `sh tools/test-unit.sh` before creating the output directory or compiling ARM code. A failure or a skipped mandatory case stops the build. To run this stage on its own, use the same command from the repository root. The tests use temporary keys, sample data and host executables. They require no OEM dump, release signing key or attached adapter. Test programs stay on the host.
+
+For the full host suite, including the CCU simulator and installer integration tests, run
+
 ```sh
 sh tools/test.sh
 ```
@@ -92,7 +96,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-The waiting screen uses the approved `src/assets/waiting.png` and is encoded as one 640×360 H.264 frame. Both it and the IMG take the Dextend release number from the root `VERSION` file. At startup the plugin reads the firmware version from `/etc/software_version`. The optional hardware revision lookup with `riddleBoxCfg -g hardwareVer` needs validation on a physical adapter. A failed lookup or a value that does not fit is displayed as a dash. The fallback screen in the IMG includes the Dextend version even without device readings.
+Packaging checks the reference frame tested on Yamaha hardware and stores its first 18,968 bytes as `card-top.bin`. This asset contains the codec headers and the top of the card. The adapter encodes the current status and metadata into the two lower slices of every picture, including the first one.
 
 The package contains the LZMA runtime, coordinator and startup hook. Packaging refuses to overwrite the output directory and does not write flash or install the plugin. The [USB installation guide](../installation.md) covers installation on the adapter.
 

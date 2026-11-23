@@ -76,7 +76,7 @@ case "${1:-}" in
         printf 'version='
         head -c 80 /tmp/dextend-service/waiting-version 2>/dev/null || true
         printf '\nINSTALL AND START\n'
-        for n in status active pending attempted confirmed service-release; do
+        for n in status active pending attempted confirmed service-release last-boot-failure; do
             printf '%s=' "$n"
             if regular "/etc/yamaha-sdl/usb-v1/$n"; then
                 head -c 128 "/etc/yamaha-sdl/usb-v1/$n" | tr -cd 'A-Za-z0-9_.=:/ \n-'

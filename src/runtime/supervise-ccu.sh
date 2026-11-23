@@ -18,12 +18,17 @@ trap cleanup EXIT
 trap 'exit 0' INT TERM
 [ ! -f ccu-preparing ] || touch ccu-recover
 backoff=1
+last_state=
 while [ -f /etc/yamaha-sdl/enabled ]; do
     if [ ! -f "$module" ] || [ ! -d /sys/bus/platform/drivers/ci_hdrc ]; then
         sleep 2
         continue
     fi
     state=$(cat "$state_path" 2>/dev/null || true)
+    if [ "${state:-UNAVAILABLE}" != "$last_state" ]; then
+        last_state=${state:-UNAVAILABLE}
+        debug "STAGE CCU_USB_STATE state=$last_state"
+    fi
     if [ -f ccu-recover ] || [ "$state" != CONFIGURED ]; then
         touch ccu-preparing
         # Wait for the bridge to release its fd before unloading the CCU module.

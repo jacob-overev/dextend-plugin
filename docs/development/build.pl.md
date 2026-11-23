@@ -2,7 +2,7 @@
 
 Dodatek budujemy lokalnie, bez połączenia z adapterem. Wyniki zapisujemy w nowym
 katalogu poza repozytorium.
-Wymagane: Python 3.11+, OpenSSL, BusyBox, bwrap, GCC dla hosta, make, curl,
+Wymagane: Python 3.11+ z biblioteką `cryptography`, Node.js 18.15+, OpenSSL, BusyBox, bwrap, GCC dla hosta z ASan i UBSan, make, curl,
 tar, QEMU user (qemu-arm), OpenSSH client, binutils ARM soft-float,
 `arm-linux-gnueabi-gcc`, FFmpeg z libx264, fontconfig, Pillow i DejaVu Sans Mono Bold.
 Moduł wymaga ARM GCC **4.9.4**.
@@ -84,6 +84,10 @@ python3 tests/test_usb_packages.py --check-release-img /absolute/path/to/A15W_Up
 
 ## Testy na hoście
 
+`build-release.sh` uruchamia `sh tools/test-unit.sh` przed utworzeniem katalogu wynikowego i kompilacją na ARM. Błąd lub pominięcie obowiązkowego przypadku zatrzymuje budowę. Ten sam etap można uruchomić osobno z katalogu głównego repozytorium. Testy korzystają z tymczasowych kluczy, danych przykładowych i programów dla hosta. Można je wykonać bez plików OEM, klucza wydania i podłączonego adaptera. Programy testowe pozostają na hoście.
+
+Pełny zestaw z emulacją CCU i próbami integracyjnymi instalatora uruchamiamy poleceniem
+
 ```sh
 sh tools/test.sh
 ```
@@ -145,13 +149,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-Plansza korzysta z zaakceptowanego pliku `src/assets/waiting.png` i jest kodowana jako
-jedna klatka H.264 640×360. Numer Dextend pochodzi z głównego `VERSION`, tak
-samo jak numer IMG. Podczas startu dodatku firmware jest odczytywany z
-`/etc/software_version`, a odczyt rewizji przez `riddleBoxCfg -g hardwareVer`
-jest opcjonalny i wymaga sprawdzenia na fizycznym adapterze. Jeśli odczyt się
-nie powiedzie albo wartość nie pasuje do pola, na planszy pojawi się kreska.
-Plansza zapasowa w IMG zawiera numer Dextend także bez odczytów z urządzenia.
+Narzędzie sprawdza plik wzorcowy z próby na fizycznej Yamasze i zapisuje w pakiecie jego pierwsze 18 968 bajtów jako `card-top.bin`. Ten fragment zawiera parametry kodowania i górę planszy. Dongiel koduje stan i metadane w dwóch dolnych wycinkach każdej klatki, również przy otwarciu usługi wideo. [Zasady renderowania i odzyskiwania](plansza-dynamiczna.pl.md)
 
 Paczka zawiera runtime LZMA, koordynator i hook startowy. Pakowanie nie
 nadpisuje katalogu wynikowego i nie wykonuje zapisu flash ani instalacji.

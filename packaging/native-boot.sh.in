@@ -134,7 +134,7 @@ tar -xf "$work/runtime.tar" -C "$work/runtime"
 note verify_runtime_files
 (cd "$work/runtime" && sha256sum -c SHA256SUMS >/dev/null && sha256sum -c AOA.sha256 >/dev/null)
 note prepare_runtime
-chmod 600 "$work/runtime/waiting.h264" "$work/runtime/third-party/GCC-copyright.txt" \
+chmod 600 "$work/runtime/card-top.bin" "$work/runtime/third-party/GCC-copyright.txt" \
     "$work/runtime/third-party/GPL-3.txt" "$work/runtime/third-party/build-provenance.txt" \
     "$work/runtime/third-party/musl-COPYRIGHT.txt"
 chmod 700 "$work/runtime"/*.sh "$work/runtime/yamaha-sdl-live" "$work/runtime/receiver-native" "$work/runtime/iphone-usb-role" "$work/runtime/bluetooth-autoconnect" "$work/runtime/phone-policy" "$work/runtime/service-key"
@@ -161,7 +161,12 @@ while [ "$i" -lt 45 ]; do
 done
 if ! regular "$root/tmp/.riddle.conf"; then action cache-get; fi
 if ! regular "$root/etc/riddle.conf" || ! regular "$root/tmp/.riddle.conf"; then exit 1; fi
-action factory-ready
+if ! action factory-ready; then
+    # No OEM worker was paused and the receiver has not started.
+    diag failed stage=waiting_for_factory rc=75
+    trap - EXIT HUP INT TERM
+    exit 75
+fi
 note factory_ready
 probe_rc=0
 note probe_audio

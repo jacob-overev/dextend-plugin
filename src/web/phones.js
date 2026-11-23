@@ -10,10 +10,12 @@
   const save = document.querySelector('#phone-save');
   const refresh = document.querySelector('#phone-refresh');
   const status = document.querySelector('#phone-status');
+  const pair = document.querySelector('#phone-pair');
   let devices = [],
     token = '',
     saved = '',
     busy = false,
+    registryReady = false,
     pendingForget = null,
     forgetFocus = null;
   const dialog = document.querySelector('#phone-forget-dialog');
@@ -50,7 +52,7 @@
       pendingForget = null;
       i18n.set(
         status,
-        'Usunięto sparowanie. Usuń adapter także w ustawieniach Bluetooth telefonu przed ponownym parowaniem.',
+        'Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.',
       );
     } catch (error) {
       dialog.close();
@@ -77,12 +79,14 @@
   });
   const dirty = () => JSON.stringify(payload()) !== saved;
   function controls() {
-    preference.disabled = busy || !token;
+    preference.disabled = busy || !registryReady || !token;
+    pair.disabled = busy || !token;
     refresh.disabled = busy || (!!token && dirty());
-    save.disabled = busy || !token || !dirty();
+    save.disabled = busy || !registryReady || !token || !dirty();
     form.setAttribute('aria-busy', String(busy));
   }
   function group(device) {
+    if (preference.value === 'none') return 0;
     if (device.platform === 'unknown') return 2;
     return preference.value !== 'none' && device.platform !== preference.value ? 1 : 0;
   }
@@ -90,10 +94,10 @@
   function render(focusId, direction) {
     devices.sort((a, b) => group(a) - group(b));
     list.replaceChildren();
-    if (!devices.length) {
+    if (!devices.length || !registryReady) {
       const empty = document.createElement('li');
       empty.className = 'muted';
-      i18n.set(empty, 'Nie ma jeszcze sparowanych telefonów.');
+      i18n.set(empty, registryReady ? 'Nie ma jeszcze sparowanych telefonów.' : 'Rejestr parowań Bluetooth jest niedostępny.');
       list.append(empty);
     }
     devices.forEach((device, index) => {
@@ -125,7 +129,7 @@
         );
         const target = index + step;
         button.disabled =
-          busy ||
+          busy || !registryReady ||
           target < 0 ||
           target >= devices.length ||
           group(devices[target]) !== group(device);
@@ -145,7 +149,7 @@
       forget.type = 'button';
       i18n.set(forget, 'Usuń');
       i18n.set(forget, 'Usuń sparowanie: {name}', { name: device.name }, 'aria-label');
-      forget.disabled = busy || !token;
+      forget.disabled = busy || !token || !registryReady;
       forget.addEventListener('click', () => {
         pendingForget = device;
         forgetFocus = forget;
@@ -186,9 +190,10 @@
         throw new Error('Nieprawidłowa odpowiedź dongla.');
       devices = data.devices;
       token = data.token;
+      registryReady = data.registryReady !== false;
       preference.value = data.preferred;
       saved = JSON.stringify(payload());
-      i18n.set(status, 'Ustawienia odczytane z dongla.');
+      i18n.set(status, registryReady ? 'Ustawienia odczytane z dongla.' : 'Odśwież listę po uruchomieniu Bluetooth.');
     } catch (error) {
       token = '';
       i18n.set(status, 'Nie udało się odczytać ustawień. {detail}', {
@@ -210,6 +215,29 @@
     render();
   });
   refresh.addEventListener('click', load);
+  pair.addEventListener('click', async () => {
+    busy = true;
+    render();
+    try {
+      await request({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
+        body: JSON.stringify({ action: 'pair' }),
+      });
+      i18n.set(status, 'Żądanie przyjęte. Otwórz Bluetooth w nowym telefonie, wybierz Dextend i potwierdź parowanie. Następnie odśwież listę.');
+    } catch (error) {
+      i18n.set(status, i18n.errorKey(error));
+    } finally {
+      busy = false;
+      render();
+    }
+  });
+  function refreshVisible() {
+    if (!document.hidden && !document.querySelector('#phone-panel').hidden &&
+        !busy && !pendingForget && (!token || !dirty())) load();
+  }
+  document.addEventListener('dextend-tab-change', refreshVisible);
+  document.addEventListener('visibilitychange', refreshVisible);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (save.disabled) return;

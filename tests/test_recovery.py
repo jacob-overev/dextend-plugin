@@ -48,11 +48,19 @@ class Rig:
             env["YAMAHA_RUNTIME"] = str(self.root)
         env.pop("YAMAHA_CCU_STATE", None)
         env.update(overrides)
+        log_offset = self.log.stat().st_size if self.log.exists() else 0
         self.process = subprocess.Popen(
             [os.environ["YAMAHA_PROBE_CMD"], str(self.device), "--live", str(self.log), "0"],
             env=env,
         )
-        wait_for(self.path.exists)
+        # bind() creates the path before listen() can accept the first phone.
+        # The bridge writes this milestone after listen() succeeds.
+        try:
+            wait_for(lambda: self.log.exists() and
+                     b"CARPLAY_IPC_LISTEN path=" in self.log.read_bytes()[log_offset:])
+        except AssertionError:
+            self.close()
+            raise
 
     def phone(self):
         self.source = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -67,12 +75,12 @@ class Rig:
         self.device.unlink(missing_ok=True)
         self.device.symlink_to(os.ttyname(self.slave))
 
-    def rpc(self, function, body, kind=2, correlation=0):
+    def rpc(self, function, body, kind=2, correlation=0, version=4):
         data = json.dumps(body).encode()
         os.write(
             self.master,
             frame(
-                4,
+                version,
                 1,
                 7,
                 0,
@@ -87,26 +95,63 @@ class Rig:
             if select.select([self.master], [], [], 0.1)[0]:
                 h, p = read_frame(self.master)
                 if h[1:3] == bytes([0, 0]):
-                    os.write(self.master, frame(4, 0, 0, 255, 1))
+                    os.write(self.master, frame(h[0] >> 4, 0, 0, 255, h[3]))
                 if predicate(h, p):
                     return p
         raise AssertionError("expected CCU frame missing")
 
-    def start(self, accept=True, video_accept=True, timeout=5):
-        self.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]), timeout)
-        os.write(self.master, frame(4, 0, 7, 2, 1, b"\0\0\0\1"))
+    def start(self, accept=True, video_accept=True, timeout=5, *, version=4, minor=0):
+        def start_request(h, p):
+            return h[:4] == bytes([0x10, 7, 1, 0])
+
+        self.until(start_request, timeout)
+        reply = b"\0\0\0\1"
+        if version == 5:
+            os.write(self.master, frame(5, 0, 7, 3, 0))
+            assert self.until(start_request) == bson(protocolVersion="5.3.0")
+            routes = {"videoServiceTransports": [1]} if minor else {}
+            reply = bson(protocolVersion=f"5.{minor}.0", hashId=1, mtu=131072, **routes)
+        os.write(self.master, frame(version, 0, 7, 2, 1, reply))
         self.until(lambda h, p: h[1] == 7 and len(p) > 12 and struct.unpack_from(">I", p)[0] == 1)
-        self.rpc(1, {"success": accept}, kind=1, correlation=1)
+        self.rpc(1, {"success": accept}, kind=1, correlation=1, version=version)
         if accept:
-            self.rpc(32768, {"hmiLevel": "FULL"})
+            if version == 5:
+                answer_video_capability(self)
+            self.rpc(32768, {"hmiLevel": "FULL"}, version=version)
             if video_accept:
-                self.video_start()
+                self.video_start(version=version)
             else:
                 self.until(lambda h, p: h[1:3] == bytes([11, 1]))
 
-    def video_start(self, timeout=5):
-        self.until(lambda h, p: h[1:3] == bytes([11, 1]), timeout)
-        os.write(self.master, frame(4, 0, 11, 2, 1))
+    def video_start(self, timeout=5, *, version=4):
+        self.until(lambda h, p: h[:4] == bytes([version << 4, 11, 1, 1]), timeout)
+        ack = bson(mtu=131072) if version == 5 else b""
+        os.write(self.master, frame(version, 0, 11, 2, 1, ack))
+
+    def assert_next_picture(self, expected, version):
+        # The first complete access unit must be decodable. A later matching IDR
+        # would hide an old predicted frame sent too early during the handoff.
+        def picture(h, p):
+            if h[1] != 11:
+                return False
+            assert h[0] >> 4 == version and h[3] == 1
+            if h[0] & 7 == 1:
+                assert p == expected
+                return True
+            assert h[0] & 7 == 2 and h[2] == 0
+            size, count = struct.unpack(">II", p)
+            assert size == len(expected) and 1 < count <= size
+            data = bytearray()
+            for i in range(count):
+                part, payload = read_frame(self.master)
+                sequence = 0 if i == count - 1 else i % 255 + 1
+                assert part[:4] == bytes([version << 4 | 3, 11, sequence, 1])
+                assert part[8:12] == h[8:12] and payload
+                data.extend(payload)
+            assert data == expected
+            return True
+
+        self.until(picture)
 
     def keyframe(self):
         got = b""
@@ -302,7 +347,7 @@ def main():
             r.keyframe()
             r.source.sendall(video(IDR))
             r.assert_video(IDR)
-            assert "response_timeout" in r.text() and "VIDEO_ACK_TIMEOUT" in r.text()
+            assert "RPC_RETRY_WITH_PROTOCOL_VERSION" in r.text() and "VIDEO_ACK_TIMEOUT" in r.text()
             print("OK: lost RPC StartService ACK and video ACK recover after deadlines")
         finally:
             r.close()
@@ -408,7 +453,328 @@ def video_ack_guard():
     )
 
 
+def bson(**fields):
+    data = bytearray()
+    for key, value in fields.items():
+        if isinstance(value, str):
+            encoded = value.encode() + b"\0"
+            kind, raw = 2, struct.pack("<I", len(encoded)) + encoded
+        elif isinstance(value, list):
+            kind, raw = 4, bson(**{str(i): item for i, item in enumerate(value)})
+        elif key == "mtu":
+            kind, raw = 18, struct.pack("<q", value)
+        else:
+            kind, raw = 16, struct.pack("<i", value)
+        data.extend(bytes([kind]) + key.encode() + b"\0" + raw)
+    return struct.pack("<I", len(data) + 5) + data + b"\0"
+
+
+def answer_video_capability(rig, formats=None):
+    request = rig.until(lambda h, p: h[1] == 7 and p[:4] == struct.pack(">I", 48))
+    assert json.loads(request[12:]) == {"systemCapabilityType": "VIDEO_STREAMING"}
+    rig.rpc(48, {"success": True, "systemCapability": {
+        "systemCapabilityType": "VIDEO_STREAMING",
+        "videoStreamingCapability": {"supportedFormats": formats if formats is not None else
+                                     [{"protocol": "RAW", "codec": "H264"}], "maxBitrate": 512000}
+    }}, kind=1, correlation=48, version=5)
+
+
+def display_session(version, minor=0):
+    """Drive the real bridge over a PTY, including multipart RAI and media."""
+    with tempfile.TemporaryDirectory() as root:
+        r = Rig(root, YAMAHA_VIDEO_ACK_GUARD="1")
+        try:
+            r.phone()
+            r.ccu()
+
+            def tx(kind, service, info, payload=b"", session=1):
+                os.write(r.master, frame(version, kind, service, info, session, payload))
+
+            def notification(**fields):
+                body = json.dumps(fields).encode()
+                tx(1, 7, 0, struct.pack(">III", 0x20008000, 0, len(body)) + body)
+
+            def barrier(forbid_video=False, forbid_controls=False):
+                tx(0, 0, 0)
+
+                def heartbeat(h, p):
+                    if forbid_video:
+                        assert h[1] != 11, (h, p[:30])
+                    if forbid_controls:
+                        assert h[1] != 7, (h, p[:30])
+                    return h[1:3] == bytes([0, 255])
+
+                r.until(heartbeat)
+
+            r.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]))
+            if version == 5:
+                tx(0, 7, 3, session=0)
+                offer = r.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]))
+                assert offer == bson(protocolVersion="5.3.0")
+            routes = {"videoServiceTransports": [2, 1]} if minor else {}
+            ack = bson(protocolVersion=f"5.{minor}.0", hashId=42, mtu=1024, **routes) if version == 5 else b"hash"
+            tx(0, 7, 2, ack)
+            r.until(lambda h, p: h[1] == 7 and p[:4] == struct.pack(">I", 1))
+            body = json.dumps({"success": True, "displayCapabilities": {"screenParams": {
+                "resolution": {"resolutionWidth": 800, "resolutionHeight": 480}}}}).encode()
+            msg = struct.pack(">III", 0x10000001, 1, len(body)) + body
+            tx(2, 7, 0, struct.pack(">II", len(msg), 2))
+            tx(3, 7, 1, msg[:50])
+            barrier(forbid_video=True)
+            tx(3, 7, 0, msg[50:])
+            if version == 5:
+                answer_video_capability(r)
+            notification(hmiLevel="FULL", videoStreamingState="NOT_STREAMABLE")
+            barrier(forbid_video=True)
+            notification(hmiLevel="LIMITED", videoStreamingState="STREAMABLE", windowID=0)
+            offer = r.until(lambda h, p: h[1:3] == bytes([11, 1]))
+            if version == 5:
+                assert offer == bson(width=640, height=360, videoCodec="H264", videoProtocol="RAW")
+            else:
+                assert offer == b""
+            tx(0, 11, 2, bson(mtu=256, width=640, height=360) if version == 5 else b"")
+            r.keyframe()
+            r.source.sendall(video(IDR))
+            r.assert_video(IDR)
+            notification(hmiLevel="BACKGROUND", windowID=1)
+            if version < 5:
+                tx(0, 11, 254)
+            r.source.sendall(video(P))
+            r.assert_video(P)
+            notification(hmiLevel="LIMITED", videoStreamingState="NOT_STREAMABLE")
+            barrier(forbid_video=True)
+            r.source.sendall(video(P))
+            barrier(forbid_video=True)
+            notification(hmiLevel="FULL", videoStreamingState=None, windowID=None)
+            r.keyframe()
+            if version < 5:
+                tx(0, 11, 254)
+            r.source.sendall(video(P) + video(IDR))
+            r.assert_video(IDR)
+            if version == 5:
+                for _ in range(8):
+                    r.source.sendall(video(P))
+                    r.assert_video(P)
+            if version in (2, 5):
+                unit = P + b"x" * 3000
+                r.source.sendall(video(unit))
+                first = r.until(lambda h, p: h[1] == 11 and h[0] & 7 == 2)
+                size, count = struct.unpack(">II", first)
+                mtu = 256 if version == 5 else 1488
+                assert size == len(unit) and count == (size + mtu - 1) // mtu
+                restored = bytearray()
+                for i in range(count):
+                    seq = 0 if i == count - 1 else i + 1
+                    part = r.until(lambda h, p: h[:3] == bytes([version << 4 | 3, 11, seq]))
+                    assert 0 < len(part) <= mtu
+                    restored.extend(part)
+                assert restored == unit
+            assert "DISPLAY_RESOLUTION width=800 height=480" in r.text()
+            assert "VIDEO_GUARD_PAUSED" not in r.text()
+        finally:
+            r.close()
+
+
+def declined_video_capabilities():
+    for denial in ("secondary-only", "unsupported-format", "hmi-denial"):
+        with tempfile.TemporaryDirectory() as root:
+            r = Rig(root)
+            try:
+                r.ccu()
+                r.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]))
+                routes = [2] if denial == "secondary-only" else [1]
+                tags = bson(protocolVersion="5.3.0", hashId=11, videoServiceTransports=routes)
+                os.write(r.master, frame(5, 0, 7, 2, 1, tags))
+                r.until(lambda h, p: h[1] == 7 and p[:4] == struct.pack(">I", 1))
+                registration = {"success": True}
+                if denial == "hmi-denial":
+                    registration["hmiCapabilities"] = {"videoStreaming": False}
+                r.rpc(1, registration, kind=1, correlation=1, version=5)
+                if denial == "unsupported-format":
+                    answer_video_capability(r, [{"protocol": "RTP", "codec": "H265"}])
+                r.rpc(32768, {"hmiLevel": "FULL", "videoStreamingState": "STREAMABLE"}, version=5)
+                os.write(r.master, frame(5, 0, 0, 0, 1))
+                def heartbeat(h, payload):
+                    assert h[1] != 11, (denial, h)
+                    return h[1:3] == bytes([0, 255])
+                r.until(heartbeat)
+                assert r.process.poll() is None
+            finally:
+                r.close()
+
+
+def unsupported_video_profile():
+    with tempfile.TemporaryDirectory() as root:
+        r = Rig(root)
+        try:
+            r.ccu()
+            r.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]))
+            os.write(r.master, frame(5, 0, 7, 2, 1, bson(hashId=11)))
+            r.until(lambda h, p: h[1] == 7 and p[:4] == struct.pack(">I", 1))
+            r.rpc(1, {"success": True}, kind=1, correlation=1, version=5)
+            answer_video_capability(r)
+            r.rpc(32768, {"hmiLevel": "FULL"}, version=5)
+            r.until(lambda h, p: h[1:3] == bytes([11, 1]))
+            os.write(r.master, frame(5, 0, 11, 2, 1, bson(width=1280, height=720)))
+            assert r.until(lambda h, p: h[1:3] == bytes([11, 4])) == b""
+            os.write(r.master, frame(5, 0, 11, 5, 1) + frame(5, 0, 0, 0, 1))
+            r.until(lambda h, p: h[1:3] == bytes([0, 255]))
+            assert "INCOMPATIBLE_VIDEO_PROFILE" in r.text()
+            assert "WAITING_FOR_CARPLAY_FRAME" not in r.text()
+        finally:
+            r.close()
+
+
+def recover_video_only(version):
+    with tempfile.TemporaryDirectory() as root:
+        r = Rig(root, YAMAHA_VIDEO_ACK_GUARD="1")
+        try:
+            r.ccu()
+            r.phone()
+            r.start(version=version)
+            r.keyframe()
+            r.source.sendall(video(IDR) + video(P) * 4)
+            wait_for(lambda: "VIDEO_GUARD_PAUSED" in r.text())
+            for _ in range(3):
+                os.write(r.master, frame(version, 0, 11, 254, 1))
+            # One missing credit must not leave the stream paused indefinitely.
+            assert r.until(lambda h, p: h[1:3] == bytes([11, 4]), timeout=12) == b"\0\0\0\1"
+            os.write(r.master, frame(version, 0, 11, 5, 1))
+            r.video_start(version=version)
+            r.keyframe()
+            r.source.sendall(video(P) + video(IDR))
+            r.assert_next_picture(IDR, version)
+            assert "VIDEO_ACK_TIMEOUT restart_count=1" in r.text()
+            assert r.text().count("RPC_SERVICE_ACK:") == 1
+        finally:
+            r.close()
+
+
+def recover_waiting_card(version, minor=0):
+    with tempfile.TemporaryDirectory() as root:
+        r = Rig(root, markers=True, YAMAHA_WIRELESS_VIDEO_WATCHDOG="1")
+        try:
+            (Path(root) / "phone-mode").write_text("wireless\n")
+            r.ccu()
+            (Path(root) / "ccu-recover").unlink(missing_ok=True)
+            r.phone()
+            r.start(version=version, minor=minor)
+            r.keyframe()
+            r.source.sendall(video(IDR))
+            r.assert_video(IDR)
+            wait_for(lambda: "WIRELESS_VIDEO_PROBE" in r.text())
+            r.source.sendall(video(P))
+            r.assert_video(P)
+            assert "RECOVERY_source_timeout" not in r.text()
+            r.until(lambda h, p: h[1:3] == bytes([11, 4]), timeout=8)
+            os.write(r.master, frame(version, 0, 11, 5, 1))
+            r.video_start(version=version)
+            r.assert_next_picture(Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes(), version)
+            r.source.sendall(packet(5, struct.pack("<I", 3)))
+            r.until(lambda h, p: h[1:3] == bytes([11, 4]))
+            os.write(r.master, frame(version, 0, 11, 5, 1))
+            r.video_start(version=version)
+            r.keyframe()
+            r.source.sendall(video(P) + video(IDR))
+            r.assert_next_picture(IDR, version)
+            assert r.text().count("RPC_SERVICE_ACK:") == 1
+            assert "RECOVERY_source_timeout" in r.text()
+            assert "WAITING_CARD_QUEUED" in (Path(root) / "projection-events").read_text()
+        finally:
+            r.close()
+
+
+def recover_blocked_v5_usb(minor):
+    with tempfile.TemporaryDirectory() as root:
+        r = Rig(root, markers=True, YAMAHA_VIDEO_ACK_GUARD="1")
+        recovery = Path(root) / "ccu-recover"
+        try:
+            r.ccu()
+            recovery.unlink(missing_ok=True)
+            r.phone()
+            r.start(version=5, minor=minor)
+            r.keyframe()
+            r.source.sendall(video(IDR))
+            r.assert_next_picture(IDR, 5)
+            # A healthy v5 link must keep delivering with zero legacy ACKs.
+            for _ in range(12):
+                r.source.sendall(video(P))
+                r.assert_next_picture(P, 5)
+            # Stop consuming from USB. One picture exceeds the PTY output buffer.
+            r.source.sendall(video(P + b"x" * 64000))
+            wait_for(lambda: recovery.exists() and "CCU_TX_STALLED" in r.text())
+            assert "VIDEO_GUARD_PAUSED" not in r.text()
+            r.disconnect_ccu()
+            r.ccu()
+            recovery.unlink()
+            r.start(version=5, minor=minor)
+            r.keyframe()
+            r.source.sendall(video(P) + video(IDR))
+            r.assert_next_picture(IDR, 5)
+            assert r.text().count("RPC_SERVICE_ACK:") == 2
+        finally:
+            r.close()
+
+
+def display_geometry_order(phone_first):
+    with tempfile.TemporaryDirectory() as root:
+        r = Rig(root, markers=True, YAMAHA_AA_MODE="usb")
+        def connect_aa():
+            peer = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            peer.settimeout(3)
+            peer.connect(str(r.path))
+            peer.sendall(packet(0xf1, struct.pack("<I", 5)))
+            data = bytearray()
+            while len(data) < 60:
+                part = peer.recv(60 - len(data))
+                assert part, "AA connection closed before LinkParam"
+                data.extend(part)
+            return peer, struct.unpack_from("<II", data, 28)
+        peer = None
+        try:
+            if phone_first:
+                peer, view = connect_aa()
+                assert view == (624, 352)
+            r.ccu()
+            (Path(root) / "ccu-recover").unlink(missing_ok=True)
+            r.until(lambda h, p: h[:4] == bytes([0x10, 7, 1, 0]))
+            os.write(r.master, frame(4, 0, 7, 2, 1, b"hash"))
+            r.until(lambda h, p: h[1] == 7 and p[:4] == struct.pack(">I", 1))
+            r.rpc(1, {"success": True, "displayCapabilities": {"screenParams": {
+                "resolution": {"resolutionWidth": 800, "resolutionHeight": 480}}}},
+                  kind=1, correlation=1)
+            wait_for(lambda: "DISPLAY_RESOLUTION width=800 height=480" in r.text())
+            if phone_first:
+                wait_for(lambda: (Path(root) / "phone-restart").is_file())
+                assert (Path(root) / "phone-restart").read_text() == "display_geometry_changed"
+                peer.close()
+                peer = None
+            peer, view = connect_aa()
+            assert view == (800, 480)
+        finally:
+            if peer is not None:
+                peer.close()
+            r.close()
+
+
 if __name__ == "__main__":
     main()
     ipc_recovery()
     video_ack_guard()
+    for negotiated_version in (2, 3, 4, 5):
+        display_session(negotiated_version)
+    for minor in (1, 2, 3):
+        display_session(5, minor)
+    declined_video_capabilities()
+    unsupported_video_profile()
+    print("OK: SDL 2/3/4/5, fragmented RPC and H.264, main-window permission and profile refusal")
+    for version in (2, 3, 4):
+        recover_video_only(version)
+        recover_waiting_card(version)
+        print(f"OK: SDL {version} missing credit, waiting card and fresh phone picture")
+    for minor in range(4):
+        recover_blocked_v5_usb(minor)
+        recover_waiting_card(5, minor)
+        print(f"OK: SDL 5.{minor} blocked USB, waiting card and fresh phone picture")
+    display_geometry_order(False)
+    display_geometry_order(True)

@@ -1,14 +1,14 @@
 {
   "pl": [
-    "Po włączeniu zapłonu dongiel automatycznie próbuje połączyć się z pierwszym telefonem na liście priorytetów.",
-    "Gdy telefon nie odpowiada, dongiel przechodzi do kolejnego. Po przejściu listy wraca na jej początek, stopniowo wydłużając odstępy między próbami dla tego samego telefonu.",
-    "CarPlay szybciej reaguje na połączenie Bluetooth z iPhone’em. Android Auto dostaje więcej czasu, gdy telefon już odpowiedział przez Bluetooth.",
-    "Podczas aktywnej sesji dongiel wstrzymuje próby łączenia z innymi telefonami. Po rozłączeniu znów szuka telefonu według priorytetu."
+    "Plansza na liczniku pokazuje aktualne urządzenie, platformę CarPlay lub Android Auto oraz etap połączenia. Przy pustej liście informuje, że adapter czeka na sparowanie telefonu.",
+    "Gdy znany jest termin, plansza odlicza sekundy. Przy oczekiwaniu bez terminu obraca się kółko. Błędy mają opis i kod DX, a przy braku raportów widać wiek informacji lub czas pracy adaptera.",
+    "Adapter renderuje każdą wysyłaną planszę od nowa, także po odłączeniu telefonu i wznowieniu transmisji. Pod kodem QR pokazuje odczytane dane sprzętu i oprogramowania.",
+    "Próby obejmowały emulator SDL Core i programy ARM. Nowa plansza czeka na potwierdzenie na fizycznym liczniku. Po aktualizacji może być konieczne ponowne ustawienie kolejności telefonów."
   ],
   "en": [
-    "When the ignition comes on, the adapter automatically tries the first phone in the priority list.",
-    "If a phone does not respond, the adapter tries the next one. It returns to the top of the list after each round and gradually waits longer between retries for the same phone.",
-    "CarPlay responds sooner when the iPhone opens its Bluetooth channel. Android Auto gets more time to connect once the phone responds over Bluetooth.",
-    "While a session is active, the adapter pauses attempts to connect to other phones. After disconnection, it resumes in priority order."
+    "The motorcycle display shows the current device, CarPlay or Android Auto, and the connection stage. With no paired phones, it shows that the adapter is waiting for pairing.",
+    "A countdown shows the remaining time when a deadline is known. A rotating indicator shows waits without a deadline. Errors include a description and a DX code. When reports stop, the display shows their age or the adapter uptime.",
+    "The adapter renders each waiting picture afresh, including after phone disconnection and video recovery. The panel below the QR code shows the hardware and software information read from the adapter.",
+    "Testing covered SDL Core emulation and ARM binaries. The new screen still needs confirmation on a physical motorcycle display. You may need to set the phone priority order again after updating."
   ]
 }

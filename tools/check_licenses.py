@@ -101,6 +101,9 @@ def validate(root=ROOT, data=None):
                 "dongle-sdl/web/"
             ):
                 raise ValueError(f"Historical panel scope changed: {name}")
+        elif name == "src/assets/card.font":
+            if license_id != "OFL-1.1" or "licenses/Barlow-OFL.txt" not in record["notices"]:
+                raise ValueError("Barlow glyph atlas requires its font license")
         elif license_id not in (OWN_LICENSE, "license-text"):
             raise ValueError(f"Unexpected license for independent file: {name}")
         if name in ("LICENSE", "NOTICE") and license_id != "license-text":

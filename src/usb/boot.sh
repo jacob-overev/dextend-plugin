@@ -63,6 +63,11 @@ rollback() {
 mkdir /tmp/dextend-usb-started 2>/dev/null || exit 0
 start_service || printf 'SERVICE_START_FAILED\n' >/tmp/dextend-service-status
 log service_start_complete
+if [ "$(readlink /tmp/not_change_mass_storage 2>/dev/null || true)" = /mnt/UPAN/dongle-logs/. ]; then
+    log diagnostic_usb_guard_ready
+else
+    log diagnostic_usb_guard_unavailable
+fi
 current=$(get active || true)
 [ "$current" != none ] || {
     log native_skipped active_none
@@ -97,6 +102,16 @@ else
     # Persist selection for the NEXT boot; no automatic reboot loop.
     rc=$?
     log native_exit "rc=$rc"
+    reason=native_start_failed
+    if [ "$rc" = 75 ]; then
+        reason=factory_not_ready
+    fi
+    put last-boot-failure "$reason rc=$rc" || true
+    if [ "$reason" = factory_not_ready ] && [ "$(get confirmed || true)" = "$current" ]; then
+        put status RETRY_ON_NEXT_BOOT
+        log confirmed_release_retained "reason=$reason"
+        exit 1
+    fi
     rollback native_start_failed
     exit 1
 fi
