@@ -167,6 +167,9 @@ class NativeBootTests(unittest.TestCase):
         image = decode((ROOT / "releases/A15W_Update.img").read_bytes())
         data = image["tmp/dextend/release/native-runtime.tar.lzma"][0]
         (self.root / "etc/yamaha-sdl/native-runtime.tar.lzma").write_bytes(data)
+        service = image.get("tmp/dextend/release/service-runtime.tar.lzma")
+        if service:
+            (self.root / "etc/yamaha-sdl/service-runtime.tar.lzma").write_bytes(service[0])
         self.script = self.root / "boot.sh"
         self.script.write_text(
             (ROOT / "packaging/native-boot.sh.in")
@@ -236,6 +239,20 @@ esac
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn("AUTO_RADIO_STARTED", run.stdout)
         self.assertFalse((self.root / "absent-boa").exists())
+
+    def test_compact_native_boot_checks_imports_before_starting(self):
+        from build_usb import compact_runtime
+        state = self.root / "etc/yamaha-sdl"
+        native, service = state / "native-runtime.tar.lzma", state / "service-runtime.tar.lzma"
+        full = native.read_bytes()
+        compact = compact_runtime(full, service.read_bytes())
+        native.write_bytes(compact)
+        self.script.write_text(self.script.read_text().replace(sha(full), sha(compact)))
+        service.rename(state / "missing")
+        self.assertNotEqual(self.run_boot("never").returncode, 0)
+        self.assertNotIn("start", (self.root / "actions").read_text().splitlines())
+        (state / "missing").rename(service)
+        self.assertEqual(self.run_boot("never").returncode, 0)
 
     def test_healthy_native_keeps_factory_paused(self):
         result = self.run_boot("never")

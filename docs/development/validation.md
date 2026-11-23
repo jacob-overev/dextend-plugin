@@ -6,6 +6,12 @@ Add a case under `tests/unit/` as `test_*.py`, a C program (`*.c`) or a panel te
 
 We run `sh tools/test.sh` from the repository root. The suite covers the protocol bridge, phone selection, recovery, installer transactions and driver ABI. Some installer tests need an external OEM fixture tree (`DEXTEND_OEM_TEST_ROOT`). When we report results, we list any skipped tests. For changes to packaging or rollback, we also [test the finished IMG](build.md).
 
+### Night-mode handoff and flash budget on the 1.13-beta sources
+
+On base `6fddf71`, the ARM programs ran under QEMU for both phone platforms on SDL 4 and 5. A black keyframe kept the card animating. The first phone picture carried a two-level luma detail on black. Separate fixtures covered a chroma-only detail, one-level noise, an isolated pixel and color outside the AA crop.
+
+The native and service archives occupied 134,783 and 910,985 bytes. Including the installer reserve and fixture radio backup, the flash requirement was 1375 KiB. The OEM tar and lzma programs reconstructed all 29 shared files in RAM. Installer and restore scenarios used the in-memory installer entries before IMG encoding. Physical LCD behavior during the SDL service change remains unmeasured.
+
 ### Verified first phone picture in local build 202611230009
 
 The ARM bridge, card renderer and FFmpeg 7.1.5 picture checker ran under qemu-arm with an emulated CCU. On SDL 4 and 5, both CarPlay and Android Auto kept producing distinct waiting pictures through a black startup IDR. After a white IDR, the first picture in the new service decoded to white with the phone silent during the handshake. Disconnecting CarPlay between EndService and its acknowledgement returned to the waiting card. The ARM checker accepted a 6 × 6 white mark on black and rejected a black visible area surrounded by blue outside the AA crop. Physical LCD blanking during the service handshake remains to be measured on Yamaha.

@@ -32,7 +32,7 @@ Przy połączeniu przewodowym nadzorca rozpoznaje telefon po USB i wybiera CarPl
 
 ## Jak plansza ustępuje obrazowi telefonu
 
-1. Adapter renderuje animowaną planszę, a osobny proces dekoduje klatkę kluczową telefonu z parametrami SPS/PPS. W widocznej części obrazu szuka co najmniej 16 pikseli o jasności lub składowej barwnej powyżej progu szumu. Jasny napis na ciemnym tle wystarczy.
+1. Adapter renderuje animowaną planszę, a osobny proces dekoduje klatkę kluczową telefonu z parametrami SPS/PPS. Proces porównuje lokalną jasność i barwę w widocznej części obrazu. Różnica dwóch poziomów między małymi obszarami wystarcza do wykrycia szczegółu w trybie nocnym. Przy obliczaniu średniej pomija skrajne próbki, aby ograniczyć wpływ szumu.
 2. Po potwierdzeniu treści most zachowuje dokładnie tę klatkę, zamyka usługę wideo planszy i uzgadnia profil telefonu. Wysyła sprawdzony obraz po potwierdzeniu nowej usługi przez CCU. Sesja RPC pozostaje aktywna.
 3. Jeżeli podczas przełączania dotarły kolejne klatki, most pozostawia sprawdzony obraz na ekranie i prosi o świeżą klatkę kluczową do wznowienia ruchu. Utrata połączenia anuluje oczekujący obraz. Po synchronizacji działa dotychczasowe odświeżenie startowe. Podczas uzgadniania usługi o zachowaniu wyświetlacza decyduje CCU.
 4. Obie ścieżki ograniczają liczbę wysłanych klatek oczekujących na potwierdzenie do czterech. AA może dodatkowo buforować lokalnie, do dwunastu klatek łącznie z wysłanymi. Przy niepotwierdzonych danych stosuje też próg 480 KiB kolejki. Po przeciążeniu most może potrzebować nowego IDR do synchronizacji.

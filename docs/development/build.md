@@ -72,7 +72,7 @@ export YAMAHA_MUSL_PREFIX="$YAMAHA_MUSL_BUILD_DIR/musl-arm"
 sh tools/build-userspace.sh "$DEXTEND_BUILD_ROOT/userspace"
 ```
 
-The independent startup picture checker uses the H.264 decoder from FFmpeg 7.1.5. The build verifies the source archive checksum. Set `DEXTEND_FFMPEG_ARCHIVE` to an existing copy for an offline build. The ARM executable and the FFmpeg LGPL notice travel in the service archive. To include the verified-image transport regression in the host suite, set `DEXTEND_TEST_PICTURE_CHECK` to the built executable or a qemu-arm wrapper.
+The independent startup picture checker uses the H.264 decoder from OpenH264 2.7.0. The build verifies the source archive checksum and limits this decoder to intra slices (CABAC and CAVLC). The bridge forwards the live stream directly. Install the matching ARM GCC C++ frontend for the decoder. Set `DEXTEND_OPENH264_ARCHIVE` to an existing copy for an offline build. The ARM executable and the OpenH264 BSD notice travel in the service archive. To include the verified-image transport regression in the host suite, set `DEXTEND_TEST_PICTURE_CHECK` to the built executable or a qemu-arm wrapper.
 
 The build downloads musl 1.2.5, checks the pinned SHA-256 and creates a static ARM soft-float toolchain. It builds the bridge with Yamaha's compatible SDL identity (`Motorize`, `7a5f3f258b`, `7a5f3f25-8b82-4e0f-a173-80aefee79897`), along with `receiver-native`, `iphone-usb-role`, `bluetooth-autoconnect` and `phone-policy`. It excludes the preload and the historical OEM module.
 

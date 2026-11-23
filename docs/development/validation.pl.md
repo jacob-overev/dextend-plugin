@@ -6,6 +6,12 @@ Nowy przypadek można dodać jako `tests/unit/test_*.py`, program `tests/unit/*.
 
 W głównym katalogu repozytorium uruchamiamy `sh tools/test.sh`. Zestaw sprawdza most protokołu, wybór telefonu, odzyskiwanie połączenia, transakcje instalatora i ABI sterownika. Część testów instalatora wymaga zewnętrznych plików OEM (`DEXTEND_OEM_TEST_ROOT`). W wynikach uwzględniamy pominięte testy. Po zmianach pakowania lub wycofania [sprawdzamy też gotowy IMG](build.pl.md).
 
+### Ciemny obraz i budżet flash w zmianach do 1.13-beta
+
+Na bazie `6fddf71` sprawdziliśmy programy ARM pod QEMU. W obu integracjach na SDL 4 i 5 animowana plansza była widoczna przy czarnej klatce. Pierwsza klatka po zmianie usługi zawierała ciemny detal o różnicy dwóch poziomów luminancji na czarnym tle. Osobno sprawdziliśmy zmianę samej barwy, szum jednego poziomu, odosobniony piksel i kolor poza kadrem AA.
+
+Archiwa do zapisu miały 134 783 i 910 985 bajtów. Instalator z badaną konfiguracją radia wymagał 1375 KiB. Narzędzia tar i lzma z systemu OEM odtworzyły w RAM wszystkie 29 współdzielonych plików. Próby instalacji i wycofania korzystały z elementów instalatora w pamięci, przed kodowaniem IMG. Pomiar wygaszania fizycznego LCD podczas zmiany usługi pozostaje otwarty.
+
 ### Próby 1.9-beta z klientem i hostem SDL
 
 Bazą był lokalny kandydat 1.8-beta, commit `8b8e834`. Testy mostu obejmują siedem wersji protokołu po USB (2, 3, 4 oraz 5.0–5.3), wieloramkową rejestrację, H.264 podzielony według MTU, zmianę okna HMI i obsługę odmowy projekcji. Pięć powtórzeń macierzy objęło również odmowę wideo w odpowiedzi rejestracyjnej, udostępnienie wyłącznie transportu dodatkowego, sprzeczny format i sprzeczny rozmiar w odpowiedzi na start wideo.

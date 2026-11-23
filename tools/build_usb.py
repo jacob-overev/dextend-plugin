@@ -37,10 +37,10 @@ def read(path):
     return path.read_bytes()
 
 
-def verify_runtime(payload, version):
+def read_runtime(payload, limit, modes=None):
     decoder = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE, memlimit=8 * 1024 * 1024)
-    raw = decoder.decompress(payload, max_length=MAX_RUNTIME + 1)
-    if len(raw) > MAX_RUNTIME or not decoder.eof or decoder.unused_data:
+    raw = decoder.decompress(payload, max_length=limit + 1)
+    if len(raw) > limit or not decoder.eof or decoder.unused_data:
         raise ValueError("Runtime LZMA bounds/trailing data failure")
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
         files = {}
@@ -54,6 +54,53 @@ def verify_runtime(payload, version):
             ):
                 raise ValueError("Unsafe runtime member")
             files[member.name] = archive.extractfile(member).read()
+            if modes is not None:
+                modes[member.name] = member.mode
+    return files, len(raw)
+
+
+def compact_runtime(runtime, service):
+    """Keep one flash copy of identical files. The installed remover stays self-contained."""
+    modes, shared_modes = {}, {}
+    files, _ = read_runtime(runtime, MAX_RUNTIME, modes)
+    shared, _ = read_runtime(service, 4 * 1024 * 1024, shared_modes)
+    source_for = {(data, shared_modes[name]): name for name, data in sorted(shared.items())}
+    imports = {}
+    for name, data in files.items():
+        if (name.startswith("restore/") or name in {"manifest.json", "SHA256SUMS", "waiting-version"}
+                or not data or (data, modes[name]) not in source_for):
+            continue
+        imports[name] = source_for[data, modes[name]]
+    if not imports:
+        return runtime
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        local = {n: v for n, v in files.items() if n not in imports}
+        local["service-imports"] = "".join(f"{n} {v}\n" for n, v in sorted(imports.items())).encode()
+        for name, data in sorted(local.items()):
+            entry = tarfile.TarInfo(name)
+            entry.size = len(data)
+            entry.mode = modes.get(name, 0o600)
+            archive.addfile(entry, io.BytesIO(data))
+        end = archive.offset + 1024
+    return lzma.compress(raw.getvalue()[:end], format=lzma.FORMAT_ALONE,
+                         filters=[{"id": lzma.FILTER_LZMA1, "dict_size": 1 << 20}])
+
+
+def verify_runtime(payload, version, service=None):
+    files, length = read_runtime(payload, MAX_RUNTIME)
+    if "service-imports" in files:
+        if service is None:
+            raise ValueError("Missing service archive for shared runtime files")
+        shared, _ = read_runtime(service, 4 * 1024 * 1024)
+        for row in files.pop("service-imports").decode("ascii").splitlines():
+            dest, src = row.split()
+            if (dest in files or dest.startswith(("restore/", "/", "-")) or ".." in Path(dest).parts
+                    or not re.fullmatch(r"[A-Za-z0-9_./-]+", dest) or src not in shared):
+                raise ValueError("Invalid shared runtime member")
+            files[dest] = shared[src]
+        if sum(map(len, files.values())) > MAX_RUNTIME:
+            raise ValueError("Expanded native files exceed RAM limit")
     manifest = json.loads(files["manifest.json"])
     if manifest["version"] != version or files.get("waiting-version") != (version + "\n").encode():
         raise ValueError("Runtime and waiting screen versions must match the IMG version")
@@ -86,7 +133,7 @@ def verify_runtime(payload, version):
             raise ValueError("Expected ARM32 little-endian ELF")
     if sha(files["yamaha_aoa.ko"]) not in QUALIFIED_AOA_MODULES:
         raise ValueError("Module is outside the qualified laboratory ABI profile")
-    return manifest, len(raw)
+    return manifest, length
 
 
 def render(template, replacements):
@@ -299,13 +346,19 @@ def make_bundle(package, output, version, sequence=None, previous_img=None):
         from service_package import verify_service
 
         service_unpacked = verify_service(service, version)
-    flash_required_kib = (len(runtime) + len(service or b"") + 1023) // 1024 + FLASH_RESERVE_KIB
     native = read(package / "native-boot.sh")
     expected = read(ROOT / "packaging/native-boot.sh.in").replace(
         b"@RUNTIME_SHA256@", sha(runtime).encode()
     )
     if native != expected:
         raise ValueError("Unexpected native boot coordinator")
+    if service is not None:
+        runtime = compact_runtime(runtime, service)
+        verify_runtime(runtime, version, service)
+        native = read(ROOT / "packaging/native-boot.sh.in").replace(
+            b"@RUNTIME_SHA256@", sha(runtime).encode()
+        )
+    flash_required_kib = (len(runtime) + len(service or b"") + 1023) // 1024 + FLASH_RESERVE_KIB
     # Preserve the coordinator's runtime paths and behavior; select only its
     # persistent payload directory. The installer never executes this program.
     native = native.replace(b"state=$root/etc/yamaha-sdl\n", b"state=${DEXTEND_RELEASE_DIR:?}\n", 1)

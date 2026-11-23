@@ -367,7 +367,7 @@
         "NOTICE"
       ]
     },
-    "src/native/check-picture.c": {
+    "src/native/check-picture.cpp": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",

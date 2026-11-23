@@ -18,7 +18,7 @@ repozytorium, oprogramowania OEM, historycznych migawek ani zachowanych paczek.
 | Własne pliki oznaczone w mapie `PolyForm-Noncommercial-1.0.0` | PolyForm Noncommercial License 1.0.0; `LICENSE`, `NOTICE` |
 | `src/aoa/` | GPL-2.0-only; `src/aoa/LICENSE` in the distribution repository |
 | `src/native/third-party/jsmn/` | MIT; oryginalna licencja i PROVENANCE.json |
-| Dekoder H.264 FFmpeg 7.1.5 w programie `check-picture` | LGPL-2.1-or-later. Paczka serwisowa zawiera `licenses/FFmpeg-LGPL-2.1.txt`. Źródła biblioteki i sposób linkowania wskazuje `tools/build-picture-check.sh`. |
+| Dekoder H.264 OpenH264 2.7.0 w programie `check-picture` | BSD-2-Clause. Paczka serwisowa zawiera `licenses/OpenH264-LICENSE.txt`. Źródła biblioteki i sposób linkowania wskazuje `tools/build-picture-check.sh`. |
 | musl | MIT i noty poszczególnych fragmentów; `licenses/musl-COPYRIGHT.txt` |
 | ARM memcpy | BSD-2-Clause; `licenses/musl-ARM-memcpy-BSD-2-Clause.txt` |
 | Biblioteki wykonawcze GCC | Noty GCC i Runtime Library Exception; `licenses/GCC-copyright.txt` |

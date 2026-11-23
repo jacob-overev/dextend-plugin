@@ -1738,7 +1738,8 @@ echo "/dev/root 13107200 0 $free 0% /"
         runtime_name = "release/native-runtime.tar.lzma"
         version = members[prefix + "release/version.txt"][0].decode().splitlines()[0]
         # Validate the exact artifact before adapting its OEM fingerprints.
-        verify_runtime(members[prefix + runtime_name][0], version)
+        verify_runtime(members[prefix + runtime_name][0], version,
+                       members.get(prefix + "release/service-runtime.tar.lzma", (None,))[0])
         for name, (data, mode) in members.items():
             if name.startswith(prefix):
                 self.write("tmp/update/" + name, data, mode)

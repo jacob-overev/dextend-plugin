@@ -141,8 +141,8 @@ def verify_service(payload, version=None):
     if "check-picture" in files:
         program = files["check-picture"]
         if (program[:6] != b"\x7fELF\x01\x01" or program[18:20] != b"\x28\x00"
-                or "licenses/FFmpeg-LGPL-2.1.txt" not in files):
-            raise ValueError("Invalid ARM picture checker or missing FFmpeg notice")
+                or "licenses/OpenH264-LICENSE.txt" not in files):
+            raise ValueError("Invalid ARM picture checker or missing OpenH264 notice")
     if "phone-policy" in files:
         data = files["phone-policy"]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
@@ -187,7 +187,7 @@ def package(dependencies, api, output, userspace):
     files["licenses/Barlow-OFL.txt"] = (ROOT / "licenses/Barlow-OFL.txt").read_bytes()
     files["card-paint"] = (userspace / "card-paint").read_bytes()
     files["check-picture"] = (userspace / "check-picture").read_bytes()
-    files["licenses/FFmpeg-LGPL-2.1.txt"] = (userspace / "third-party/FFmpeg-LGPL-2.1.txt").read_bytes()
+    files["licenses/OpenH264-LICENSE.txt"] = (userspace / "third-party/OpenH264-LICENSE.txt").read_bytes()
     for asset in ("card.yuv", "card.font", *AA_TEST_FRAMES):
         files[asset] = (ROOT / "src/assets" / asset).read_bytes()
     files["debug-api"] = api.read_bytes()
@@ -233,7 +233,7 @@ def package(dependencies, api, output, userspace):
     files["SHA256SUMS"] = "".join(f"{sha(v)}  {n}\n" for n, v in sorted(files.items())).encode()
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as t:
-        for n, v in sorted(files.items()):
+        for n, v in sorted(files.items(), key=lambda item: (not item[1].startswith(b"\x7fELF"), item[0])):
             e = tarfile.TarInfo(n)
             e.size = len(v)
             e.mode = (

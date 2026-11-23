@@ -201,7 +201,7 @@
       "path": "packaging/native-boot.sh.in",
       "origin": "native-clean-rc2 generated native-boot.sh (digest placeholders only)",
       "import_sha256": "82c8306faec4f28bc4cb3707842b55899d3bba27aecb6180d594c205395ec749",
-      "current_sha256": "c2b4ef603f539296528a2f4d880fa19b3aadc147eb8cc9346c3bfe1ac3b91b48"
+      "current_sha256": "4e428ff2119e21a4dd1e864dae3d2e0e8b7926a294386b12d38fc99d0064c5db"
     },
     {
       "path": "packaging/custom_init.sh.in",

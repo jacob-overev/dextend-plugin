@@ -131,6 +131,20 @@ mkdir "$work/runtime"
 lzma -dc "$state/native-runtime.tar.lzma" >"$work/runtime.tar"
 [ "$(wc -c <"$work/runtime.tar")" -le 1048576 ]
 tar -xf "$work/runtime.tar" -C "$work/runtime"
+# Paired archives share files on flash. Read from this exact release even
+# when the independent service selected for recovery belongs to another one.
+if [ -f "$work/runtime/service-imports" ]; then
+    mkdir "$work/shared"
+    set --
+    awk '!seen[$2]++ { print $2 }' "$work/runtime/service-imports" >"$work/import-names"
+    while read -r src; do set -- "$@" "$src"; done <"$work/import-names"
+    lzma -dc "$state/service-runtime.tar.lzma" | head -c 4194304 | tar -xf - -C "$work/shared" "$@"
+    while read -r dest src; do
+        mkdir -p "$(dirname "$work/runtime/$dest")"
+        cp -p "$work/shared/$src" "$work/runtime/$dest"
+    done <"$work/runtime/service-imports"
+    rm -rf "$work/shared" "$work/runtime/service-imports"
+fi
 note verify_runtime_files
 (cd "$work/runtime" && sha256sum -c SHA256SUMS >/dev/null && sha256sum -c AOA.sha256 >/dev/null)
 note prepare_runtime

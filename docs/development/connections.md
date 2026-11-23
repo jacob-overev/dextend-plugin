@@ -32,7 +32,7 @@ For a wired connection, the supervisor identifies the USB phone and selects CarP
 
 ## How the waiting screen gives way to the phone
 
-1. The adapter renders the animated waiting screen while a separate process decodes a candidate phone keyframe with its SPS/PPS. It scans the visible crop for at least 16 pixels above the black-level or chroma noise threshold. A dark screen with bright text qualifies.
+1. The adapter renders the animated waiting screen while a separate process decodes a candidate phone keyframe with its SPS/PPS. The checker compares local luma and chroma levels within the visible crop. A two-level difference between small areas can reveal night-mode details. Trimming isolated extreme samples suppresses noise around black.
 2. After verification the bridge retains that exact access unit, ends the card video service and negotiates the phone profile. It queues the verified picture as soon as the new service is acknowledged. The RPC session stays up.
 3. If additional phone pictures arrived during the handshake, the bridge holds the verified image and requests a fresh keyframe before forwarding motion. Connection loss cancels the pending image. The existing startup refresh still runs after synchronization. The head unit controls its display during the service handshake.
 4. Both paths cap transmitted frames awaiting acknowledgment at four. AA can also buffer locally, up to twelve frames including those already sent. While data is outstanding it also applies a 480 KiB queue threshold. After congestion the bridge may need a fresh IDR to synchronize again.

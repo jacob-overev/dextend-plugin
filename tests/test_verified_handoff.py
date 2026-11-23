@@ -15,15 +15,37 @@ from test_recovery import P, Rig, frame, wait_for
 
 def encode(color, aa):
     size = "800x480" if aa else "640x360"
+    source = (f"color=black:s={size},geq=lum='16+2*between(X,300,390)*between(Y,180,220)':cb=128:cr=128"
+              if color == "night" else f"color={color}:s={size}")
     return subprocess.check_output([
-        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color={color}:s={size}",
-        "-frames:v", "1", "-threads", "1", "-c:v", "libx264", "-profile:v", "high",
-        "-level", "3.1", "-f", "h264", "-",
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", source,
+        "-frames:v", "1", "-threads", "1", "-c:v", "libx264", "-profile:v", "baseline" if aa else "high",
+        "-x264-params", "slices=4", "-qp", "1", "-level", "3.1", "-f", "h264", "-",
     ])
 
 
+def check_levels():
+    for name, luma, cb, expected in (
+        ("black", "16", "128", 1),
+        ("near-black noise", "16+mod(X+Y,2)", "128", 1),
+        ("isolated pixel", "16+32*eq(X,101)*eq(Y,95)", "128", 1),
+        ("night detail", "16+2*between(X,150,200)*between(Y,150,202)", "128", 0),
+        ("chroma detail", "16", "128+3*between(X,60,80)", 0),
+        ("outside crop", "16", "128+70*lt(X,40)", 1),
+    ):
+        source = f"color=black:s=800x480,geq=lum='{luma}':cb='{cb}':cr=128"
+        picture = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-frames:v", "1",
+            "-threads", "1", "-c:v", "libx264", "-profile:v", "high", "-qp", "1",
+            "-bsf:v", "h264_metadata=crop_left=88:crop_right=88:crop_top=40:crop_bottom=40",
+            "-f", "h264", "-",
+        ])
+        result = subprocess.run([os.environ["DEXTEND_PICTURE_CHECK"]], input=picture)
+        assert result.returncode == expected, (name, result.returncode)
+
+
 def scenario(version, aa):
-    black, white = (encode(color, aa) for color in ("black", "white"))
+    black, visible = (encode(color, aa) for color in ("black", "night"))
     expected = Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes()
     top = upper_slices(expected)
     with tempfile.TemporaryDirectory() as root:
@@ -63,14 +85,14 @@ def scenario(version, aa):
             events = path / "projection-events"
             wait_for(lambda: "PHONE_PICTURE_BLACK" in events.read_text())
             cards = []
-            for _ in range(5):
+            for _ in range(16):
                 cards.append(receive(rig, version))
                 assert cards[-1].startswith(top)
                 credit()
                 if len(set(cards)) >= 2:
                     break
             assert len(set(cards)) >= 2
-            send(white)
+            send(visible)
 
             def end_service(h, payload):
                 if h[1] == 11 and (h[0] & 7 == 1 or (h[0] & 7 == 3 and h[2] == 0)):
@@ -85,16 +107,16 @@ def scenario(version, aa):
                 send(P)
             os.write(rig.master, frame(version, 0, 11, 5, 1))
             rig.video_start(version=version)
-            # No additional source packet. The first payload must decode to white.
+            # No additional source packet. The first payload must contain the near-black pattern.
             first = receive(rig, version)
             samples = subprocess.check_output([
                 "ffmpeg", "-v", "error", "-xerror", "-threads", "1", "-f", "h264", "-i", "-",
                 "-frames:v", "1", "-threads", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-",
             ], input=first)
-            assert samples and min(samples) > 240
+            assert samples and min(samples) == 0 and 1 <= max(samples) <= 4
             assert "VERIFIED_PICTURE_QUEUED" in events.read_text()
             credit()
-            send(white)
+            send(visible)
             assert receive(rig, version) == first
             if not aa:
                 # Dropping the phone during a later service transition must
@@ -106,7 +128,7 @@ def scenario(version, aa):
                 assert receive(rig, version).startswith(top)
                 credit()
                 rig.phone()
-                send(white)
+                send(visible)
                 rig.until(end_service)
                 rig.source.close()
                 wait_for(lambda: (path / "phone-state").read_text().strip() == "waiting")
@@ -118,6 +140,7 @@ def scenario(version, aa):
 
 
 if __name__ == "__main__":
+    check_levels()
     with ThreadPoolExecutor(max_workers=4) as pool:
         runs = [pool.submit(scenario, version, aa) for version in (4, 5) for aa in (False, True)]
         for run in runs:
