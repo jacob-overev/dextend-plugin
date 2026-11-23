@@ -1,6 +1,6 @@
 {
   "pl": [
-    "Profil Yamahy prosi telefon o pole 624 × 400 px przy 140 DPI. W próbie z Android Auto 17.9 ten profil dał dolny pasek i cztery kolumny aplikacji. Zaznaczenie pozostawało widoczne przy przechodzeniu między ikonami, a siatka przewijała się przy wejściu w dolny wiersz.",
+    "Profil Yamahy prosi telefon o pole 624 × 400 px przy 140 DPI. W próbie z Android Auto 17.9 pasek był na dole, a aplikacje w czterech kolumnach. Przy dziesięciu pozycjach ramka była widoczna na każdej ikonie. Przy osiemnastu Google chwilowo wyświetlił tylko część zaznaczonej ikony w trzecim wierszu. W ustawieniach Android Auto na telefonie można przenieść najczęściej używane aplikacje na początek listy.",
     "W Android Auto krótkie wychylenie joysticka w lewo lub prawo wybiera poprzedni lub następny element. Przytrzymanie wysyła osobne polecenie kierunkowe. Gdy pasek jest po lewej stronie, przytrzymaj joystick w lewo, aby przejść z siatki na pasek. Krótkimi ruchami wybierz na pasku ikonę aplikacji i wciśnij joystick, aby ją otworzyć.",
     "W zakładce Obraz możesz ustawić skalę interfejsu Android Auto od 120 do 240 DPI. Domyślnie jest to 140 DPI. Dongiel zapisuje wybraną wartość i stosuje ją przy ponownym połączeniu Android Auto.",
     "W zakładce Obraz można porównać ostrość napisów, linie i cztery krawędzie tej samej planszy na wyświetlaczu Yamahy. Dostępne są trzy obrazy 640 × 360: natywny, wycięty ze środka i wycięty od lewego górnego rogu klatki 800 × 480.",
@@ -8,7 +8,7 @@
     "Po aktualizacji telefony pozostają sparowane. Instalator przywraca domyślne ustawienia obrazu i kolejności telefonów. Jeśli używasz własnej kalibracji, zapisz jej wartości przed aktualizacją."
   ],
   "en": [
-    "The Yamaha preset requests 624 × 400 pixels at 140 DPI. In testing with Android Auto 17.9, this put the bar at the bottom and displayed four columns of apps. The focus outline stayed visible between icons and the grid scrolled when entering the bottom row.",
+    "The Yamaha preset requests 624 × 400 pixels at 140 DPI. In Android Auto 17.9 the bar appeared at the bottom with four columns of apps. All ten items in the first test had a visible focus outline. With eighteen items Google briefly showed only part of the selected icon in the third row. Android Auto settings on the phone let you move frequently used apps to the top of the list.",
     "In Android Auto, a short left or right movement selects the previous or next item. Holding the joystick sends a separate directional command. With the bar on the left, hold left to move from the app grid to the bar. Use short movements to select an app on the bar and press the joystick to open it.",
     "In the Video tab, you can set the Android Auto interface scale from 120 to 240 DPI. The default is 140 DPI. The adapter saves your choice and applies it when Android Auto reconnects.",
     "The Video tab lets you compare text sharpness, fine lines and all four edges of a test chart on the Yamaha display. Three 640 × 360 pictures are available: native, centre crop and top-left crop from an 800 × 480 frame.",
