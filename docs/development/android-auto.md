@@ -6,4 +6,18 @@ On the LYWW20, a 624×332 content area put the bar on the left. At 624×352 and 
 
 The bridge changes the H.264 crop metadata, so the adapter can forward encoded frames without decoding and re-encoding them. A comparison using synthetic streams and a phone recording matched the expected crop pixel for pixel across 306 frames. The Video tab keeps the LYWW20 settings as a preset and allows another display to use different margins. Wired Android Auto and other CCUs need their own hardware tests.
 
+## Comparing pictures on the motorcycle display in 1.13-beta
+
+With phone projection disconnected, open Motorize navigation on the motorcycle and the **Video** tab in the Dextend panel. Select each of the three pictures in turn. Each shows the same street names, edge markings, and one- and two-pixel lines.
+
+| Variant | Picture sent to the display |
+| --- | --- |
+| A | Native visible 640 × 360, matching the dimensions of the CarPlay reference |
+| B | Centre 640 × 360 from (80, 60) in an 800 × 480 frame |
+| D | Top-left 640 × 360 from (0, 0) in an 800 × 480 frame |
+
+All three pictures use H.264 Constrained Baseline, level 3.1. Each variant starts with its own decoder parameters and keyframe. Photograph the three pictures from the same position. Check which ones show all four edge markings, which make the small street names easiest to read, and whether the thin lines remain distinct.
+
+Stop the test from the panel, or allow the current selection to expire after two minutes. Starting phone projection restores the normal picture. This compares how the display presents encoded map detail. Negotiating the position of the live Android Auto interface requires a separate test with a phone.
+
 © 2026 Overev · [overev.com](https://overev.com/)

@@ -24,6 +24,12 @@ BINS = (
     "dropbearmulti",
 )
 CARD_FILES = {"card-paint", "card.yuv", "card.font"}
+# Fixed first access units of the display calibration recordings.
+AA_TEST_FRAMES = {
+    "aa-test-a.h264": "20fd445f2ae8fb27430d05d8bf63016eea23965af56b687cec16846ca2420496",
+    "aa-test-b.h264": "700250c6a6035e35c0a74f2e7dd5140aacc8fcc8d0285cdd22a83eda4b627019",
+    "aa-test-d.h264": "9b112f391518f85c607f10ab6b38b52581716ae4b7f3d69464877eff95652351",
+}
 REQUIRED = set(BINS) | {
     "debug-api",
     "authorized_keys",
@@ -90,7 +96,7 @@ def verify_service(payload, version=None):
                 raise ValueError("Unsafe service member")
             files[entry.name] = t.extractfile(entry).read()
     if not REQUIRED <= files.keys() or any(
-        n not in REQUIRED | CARD_FILES | {"phone-policy", "recovery.sh"}
+        n not in REQUIRED | CARD_FILES | AA_TEST_FRAMES.keys() | {"phone-policy", "recovery.sh"}
         and not n.startswith(("licenses/", "web/", "restore/"))
         for n in files
     ):
@@ -118,6 +124,10 @@ def verify_service(payload, version=None):
         data = files[n]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
             raise ValueError("Service executable must be ARM little-endian")
+    if AA_TEST_FRAMES.keys() & files.keys():
+        if any(name not in files or sha(files[name]) != digest
+               for name, digest in AA_TEST_FRAMES.items()):
+            raise ValueError("Incomplete or mismatched Android Auto display test frames")
     if CARD_FILES & files.keys():
         if (
             not CARD_FILES <= files.keys()
@@ -171,7 +181,7 @@ def package(dependencies, api, output, userspace):
     )
     files["licenses/Barlow-OFL.txt"] = (ROOT / "licenses/Barlow-OFL.txt").read_bytes()
     files["card-paint"] = (userspace / "card-paint").read_bytes()
-    for asset in ("card.yuv", "card.font"):
+    for asset in ("card.yuv", "card.font", *AA_TEST_FRAMES):
         files[asset] = (ROOT / "src/assets" / asset).read_bytes()
     files["debug-api"] = api.read_bytes()
     files["service-key"] = (userspace / "service-key").read_bytes()

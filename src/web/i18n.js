@@ -5,6 +5,19 @@
 
 const i18n = (() => {
   const english = {
+    'Porównaj obraz na liczniku': 'Compare images on the motorcycle display',
+    'Rozłącz projekcję telefonu i otwórz Motorize na liczniku. Wybieraj kolejno plansze i porównaj narożniki, cienkie linie oraz napisy. Każda próba trwa do dwóch minut.':
+      'Disconnect phone projection and open Motorize on the motorcycle display. Select each pattern and compare the corners, fine lines and text. Each test lasts up to two minutes.',
+    'A · Natywne 640 × 360': 'A · Native 640 × 360',
+    'B · Środkowy wycinek': 'B · Center crop',
+    'D · Lewy górny róg': 'D · Top-left crop',
+    'Zatrzymaj próbę': 'Stop test',
+    'Brak zleconej próby.': 'No test requested.',
+    'Zlecono planszę {clip}. Sprawdź obraz na liczniku.': 'Pattern {clip} requested. Check the motorcycle display.',
+    'Rozłącz projekcję telefonu, aby uruchomić próbę.': 'Disconnect phone projection to start a test.',
+    'Nieprawidłowa plansza testowa.': 'Invalid test pattern.',
+    'Nie udało się zlecić próby.': 'Could not request the test.',
+    'Nie udało się zatrzymać próby.': 'Could not stop the test.',
     'Połącz się z Wi-Fi adaptera, aby włączyć SSH.': 'Connect to the adapter’s Wi-Fi to enable SSH.',
     'Dostęp serwisowy SSH': 'SSH service access',
     'Włączenie pozwala właścicielowi wybranego klucza zalogować się jako root. Dostęp wygasa po restarcie adaptera.': 'Enabling SSH lets the holder of the selected key sign in as root. Access ends when the adapter restarts.',

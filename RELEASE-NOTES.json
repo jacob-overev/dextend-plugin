@@ -1,16 +1,12 @@
 {
   "pl": [
-    "Plansza podpowiada, gdzie otworzyć ustawienia Bluetooth i jak wybrać adapter. Podczas łączenia pokazuje, czy adapter czeka na telefon, uruchamia CarPlay lub Android Auto, czy czeka już na obraz.",
-    "Osobne komunikaty podają, ile czasu zostało na bieżącą próbę i kiedy adapter najwcześniej spróbuje ponownie. Kółko oczekiwania pojawia się tuż po tekście, bez końcowej kropki.",
-    "Po błędzie najpierw widać, co się stało. Poniżej pojawia się termin ponowienia lub podpowiedź, a w osobnym wierszu kod DX do zgłoszenia. Nieaktualne informacje o poprzednim telefonie ustępują komunikatowi o braku nowych danych.",
-    "Kod QR ma równe odstępy od górnej i prawej krawędzi ekranu. Pod nim każdy opis ma wartość w osobnym wierszu, a cały blok jest wyrównany do lewej krawędzi kodu.",
+    "W zakładce Obraz można porównać ostrość napisów, linie i cztery krawędzie tej samej planszy na wyświetlaczu Yamahy. Dostępne są trzy obrazy 640 × 360: natywny, wycięty ze środka i wycięty od lewego górnego rogu klatki 800 × 480.",
+    "Próbę uruchom przy odłączonej projekcji telefonu. Możesz ją zakończyć w panelu. Wybrana plansza wygasa po dwóch minutach. Ustawienia obrazu używane podczas nawigacji pozostają niezależne od próby.",
     "Po aktualizacji zapisane telefony pozostają sparowane. Może być konieczne ponowne ustawienie ich kolejności w panelu Dextend."
   ],
   "en": [
-    "The display explains where to open the Bluetooth settings on your phone and how to select the adapter. It shows when the adapter is waiting for the phone, starting CarPlay or Android Auto, or waiting for the picture.",
-    "Separate messages show how much time the current attempt has left and how soon the adapter can try again. A waiting indicator follows the text without a trailing period.",
-    "If a connection fails, the screen explains what happened, then shows the retry time or a next step. The DX support code appears on its own line. When status information stops arriving, details from the previous phone are cleared.",
-    "The QR code has equal top and right margins. Each label below it has its value on the next line, and all four pairs line up with the left edge of the code.",
+    "The Video tab lets you compare text sharpness, fine lines and all four edges of a test chart on the Yamaha display. Three 640 × 360 pictures are available: native, centre crop and top-left crop from an 800 × 480 frame.",
+    "Start the test with phone projection disconnected. You can stop it in the panel. The selected chart expires after two minutes. Navigation uses the video settings you have saved separately.",
     "Paired phones are kept during the update. You may need to set their priority order again in the Dextend panel."
   ]
 }

@@ -524,6 +524,74 @@ static int fail(int code, const char *message)
     printf("{\"error\":\"%s\"}\n", message);
     return 0;
 }
+/* Requests expire on the same monotonic clock as the video bridge. */
+static int aa_test(const char *token, const char *data, size_t n)
+{
+    char file[512], phone[512], state[16];
+    path(file, sizeof(file), "/tmp/yamaha-sdl/aa-test-request");
+    path(phone, sizeof(phone), "/tmp/yamaha-sdl/phone-state");
+    FILE *f = read_file(phone);
+    int ready = 0;
+    if (f) {
+        ready = fgets(state, sizeof(state), f) && (!strcmp(state, "ready\n") || !strcmp(state, "ready"));
+        fclose(f);
+    }
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now))
+        return fail(503, "Panel nie jest jeszcze gotowy.");
+    char selected = 0;
+    long remaining = 0;
+    if (data) {
+        while (n && memchr(" \r\t\n", *data, 4)) {
+            data++;
+            n--;
+        }
+        while (n && memchr(" \r\t\n", data[n - 1], 4))
+            n--;
+        if (n == 6 && !memcmp(data, "\"stop\"", 6)) {
+            if (unlink(file) && errno != ENOENT)
+                return fail(500, "Nie udało się zatrzymać próby.");
+        } else {
+            if (n != 3 || data[0] != '"' || data[2] != '"' || !memchr("abd", data[1], 3))
+                return fail(400, "Nieprawidłowa plansza testowa.");
+            if (ready)
+                return fail(409, "Rozłącz projekcję telefonu, aby uruchomić próbę.");
+            selected = data[1];
+            char tmp[544];
+            snprintf(tmp, sizeof(tmp), "%s.XXXXXX", file);
+            int fd = mkstemp(tmp);
+            if (fd < 0)
+                return fail(503, "Nie udało się zlecić próby.");
+            remaining = 120;
+            int written = dprintf(fd, "%c %ld\n", selected, (long)now.tv_sec + remaining);
+            if (close(fd) || written <= 0 || rename(tmp, file)) {
+                unlink(tmp);
+                return fail(503, "Nie udało się zlecić próby.");
+            }
+        }
+    } else if ((f = read_file(file)) != NULL) {
+        char buf[48];
+        size_t size = fread(buf, 1, sizeof(buf) - 1, f);
+        int complete = feof(f) && !ferror(f);
+        fclose(f);
+        buf[size] = 0;
+        if (complete && size >= 4 && memchr("abd", buf[0], 3) && buf[1] == ' ' &&
+            strspn(buf + 2, "0123456789") == size - 3 && buf[size - 1] == '\n') {
+            errno = 0;
+            long deadline = strtol(buf + 2, NULL, 10);
+            if (!errno && deadline > now.tv_sec && deadline - now.tv_sec <= 120) {
+                selected = buf[0];
+                remaining = deadline - now.tv_sec;
+            }
+        }
+    }
+    headers(200);
+    printf("{\"token\":\"%s\",\"phoneReady\":%s,\"requested\":", token, ready ? "true" : "false");
+    if (selected) printf("\"%c\"", selected);
+    else fputs("null", stdout);
+    printf(",\"remainingSeconds\":%ld}\n", remaining);
+    return 0;
+}
 static int host_ok(const char *host)
 {
     if (!host || strlen(host) > 80)
@@ -556,8 +624,9 @@ int main(int argc, char **argv)
 #endif
     const char *query = getenv("QUERY_STRING");
     int video = argc == 1 && query && !strcmp(query, "view=aa-video");
+    int test = argc == 1 && query && !strcmp(query, "view=aa-test");
     int registry_ready = 0;
-    if (!video) {
+    if (!video && !test) {
         registry_ready = discover() == 0;
         load();
         sort();
@@ -618,6 +687,8 @@ int main(int argc, char **argv)
         if (fread(data, 1, n, stdin) != n)
             return fail(400, "Nieprawidłowe ustawienia.");
         data[n] = 0;
+        if (test)
+            return aa_test(token, data, n);
         if (video && (memchr(data, 0, n) || aa_parse_geometry(data, &geometry)))
             return fail(400, "Nieprawidłowe ustawienia.");
         char forget_id[18];
@@ -690,6 +761,8 @@ int main(int argc, char **argv)
     }
     if (!method || strcmp(method, "GET"))
         return fail(405, "Niedozwolona metoda.");
+    if (test)
+        return aa_test(token, NULL, 0);
     headers(200);
     if (video) {
         geometry = aa_load_geometry(video_path);

@@ -822,6 +822,23 @@ header > .badge {
 #aa-profile {
   width: auto;
 }
+#aa-test {
+  margin-bottom: 1rem;
+}
+#aa-test p {
+  max-width: 75ch;
+}
+#aa-test summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 600;
+}
+#aa-test button {
+  min-height: 44px;
+}
+#aa-test button[aria-pressed='true'] {
+  border-color: var(--accent-text);
+}
 #local-video {
   margin-top: 1.5rem;
   border-top: 1px solid var(--line);
@@ -835,8 +852,9 @@ header > .badge {
   margin-bottom: 1rem;
 }
 @media (max-width: 480px) {
-  #aa-move {
+  #aa-move,
+  #aa-test .actions {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

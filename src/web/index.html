@@ -53,6 +53,17 @@
         <form id="configuration" novalidate></form>
         <div id="sections" class="sections"></div>
         <form id="aa-video" hidden>
+          <details id="aa-test">
+            <summary data-i18n>Porównaj obraz na liczniku</summary>
+            <p class="muted" data-i18n>Rozłącz projekcję telefonu i otwórz Motorize na liczniku. Wybieraj kolejno plansze i porównaj narożniki, cienkie linie oraz napisy. Każda próba trwa do dwóch minut.</p>
+            <div class="actions">
+              <button type="button" id="aa-test-a" disabled data-i18n>A · Natywne 640 × 360</button>
+              <button type="button" id="aa-test-b" disabled data-i18n>B · Środkowy wycinek</button>
+              <button type="button" id="aa-test-d" disabled data-i18n>D · Lewy górny róg</button>
+              <button type="button" id="aa-test-stop" disabled data-i18n>Zatrzymaj próbę</button>
+            </div>
+            <p id="aa-test-status" role="status" aria-live="polite"></p>
+          </details>
           <div class="field">
             <label for="aa-profile" data-i18n>Profil obrazu</label>
             <select id="aa-profile" disabled>

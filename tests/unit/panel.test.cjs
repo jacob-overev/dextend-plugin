@@ -58,7 +58,7 @@ function panel(file, language, responses) {
     const {status = 200, data, type = 'application/json'} = item;
     return {ok: status < 400, status, headers: {get: () => type}, json: async () => data};
   }
-  const context = {document, window: new Element(), i18n, fetch, AbortSignal,
+  const context = {document, window: new Element(), i18n, fetch, AbortSignal, clearTimeout() {},
     requestAnimationFrame() {}, setTimeout(fn, delay) { timers.push({fn, delay}); }};
   vm.runInNewContext(readFileSync(join(__dirname, '../../src/web', file), 'utf8'), context,
                      {filename: file});
@@ -155,6 +155,38 @@ test('AA rejects invalid geometry and permits a corrected manual edit', async ()
   p.inputs[0].emit('input');
   assert.equal(p.el('#aa-save').disabled, false);
   assert.equal(p.calls.length, 1);
+});
+
+test('AA pattern controls send temporary requests independently of live display settings', async () => {
+  const original = [624,352,44,76,32,40];
+  const testResponse = (requested, phoneReady = false) => ({data: {token: 'session', requested, phoneReady}});
+  const p = panel('aa-video.js', 'en', [
+    {data: {geometry: original, defaultGeometry: original, token: 'session'}},
+    testResponse(null), testResponse('b'), testResponse('b', true), testResponse(null, true),
+  ]);
+  const e = p.el;
+  await settle();
+  e('#aa-test').open = true;
+  e('#aa-test').emit('toggle');
+  await settle();
+  assert.equal(p.calls[1].url, '/cgi-bin/dextend-phones?view=aa-test');
+  assert.equal(e('#aa-test-b').disabled, false);
+  assert.equal(e('#aa-test-stop').disabled, true);
+  e('#aa-test-b').emit('click');
+  e('#aa-test-b').emit('click');
+  await settle();
+  assert.equal(p.calls.length, 3);
+  assert.equal(p.calls[2].body, '"b"');
+  assert.equal(p.calls[2].headers['X-Dextend-Token'], 'session');
+  assert.equal(e('#aa-test-b')['aria-pressed'], 'true');
+  await p.timers.at(-1).fn();
+  assert.equal(e('#aa-test-b').disabled, true);
+  assert.equal(e('#aa-test-stop').disabled, false);
+  await e('#aa-test-stop').emit('click');
+  assert.equal(p.calls[4].body, '"stop"');
+  assert.equal(e('#aa-test-stop').disabled, true);
+  assert.equal(e('#aa-save').disabled, true);
+  assert.deepEqual(p.inputs.map((input) => input.valueAsNumber), original);
 });
 
 const phones = [{id: 'AA', name: 'First', platform: 'android-auto'},

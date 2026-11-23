@@ -175,4 +175,62 @@
   }
   document.addEventListener('dextend-tab-change', loadWhenVisible);
   loadWhenVisible();
+
+  const test = document.querySelector('#aa-test');
+  const testStatus = document.querySelector('#aa-test-status');
+  const actions = ['a', 'b', 'd', 'stop'];
+  const testButtons = actions.map((id) => document.querySelector('#aa-test-' + id));
+  let testToken = '', requested = null, phoneReady = false, testBusy = false, refreshTimer;
+  function testVisible() {
+    return test.open && !panel.hidden && !document.hidden;
+  }
+  function renderTest() {
+    testButtons.forEach((button, i) => {
+      const id = actions[i];
+      button.disabled = !testToken || testBusy || (id === 'stop' ? !requested : phoneReady);
+      if (id !== 'stop') button.setAttribute('aria-pressed', String(requested === id));
+    });
+  }
+  async function testRequest(action) {
+    if (testBusy || !testVisible()) return;
+    clearTimeout(refreshTimer);
+    testBusy = true;
+    renderTest();
+    try {
+      const options = { cache: 'no-store', signal: AbortSignal.timeout(10000) };
+      if (action) {
+        options.method = 'POST';
+        options.headers = { 'Content-Type': 'application/json', 'X-Dextend-Token': testToken };
+        options.body = JSON.stringify(action);
+      }
+      const response = await fetch('/cgi-bin/dextend-phones?view=aa-test', options);
+      const data = await response.json();
+      if (!response.ok) throw i18n.error(data.error, 'Nie udało się połączyć z adapterem.');
+      if (!data.token || typeof data.phoneReady !== 'boolean' ||
+          (data.requested !== null && !['a', 'b', 'd'].includes(data.requested))) throw new Error();
+      testToken = data.token;
+      phoneReady = data.phoneReady;
+      requested = data.requested;
+      if (phoneReady) i18n.set(testStatus, 'Rozłącz projekcję telefonu, aby uruchomić próbę.');
+      else if (requested) i18n.set(testStatus, 'Zlecono planszę {clip}. Sprawdź obraz na liczniku.',
+        { clip: requested.toUpperCase() });
+      else i18n.set(testStatus, 'Brak zleconej próby.');
+    } catch (error) {
+      i18n.set(testStatus, i18n.errorKey(error));
+    } finally {
+      testBusy = false;
+      renderTest();
+      if (testVisible()) refreshTimer = setTimeout(() => testRequest(), 5000);
+    }
+  }
+  function checkTest() {
+    clearTimeout(refreshTimer);
+    if (testVisible()) testRequest();
+  }
+  testButtons.forEach((button, i) => {
+    button.addEventListener('click', () => { if (!button.disabled) return testRequest(actions[i]); });
+  });
+  test.addEventListener('toggle', checkTest);
+  document.addEventListener('visibilitychange', checkTest);
+  document.addEventListener('dextend-tab-change', checkTest);
 })();

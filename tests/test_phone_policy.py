@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,6 +106,42 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(self.get()["geometry"], custom)
         (self.root / "etc/yamaha-sdl/aa-video.conf").write_text("[640")
         self.assertEqual(self.get()["geometry"], default)
+
+    def test_aa_test_requests_are_session_only_and_expire(self):
+        self.env["QUERY_STRING"] = "view=aa-test"
+        run = self.root / "tmp/yamaha-sdl"
+        marker = run / "aa-test-request"
+        self.assertIsNone(self.get()["requested"])
+        for choice in ["a", "b", "d"]:
+            with self.subTest(choice=choice):
+                self.assertIn('"requested":"' + choice + '"', self.post(choice))
+                clip, deadline = marker.read_text().split()
+                self.assertEqual(clip, choice)
+                self.assertAlmostEqual(int(deadline) - time.monotonic(), 120, delta=2)
+                result = self.get()
+                self.assertEqual(result["requested"], choice)
+                self.assertFalse(result["phoneReady"])
+        for invalid in ["c", "A", "stop\x00", ["b"], {"clip": "d"}]:
+            self.assertIn("Status: 400", self.post(invalid))
+            self.assertEqual(self.get()["requested"], "d")
+        self.assertIn("Status: 403", self.post("b", HTTP_ORIGIN="http://localhost"))
+        self.assertIn("Status: 403", self.post("stop", HTTP_X_DEXTEND_TOKEN="stale"))
+        self.assertIn("Status: 403", self.post("stop", HTTP_HOST="unknown.example"))
+        self.assertEqual(self.get()["requested"], "d")
+        for text in [f"a {int(time.monotonic()) - 1}\n", f"d {int(time.monotonic()) + 200}\n",
+                     "a invalid\n", "c 0\n", "d 99\x00\n", "a " + "9" * 100]:
+            marker.write_text(text)
+            self.assertIsNone(self.get()["requested"])
+        self.assertIn("Status: 200", self.post("a"))
+        (run / "phone-state").write_text("ready\n")
+        self.assertTrue(self.get()["phoneReady"])
+        self.assertIn("Status: 409", self.post("b"))
+        self.assertEqual(self.get()["requested"], "a")
+        self.assertIn("Status: 200", self.post("stop"))
+        self.assertIn("Status: 200", self.post("stop"))
+        self.assertFalse(marker.exists())
+        self.assertFalse((self.root / "etc/yamaha-sdl/aa-video.conf").exists())
+        self.assertFalse((run / "aa-video-reload").exists())
 
     def forget_helper(self, remove=True):
         helper = self.root / "tmp/yamaha-sdl/bluetooth-autoconnect"

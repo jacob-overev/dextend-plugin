@@ -458,7 +458,7 @@ static int send_video(const unsigned char *data, size_t length)
 }
 static int registered, hmi_full, video_allowed, video_requested, video_ack, buttons_requested;
 /* A waiting card and the phone must never share a decoder configuration. */
-static int video_source, video_ending; /* source: 0 unset, 1 card, 2 phone */
+static int video_source, video_ending; /* 0 unset, 1 card, 2 phone, or 'a'/'b'/'d' calibration */
 static uint64_t video_end_deadline, startup_refresh_at;
 static unsigned startup_refresh_ms = 2000;
 static void forward_button(unsigned preset);
@@ -1602,6 +1602,77 @@ static size_t nal_prefix(const unsigned char *p, size_t n)
 
 #include "card-worker.h"
 static const char *card_assets;
+static unsigned char *aa_test_picture;
+static size_t aa_test_size;
+static int aa_test_variant;
+static uint64_t aa_test_deadline, aa_test_next_poll;
+
+static void aa_test_clear(void)
+{
+    free(aa_test_picture);
+    aa_test_picture = NULL;
+    aa_test_variant = 0;
+    aa_test_deadline = 0;
+}
+
+static void aa_test_cancel_for_phone(void)
+{
+    unmark("aa-test-request");
+    aa_test_clear();
+}
+
+/* The panel atomically replaces a short-lived request in RAM. An unavailable
+ * calibration picture leaves the ordinary waiting card in service. */
+static int aa_test_requested(uint64_t now)
+{
+    if (!runtime_dir || !card_assets)
+        return 0;
+    uint64_t seconds = now / 1000;
+    if (now < aa_test_next_poll && (!aa_test_variant || seconds < aa_test_deadline))
+        return !carplay_ready && aa_test_picture ? aa_test_variant : 0;
+    aa_test_next_poll = now + 200;
+    char path[4096];
+    if (snprintf(path, sizeof(path), "%s/aa-test-request", runtime_dir) >= (int)sizeof(path))
+        return 0;
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    char request[32];
+    ssize_t n = fd >= 0 ? read(fd, request, sizeof(request) - 1) : -1;
+    if (fd >= 0)
+        close(fd);
+    if (carplay_ready && n > 0) {
+        aa_test_cancel_for_phone();
+        return 0;
+    }
+    uint64_t deadline = 0;
+    if (n >= 4 && n < (ssize_t)sizeof(request)-1 &&
+        (request[0] == 'a' || request[0] == 'b' || request[0] == 'd') &&
+        request[1] == ' ' && isdigit((unsigned char)request[2]) && request[n - 1] == '\n') {
+        request[n - 1] = 0;
+        char *end;
+        deadline = strtoull(request + 2, &end, 10);
+        if (end != request + n - 1)
+            deadline = 0;
+    }
+    if (deadline <= seconds || deadline - seconds > 120) {
+        if (aa_test_variant)
+            aa_test_clear();
+        return 0;
+    }
+    if (aa_test_variant != request[0] || (!aa_test_picture && aa_test_deadline != deadline)) {
+        aa_test_clear();
+        aa_test_variant = request[0];
+        if (snprintf(path, sizeof(path), "%s/aa-test-%c.h264", card_assets, aa_test_variant) < (int)sizeof(path))
+            aa_test_picture = load_file(path, &aa_test_size);
+        if (!aa_test_picture || aa_test_size > 131072 || !has_nal(aa_test_picture, aa_test_size, 7) ||
+            !has_nal(aa_test_picture, aa_test_size, 8) || !has_nal(aa_test_picture, aa_test_size, 5)) {
+            free(aa_test_picture);
+            aa_test_picture = NULL;
+            event("WARN", "AA_DISPLAY_TEST_UNAVAILABLE variant=%c", aa_test_variant);
+        }
+    }
+    aa_test_deadline = deadline;
+    return aa_test_picture ? aa_test_variant : 0;
+}
 static const char *aa_peer;
 static const char *aa_rfcomm_path = "/tmp/rfcomm_AAP";
 static int aa_start_pending;
@@ -1836,6 +1907,7 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
         }
         if (le32(p) == 3 && !source_guard_blocked) {
             if (!carplay_ready) {
+                aa_test_cancel_for_phone();
                 phone_ready_since = mono_ms();
                 source_video_at = phone_ready_since;
                 source_probe_at = 0;
@@ -1928,6 +2000,7 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
         last_source_frame = source_video_at = mono_ms();
         source_probe_at = 0;
         if (!carplay_ready) {
+            aa_test_cancel_for_phone();
             projection_event("SOURCE_VIDEO");
             phone_ready_since = mono_ms();
         }
@@ -1949,7 +2022,8 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
                     "CARPLAY_TRANSITION_READY bytes=%zu; requesting fresh IDR after video restart",
                     n);
         }
-        if (!video_ack || !video_allowed || !profile_matches_source(1) || video_source == 1 || video_ending) {
+        if (!video_ack || !video_allowed || !profile_matches_source(1) ||
+            (video_source && video_source != 2) || video_ending) {
             live_synced = 0;
             live_dropped++;
             return 0;
@@ -2588,6 +2662,7 @@ static void connection_tick(void)
 {
     uint64_t now = mono_ms();
     auto_phone_tick(now);
+    int test_variant = aa_test_requested(now);
     if (aa_start_pending && !access(aa_rfcomm_path, F_OK)) {
         aa_start_pending = 0;
         for (unsigned i = 0; i < IPC_CLIENTS; i++)
@@ -2689,14 +2764,14 @@ static void connection_tick(void)
         end_service(11);
         event("RECOVERY", "VIDEO_ACK_TIMEOUT restart_count=%u", guard_restarts);
     }
-    int desired_source = carplay_ready ? 2 : 1;
+    int desired_source = carplay_ready ? 2 : test_variant ? test_variant : 1;
     if (smooth_transitions && video_source == 1 && carplay_ready &&
         ((inplace_transitions && profile_matches_source(1)) || now >= transition_ready_until))
         desired_source = 1;
     if (video_ack && video_allowed && ((video_source && video_source != desired_source) ||
         !profile_matches_source(desired_source == 2))) {
         int previous = video_source;
-        if (inplace_transitions && desired_source == 2 && profile_matches_source(1)) {
+        if (inplace_transitions && previous <= 2 && desired_source == 2 && profile_matches_source(1)) {
             invalidate_video();
             video_source = desired_source;
             event("STAGE", "VIDEO_SOURCE_INPLACE from=%d to=%d", previous, desired_source);
@@ -2710,7 +2785,7 @@ static void connection_tick(void)
                The v4 mobile SDK sends the session hash for every service. */
             end_service(11);
             event("STAGE", "VIDEO_SOURCE_SWITCH from=%d to=%d waiting_for_end_ack=1", previous,
-                  carplay_ready ? 2 : 1);
+                  desired_source);
         }
     }
     maybe_start_video();
@@ -2724,6 +2799,18 @@ static void connection_tick(void)
                   waiting_frame, waiting_size, waiting_interval);
     else if (!dynamic_allowed && (card.size || card.result)) card_cancel();
     if (video_ack && video_allowed) {
+        if (test_variant && desired_source == test_variant && !video_ending &&
+            (!waiting_last || now - waiting_last >= 1000) &&
+            !send_video(aa_test_picture, aa_test_size)) {
+            if (video_source != test_variant) {
+                event("STAGE", "AA_DISPLAY_TEST_QUEUED variant=%c", test_variant);
+                char stage[48];
+                snprintf(stage, sizeof(stage), "AA_DISPLAY_TEST_QUEUED variant=%c", test_variant);
+                projection_event(stage);
+            }
+            video_source = test_variant;
+            waiting_last = now;
+        }
         /* A phone reconnect may begin with a valid but black startup IDR.
            Request one more independent picture after startup has settled,
            using the same refresh as Home, without changing either session. */
@@ -3033,6 +3120,7 @@ int main(int argc, char **argv)
     card_cancel();
     if (card.pid>0) (void)waitpid(card.pid,NULL,0);
     free(waiting_frame);
+    aa_test_clear();
     free(idr);
     if (trace_file)
         fclose(trace_file);

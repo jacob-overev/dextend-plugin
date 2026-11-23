@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from test_recovery import Rig, frame, read_frame, video, IDR, P, wait_for
+from test_recovery import Rig, frame, read_frame, video, IDR, P, wait_for, bson
 from test_live import packet
 from test_card_codec import upper_slices
 
@@ -314,6 +314,100 @@ def stall(version):
             r.close()
 
 
+def calibration(version):
+    """A fresh decoder session per geometry, including expiration and phone handoff."""
+    with tempfile.TemporaryDirectory() as root:
+        path = Path(root)
+        assets = path / "assets"
+        assets.mkdir()
+        for name in ("card-paint", "card.font", "card.yuv"):
+            (assets / name).symlink_to(Path(os.environ["CARD_TEST_ASSETS"]) / name)
+        examples = {}
+        for variant in "abd":
+            name = f"aa-test-{variant}.h264"
+            source = Path(__file__).resolve().parents[1] / "src" / "assets" / name
+            (assets / name).symlink_to(source)
+            examples[variant] = source.read_bytes()
+        top = upper_slices(Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes())
+        (path / "card-top.bin").write_bytes(top)
+        (path / "ccu-preparing").touch()
+        request = path / "aa-test-request"
+        def select_test(variant, lifetime=120):
+            temp = request.with_suffix(".new")
+            temp.write_text(f"{variant} {int(time.monotonic()) + lifetime}\n")
+            temp.replace(request)
+
+        r = Rig(root, markers=True, DEXTEND_CARD_DIR=str(assets),
+                YAMAHA_VIDEO_ACK_GUARD="1", YAMAHA_INPLACE_TRANSITIONS="1")
+        def restart_video():
+            r.until(lambda h, p: h[:4] == bytes([version << 4, 11, 4, 1]))
+            os.write(r.master, frame(version, 0, 11, 5, 1))
+            offer = r.until(lambda h, p: h[:4] == bytes([version << 4, 11, 1, 1]))
+            if version == 5:
+                assert offer == bson(width=640, height=360, videoCodec="H264", videoProtocol="RAW")
+            else:
+                assert not offer
+            ack = bson(width=640, height=360, mtu=16384) if version == 5 else b""
+            os.write(r.master, frame(version, 0, 11, 2, 1, ack))
+
+        def next_picture():
+            image = receive(r, version)
+            if version < 5:
+                os.write(r.master, frame(version, 0, 11, 254, 1, struct.pack(">I", 1)))
+            return image
+
+        try:
+            r.ccu()
+            (path / "ccu-preparing").unlink()
+            (path / "ccu-recover").unlink(missing_ok=True)
+            r.start(version=version, minor=3 if version == 5 else 0)
+            assert next_picture().startswith(top)
+            for variant in "ab":
+                select_test(variant)
+                restart_video()
+                assert next_picture() == examples[variant]
+            r.rpc(32768, {"hmiLevel": "NONE"}, version=version)
+            wait_for(lambda: "HMI_STATUS full=0 video_allowed=0" in r.text())
+            select_test("d")
+            # Also let the normal poll and a retry interval pass while HMI is hidden.
+            time.sleep(0.35)
+            assert "AA_DISPLAY_TEST_QUEUED variant=d" not in r.text()
+            r.rpc(32768, {"hmiLevel": "FULL"}, version=version)
+            restart_video()
+            assert next_picture() == examples["d"]
+
+            request.unlink()
+            restart_video()
+            assert next_picture().startswith(top)
+            select_test("a", 3)
+            restart_video()
+            assert next_picture() == examples["a"]
+            restart_video()  # deadline elapsed while the test was active
+            assert next_picture().startswith(top)
+
+            (assets / "aa-test-b.h264").unlink()
+            select_test("b")
+            wait_for(lambda: "AA_DISPLAY_TEST_UNAVAILABLE variant=b" in r.text())
+            assert next_picture().startswith(top)
+            select_test("d")
+            restart_video()
+            assert next_picture() == examples["d"]
+            r.phone().sendall(video(IDR))
+            restart_video()
+            wait_for(lambda: not request.exists())
+            r.keyframe()
+            r.source.sendall(video(IDR))
+            assert next_picture() == IDR
+            select_test("a")
+            wait_for(lambda: not request.exists())
+            r.source.shutdown(socket.SHUT_RDWR)
+            restart_video()
+            assert next_picture().startswith(top)
+            print(f"SDL {version}: calibration A/B/D, HMI, expiry, stop, missing asset and phone priority", flush=True)
+        finally:
+            r.close()
+
+
 if __name__ == "__main__":
     aa_picture = subprocess.check_output(
         [
@@ -349,4 +443,5 @@ if __name__ == "__main__":
         )
 
         list(workers.map(stall, [4, 5]))
+        list(workers.map(calibration, [4, 5]))
     reject_incomplete_first_render()
