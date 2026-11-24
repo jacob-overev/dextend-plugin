@@ -388,7 +388,7 @@ static void test_refresh_cancellation(void)
     hmi_full = 1;
     aa_video_focus = 1;
     assert(!request_keyframe() && !phone->out_used);
-    forward_button(6);
+    forward_button(6, 0);
     assert(!startup_refresh_at && !aa_refresh_waiting_idr && refresh_requested);
     assert(!request_keyframe() && phone->out_used == 28 && idr_wait_since == now_ms);
     invalidate_video();
@@ -403,7 +403,7 @@ static void test_optional_refresh_preserves_full_queue(void)
     now_ms += 500;
     size_t queued = (sizeof(phone->out) / 28) * 28;
     for (size_t i = 0; i < queued; i += 28)
-        forward_button(1 + (i / 28) % 5);
+        forward_button(1 + (i / 28) % 5, 0);
     assert(phone->out_used == queued);
     unsigned char saved[sizeof(phone->out)];
     memcpy(saved, phone->out, queued);
@@ -452,7 +452,7 @@ static void test_deferred_refresh_on_socket(void)
     assert(phone->data);
     size_t queued = (sizeof(phone->out) / 28) * 28;
     for (size_t i = 0; i < queued; i += 28)
-        forward_button(1 + (i / 28) % 5);
+        forward_button(1 + (i / 28) % 5, 0);
     assert(phone->out_used == queued);
     unsigned char expected[sizeof(phone->out)];
     memcpy(expected, phone->out, queued);
@@ -499,7 +499,7 @@ static void test_home_supersedes_deferred_refresh(void)
     now_ms += 500;
     phone->out_used = sizeof(phone->out);
     assert(!request_keyframe());
-    forward_button(6);
+    forward_button(6, 0);
     phone->out_used = 0;
     assert(!request_keyframe() && phone->out_used == 28 && idr_wait_since == now_ms);
     assert(!aa_refresh_waiting_idr && refresh_requested);
@@ -601,7 +601,7 @@ static void test_refresh_fits_exactly(void)
     assert(!startup_refresh_at && !idr_wait_since);
     /* Home explicitly requests decoder synchronization. It still uses the
      * normal receiver recovery contract if the queue cannot accept it. */
-    forward_button(6);
+    forward_button(6, 0);
     assert(!aa_refresh_waiting_idr && refresh_requested);
     assert(request_keyframe() == -1 && phone->fd == -1);
     close(link_fd);

@@ -38,7 +38,7 @@ static void test_input_mapping(void)
         struct ipc_client *target = mode ? &clients[1] : &clients[0];
         struct ipc_client *other = mode ? &clients[0] : &clients[1];
         for (unsigned i = 0; i < 6; i++) {
-            forward_button(i);
+            forward_button(i, 0);
             assert(target->out_used == (mode ? 28 : 56));
             assert(le32(target->out + 8) == (mode ? 9U : 6U));
             assert(le32(target->out + 24) == keys[i]);
@@ -48,9 +48,9 @@ static void test_input_mapping(void)
             target->out_used = 0;
         }
         refresh_requested = 0;
-        forward_button(7);
+        forward_button(7, 0);
         assert(!refresh_requested && !target->out_used);
-        forward_button(6);
+        forward_button(6, 0);
         assert(refresh_requested && !target->out_used);
         clients[0].fd = clients[1].fd = -1;
     }

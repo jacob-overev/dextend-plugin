@@ -461,7 +461,7 @@ static int registered, hmi_full, video_allowed, video_requested, video_ack, butt
 static int video_source, video_ending; /* source: 0 unset, 1 card, 2 phone */
 static uint64_t video_end_deadline, startup_refresh_at;
 static unsigned startup_refresh_ms = 2000;
-static void forward_button(unsigned preset);
+static void forward_button(unsigned preset, int long_press);
 static unsigned diagnostic_correlation = 1000;
 static void diagnostic_rpc(unsigned fn, const unsigned char *json, size_t n)
 {
@@ -822,7 +822,7 @@ static void log_rpc(const unsigned char *p, size_t n)
             char name[24];
             snprintf(name, sizeof(name), "\"PRESET_%u\"", i);
             if (json_top_equals((const char *)p + 12, json_size, "buttonName", name)) {
-                forward_button(i);
+                forward_button(i, json_top_equals(j, json_size, "buttonPressMode", "\"LONG\""));
             }
         }
     } else if (typ == 2 && fn == 32769) {
@@ -1451,7 +1451,7 @@ static uint64_t aa_resume_at;
  * An explicit focus yield cancels it for the lifetime of this AA client. */
 static int aa_initial_focus_allowed;
 static uint64_t aa_initial_focus_at;
-static void forward_button(unsigned preset)
+static void forward_button(unsigned preset, int long_press)
 {
     if (preset > 6)
         return;
@@ -1485,17 +1485,21 @@ static void forward_button(unsigned preset)
         return;
     }
     /* 111/112 are HID X-axis; 100/101 are rotary wheel steps. */
-    static const unsigned keys[7] = {106, 104, 100, 101, 102, 103, 200};
-    static const char *names[7] = {"BACK", "SELECT", "ROTARY_PREVIOUS",  "ROTARY_NEXT",
-                                   "UP",   "DOWN",   "HOME_NOTIFICATION"};
+    static const struct joystick_action {
+        unsigned command;
+        const char *aa_name;
+        const char *carplay_name;
+    } buttons[] = {
+        {106, "BACK", "BACK"}, {104, "SELECT", "SELECT"},
+        {100, "PREVIOUS", "ROTARY_PREVIOUS"}, {101, "NEXT", "ROTARY_NEXT"},
+        {102, "AREA_UP", "UP"}, {103, "AREA_DOWN", "DOWN"}
+    }, horizontal_holds[] = {
+        {111, "AREA_LEFT", "LEFT"}, {112, "AREA_RIGHT", "RIGHT"}
+    };
+    const struct joystick_action *button = &buttons[preset];
+    if (long_press && (preset == 2 || preset == 3))
+        button = &horizontal_holds[preset - 2];
     if (aa_mode) {
-        static const unsigned aa_keys[6] = {106, 104, 100, 101, 102, 103};
-        static const char *aa_names[6] = {"BACK", "SELECT",  "PREVIOUS",
-                                          "NEXT", "AREA_UP", "AREA_DOWN"};
-        /* The 120 DPI layout has a bottom bar: up/down nudges between areas,
-         * while left/right sends rotary steps to select within an area.
-         * Both must be advertised by the receiver (OEM no_touch omits DPAD).
-         * It emits its own press/release pair; CarPlay's 105 is not an AA release. */
         for (unsigned i = 0; i < IPC_CLIENTS; i++) {
             if (clients[i].fd < 0 || clients[i].type != 5)
                 continue;
@@ -1506,7 +1510,7 @@ static void forward_button(unsigned preset)
                 return;
             }
             int home = !resume && preset == 0 && aa_back_at && now - aa_back_at <= 500;
-            unsigned key = resume ? 12 : home ? 200 : aa_keys[preset];
+            unsigned key = resume ? 12 : home ? 200 : button->command;
             unsigned char packet[28];
             /* OEM command 200 generates KEYCODE_HOME (3). A second Back
              * supplies a deliberate escape without guessing the phone's UI. */
@@ -1528,7 +1532,7 @@ static void forward_button(unsigned preset)
             event("INPUT", "PRESET_%u action=%s aa_command=%u queued=%d", preset,
                   resume ? "RESUME_VIDEO"
                   : home ? "HOME_DOUBLE_BACK"
-                         : aa_names[preset],
+                         : button->aa_name,
                   key, result == 0);
             return;
         }
@@ -1541,14 +1545,14 @@ static void forward_button(unsigned preset)
             continue;
         for (unsigned k = 0; k < 2; k++) {
             unsigned char *p = packets + k * 28;
-            unsigned values[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, k ? 105 : keys[preset]};
+            unsigned values[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, k ? 105 : button->command};
             for (unsigned w = 0; w < 7; w++)
                 for (unsigned b = 0; b < 4; b++)
                     p[w * 4 + b] = (unsigned char)(values[w] >> (8 * b));
         }
         ssize_t n = ipc_send(&clients[i], packets, sizeof(packets)) ? -1 : (ssize_t)sizeof(packets);
-        event("INPUT", "PRESET_%u action=%s carplay_key=%u sent=%zd", preset, names[preset],
-              keys[preset], n);
+        event("INPUT", "PRESET_%u action=%s carplay_key=%u sent=%zd", preset, button->carplay_name,
+              button->command, n);
         if (n != (ssize_t)sizeof(packets))
             event("ERROR", "INPUT_SEND_FAILED errno=%d", errno);
         return;
@@ -2264,7 +2268,7 @@ static int live_pending(void)
                 if (action <= 1)
                     show_navigation((int)action);
                 else if (action >= 10 && action <= 16)
-                    forward_button(action - 10);
+                    forward_button(action - 10, 0);
             }
             if (stable_h264_level && !source_guard_blocked && command == 6 && c->type == 3 &&
                 n >= 8 && le32(c->data + 16) == n - 8 && le32(c->data + 20) == 1)
