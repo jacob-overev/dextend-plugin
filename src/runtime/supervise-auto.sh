@@ -25,6 +25,8 @@ publish_card() {
             due=$wired_due state=wired
             if [ "$wired_code" = 303 ]; then state=failure code=303; fi
         fi
+    elif [ "${pairing_busy:-0}" = 1 ]; then
+        state=pair due=$incoming_until
     elif [ -n "$peer" ]; then
         state=dial due=$deadline
         [ "$slot_label" != incoming ] || state=incoming
@@ -346,7 +348,8 @@ card_read_radio_name() {
     case "$local_name" in
         '') return ;;
         Dextend) label=Dextend ;;
-        *) label=other ;;
+        *[!a-zA-Z0-9._+-]*) label=other ;;
+        *) label=$local_name ;;
     esac
     (umask 077; printf '%s\n' "$label" >card-bluetooth-name.new &&
         mv -f card-bluetooth-name.new card-bluetooth-name)
@@ -428,6 +431,17 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
         clear_slot
         next_slot=$now
+    fi
+    incoming_until=0
+    [ -f incoming-pair-until ] && read -r incoming_until <incoming-pair-until || incoming_until=0
+    case "$incoming_until" in ''|*[!0-9]*) incoming_until=0 ;; esac
+    pairing_busy=0
+    if [ "$incoming_until" -gt "$now" ] && [ "$was_ready" = 0 ] &&
+        [ -z "$usb$cp_peer$aa_peer" ] && [ "$negotiating" = 0 ] &&
+        [ "$android_grace" = 0 ] && ! slot_link_present; then
+        pairing_busy=1
+        if [ -n "$peer" ]; then clear_slot; fi
+        allow_carplay any
     fi
     # A fresh profile link is observable even while directed calls are on hold.
     # A link already present at startup, or still present after failure, is not
@@ -525,7 +539,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             if [ "$mode" != "$usb" ]; then select_mode "$usb" ''; fi
         elif [ -z "$usb" ] && [ -z "$peer" ]; then
             if [ "$mode" = aa-usb ]; then select_mode carplay ''; fi
-            if [ -n "$pid" ] && [ -n "$child" ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
+            if [ -n "$pid" ] && [ -n "$child" ] && [ "$pairing_busy" = 0 ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
                 next_slot=$((now + 3))
                 start_slot
             fi

@@ -340,6 +340,19 @@ esac
         self.assertFalse(any(e.startswith("bt --connect") for e in events))
         self.assertIn("priority_incoming service=AAP", events)
 
+    def test_pairing_during_unanswered_dial_accepts_the_other_platform(self):
+        for saved, profile, arrival, incoming in [
+            (IPHONE, "IAP2", AAP, "AAP"), (ANDROID, "AAP", IAP2, "IAP2")
+        ]:
+            with self.subTest(profile=profile):
+                events = self.replay([(saved, profile)], {
+                    8: "echo 150 >incoming-pair-until", 22: arrival,
+                    24: "echo ready >phone-state"
+                }, 30, timed=True)
+                calls = [int(e.split()[0]) for e in events if " priority_attempt " in e]
+                self.assertTrue(calls and max(calls) < 8)
+                self.assertIn(f"22 priority_incoming service={incoming}", events)
+
     def test_panel_window_pauses_dials_and_resumes_saved_priority(self):
         phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
         events = self.replay(phones, {3: "echo 124 >pairing-until"}, 37, timed=True)

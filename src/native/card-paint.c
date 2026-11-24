@@ -243,7 +243,7 @@ static int read_report(struct report *r)
 
 struct card_text {
     const char *title, *platform, *phase, *hint;
-    char countdown[96], position[96];
+    char invitation[112], countdown[96], position[96];
     int spin;
 };
 
@@ -309,8 +309,10 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
             char bluetooth_name[META_VALUE];
             read_metadata("card-bluetooth-name", bluetooth_name);
             s->phase = "Otwórz ustawienia Bluetooth w telefonie.";
-            s->hint = !strcmp(bluetooth_name, "Dextend") ? "Wybierz Dextend z listy."
-                                                         : "Wybierz nazwę adaptera z listy.";
+            snprintf(s->invitation, sizeof s->invitation, "Wybierz %s z listy.",
+                     !strcmp(bluetooth_name, "-") || !strcmp(bluetooth_name, "other")
+                         ? "nazwę adaptera" : bluetooth_name);
+            s->hint = s->invitation;
             if (pair && r->due)
                 snprintf(s->position, sizeof s->position, "Automatyczne łączenie wróci za %u s.",
                          r->due - now);
@@ -404,6 +406,14 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
         s->title = "Stan połączenia nieznany";
         snprintf(s->countdown, sizeof s->countdown, "Adapter działa od %u s.", now);
         s->hint = s->countdown;
+    }
+    if (fresh && (!strcmp(state, "dial") || !strcmp(state, "silent") || !strcmp(state, "idle")) &&
+        strcmp(focus, "image") && strcmp(focus, "resume") && strcmp(focus, "background")) {
+        char name[META_VALUE];
+        read_metadata("card-bluetooth-name", name);
+        snprintf(s->invitation, sizeof s->invitation, "Nowy telefon? W Bluetooth wybierz %s.",
+                 !strcmp(name, "-") || !strcmp(name, "other") ? "adapter" : name);
+        s->phase = s->invitation;
     }
 }
 

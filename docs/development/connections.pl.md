@@ -17,7 +17,7 @@ Wersja 1.8-beta zachowuje odświeżenie pierwszego obrazu Android Auto (AA) wpro
 
 ## Wybór telefonu i negocjacja
 
-Przy połączeniu bezprzewodowym nadzorca rozpatruje zapisane telefony według ustawionej kolejności. Daje wybranemu urządzeniu około 10 s na rozpoczęcie połączenia. Po kolejnych błędach tego telefonu przerwy przed ponowieniem wynoszą 5, 10, 15, 20, 20 i następnie 30 s. Inny telefon może wykorzystać swoją kolej. Nowe połączenie przychodzące może przejąć wolny odbiornik lub wyprzedzić próbę, która jeszcze nie negocjuje. Połączenie przewodowe ma pierwszeństwo przy wyborze, a pojawienie się drugiego telefonu nie wypiera trwającej, gotowej sesji. Ręczne otwarcie okna parowania wstrzymuje wychodzące próby i pozwala telefonowi zgłosić się samodzielnie.
+Przy połączeniu bezprzewodowym nadzorca rozpatruje zapisane telefony według ustawionej kolejności. Daje wybranemu urządzeniu około 10 s na rozpoczęcie połączenia. Po kolejnych błędach tego telefonu przerwy przed ponowieniem wynoszą 5, 10, 15, 20, 20 i następnie 30 s. Inny telefon może wykorzystać swoją kolej. Nowe połączenie przychodzące może przejąć wolny odbiornik lub wyprzedzić próbę, która jeszcze nie negocjuje. Połączenie przewodowe ma pierwszeństwo przy wyborze, a pojawienie się drugiego telefonu nie wypiera trwającej, gotowej sesji. Ręczne otwarcie okna parowania wstrzymuje wychodzące próby i pozwala telefonowi zgłosić się samodzielnie. W 1.16-beta zgłoszenie parowania przez Bluetooth wstrzymuje dalsze próby, gdy zapisany smartfon jeszcze nie odpowiedział. Nadzorca przyjmuje przychodzący profil, a po anulowaniu lub wygaśnięciu próby wznawia kolejkę.
 
 | Etap | Bezprzewodowy CarPlay | Bezprzewodowy Android Auto |
 | --- | --- | --- |

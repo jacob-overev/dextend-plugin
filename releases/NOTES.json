@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Plansza startowa wyświetla kod Bluetooth tylko dla aktualnej próby parowania. Poprzedni kod znika przy ponowieniu lub zmianie smartfona. Połączenia bez porównywania kodu nadal przebiegają automatycznie, jeśli pozwala na to smartfon."
+    "Podczas szukania zapisanych smartfonów możesz rozpocząć parowanie z ustawień Bluetooth nowego smartfona. Adapter wstrzymuje kolejne próby na czas parowania."
   ],
   "en": [
-    "The startup screen shows the Bluetooth code for the current pairing attempt. The previous code clears when pairing restarts or a different smartphone connects. Connections that do not require code comparison can still reconnect automatically."
+    "Start pairing from a new smartphone’s Bluetooth settings while Dextend looks for saved phones. Further connection attempts pause during pairing."
   ]
 }

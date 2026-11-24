@@ -1746,7 +1746,18 @@ static void discard_unsent_video(int cards_only)
 static void refresh_pairing_card(void)
 {
     unsigned before = pairing_revision;
-    pairing_poll(mono_ms());
+    static uint64_t published;
+    uint64_t now = mono_ms();
+    pairing_poll(now);
+    if (published != pairing_display.expires) {
+        struct timespec boot;
+        char value[32] = "0\n";
+        if (pairing_display.expires > now && !clock_gettime(CLOCK_BOOTTIME, &boot))
+            snprintf(value, sizeof value, "%llu\n", (unsigned long long)boot.tv_sec +
+                     (pairing_display.expires - now + 999) / 1000);
+        marker("incoming-pair-until", value);
+        published = pairing_display.expires;
+    }
     if (before != pairing_revision) {
         card_cancel();
         discard_unsent_video(1);

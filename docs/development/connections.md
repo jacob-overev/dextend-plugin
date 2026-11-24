@@ -17,7 +17,7 @@ A phone receiver restart lets the bridge return to the waiting screen and reconn
 
 ## Selecting and negotiating with a phone
 
-For wireless connections the supervisor tries saved phones in priority order. A selected device gets about 10 s to begin connecting. After successive failures for that device, the delays before retrying are 5, 10, 15, 20, 20 and then 30 s. Another phone may take its own turn. A fresh incoming connection can take an idle receiver or interrupt a dial that has yet to begin negotiation. A wired connection takes precedence during selection. A second phone arriving while the current session is ready does not displace it. Opening the manual pairing window pauses outgoing calls while allowing an incoming phone to connect.
+For wireless connections the supervisor tries saved phones in priority order. A selected device gets about 10 s to begin connecting. After successive failures for that device, the delays before retrying are 5, 10, 15, 20, 20 and then 30 s. Another phone may take its own turn. A fresh incoming connection can take an idle receiver or interrupt a dial that has yet to begin negotiation. A wired connection takes precedence during selection. A second phone arriving while the current session is ready does not displace it. Opening the manual pairing window pauses outgoing calls while allowing an incoming phone to connect. In 1.16-beta an observed Bluetooth pairing handshake pauses further dials while a saved smartphone has yet to answer. The supervisor accepts the incoming profile and resumes the queue after cancellation or expiry.
 
 | Stage | Wireless CarPlay | Wireless Android Auto |
 | --- | --- | --- |
