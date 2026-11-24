@@ -361,6 +361,13 @@
         "NOTICE"
       ]
     },
+    "src/native/pairing-display.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/native/phone-policy.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -750,6 +757,13 @@
         "NOTICE"
       ]
     },
+    "tests/fixtures/pairing_bridge.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "tests/run_units.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -814,6 +828,13 @@
       ]
     },
     "tests/test_package_licenses.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/test_pairing_card.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",

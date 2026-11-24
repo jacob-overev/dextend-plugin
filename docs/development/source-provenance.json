@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "f125f623546456def3b761597f45feb2d18817a6ca547cff580accb8224a95ae"
+      "current_sha256": "89f08f7c49f1568b30fa70b0891b818e1445bcca024334b0594ea1451173d331"
     },
     {
       "path": "src/native/iphone-usb-role.c",

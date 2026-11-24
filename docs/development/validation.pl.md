@@ -1,5 +1,11 @@
 # Jak sprawdzić zmianę
 
+## Kod porównania Bluetooth przy zmianie próby
+
+Pasywny obserwator hci0 śledzi rozpoczęcie połączenia, wymianę możliwości obu stron i żądanie porównania. Nowa próba unieważnia poprzednie cyfry, wynik trwającego renderowania i niewysłane klatki planszy. Most kończy już rozpoczętą wiadomość SDL i wysyła aktualny stan przy najbliższej dostępnej transmisji. Obsługa zgody pozostaje w procesie Bluetooth producenta.
+
+Test transportowy sprawdza pole kodu w pierwszej odebranej klatce SDL przy ponowieniu na tym samym smartfonie, zmianie smartfona, anulowaniu i ponownym połączeniu bez porównania. Test jednostkowy obejmuje identyczne cyfry w dwóch kolejnych próbach, przekroczenie czasu oczekiwania i zmianę próby podczas renderowania lub transmisji. Potwierdzenie czasu zmiany obrazu na wyświetlaczu motocykla wymaga próby sprzętowej.
+
 Przed każdą budową wydania `sh tools/test-unit.sh` sprawdza m.in. wybór telefonu, cykle ponawiania, przełączanie ról USB, rejestrację Motorize, sterowanie, parametry H.264 i planszę oczekiwania. Testuje też zachowanie panelu, podpis aktualizacji, wznowienie przerwanej transakcji i przywracanie OEM. Testy C mostu i zmiany roli USB działają z ASan i UBSan. Skrypty startu, aktualizacji i przywracania pracują na tymczasowych drzewach plików.
 
 Nowy przypadek można dodać jako `tests/unit/test_*.py`, program `tests/unit/*.c` lub plik panelu `tests/unit/*.test.cjs`. Skrypt wykrywa te pliki automatycznie. Wybrane starsze zestawy Pythona są wymienione w `tests/run_units.py`. Raport Pythona podaje osobno liczbę metod i wariantów parametrycznych.

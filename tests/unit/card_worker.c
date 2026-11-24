@@ -67,6 +67,89 @@ static void worker_lifecycle(const unsigned char *frame, size_t n)
     waitpid(card.pid,NULL,0);
     card.pid=0;
 }
+static void pairing_deadlines_and_disconnects(void)
+{
+    uint8_t link[] = {4, 3, 11, 0, 8, 0, 1, 2, 3, 4, 5, 6, 1, 0};
+    uint8_t begin[] = {4, 49, 6, 1, 2, 3, 4, 5, 6};
+    uint8_t remote[] = {4, 50, 9, 1, 2, 3, 4, 5, 6, 1, 0, 5};
+    uint8_t local[] = {1, 0x2b, 4, 9, 1, 2, 3, 4, 5, 6, 1, 0, 5};
+    uint8_t ask[] = {4, 51, 10, 1, 2, 3, 4, 5, 6, 42, 0, 0, 0};
+    uint8_t disconnect[] = {4, 5, 4, 0, 7, 0, 19};
+    pairing_event(link, sizeof link, 100);
+    pairing_event(begin, sizeof begin, 101);
+    pairing_event(remote, sizeof remote, 102);
+    pairing_event(local, sizeof local, 103);
+    pairing_event(ask, sizeof ask - 1, 104);
+    assert(!*pairing_display.digits);
+    pairing_event(ask, sizeof ask, 105);
+    pairing_event(disconnect, sizeof disconnect, 106);
+    assert(!strcmp(pairing_display.digits, "000042"));
+    unsigned revision = pairing_revision;
+    pairing_event(ask, sizeof ask, 60105);
+    assert(!*pairing_display.digits && pairing_revision != revision);
+    pairing_event(remote, sizeof remote, 60106);
+    pairing_event(begin, sizeof begin, 60107);
+    pairing_event(local, sizeof local, 60108);
+    pairing_event(ask, sizeof ask, 60109);
+    assert(!strcmp(pairing_display.digits, "000042"));
+    disconnect[4] = 8;
+    pairing_event(disconnect, sizeof disconnect, 60110);
+    assert(!*pairing_display.digits);
+}
+
+static void invalidate_pairing_work(void)
+{
+    int sockets[2];
+    assert(!socketpair(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK, 0, sockets));
+    pairing_fd = sockets[0];
+    strcpy(pairing_display.digits, "000042");
+    pairing_display.expires = mono_ms() + 60000;
+    live_mode = video_guard = video_source = 1;
+    version = 4;
+    link_fd = sockets[1];
+    uint8_t byte = 0;
+    assert(!send_video(&byte, 1));
+    struct tx_item *partial = tx_tail;
+    partial->waiting_card = 1;
+    partial->offset = 1;
+    assert(!send_video(&byte, 1));
+    tx_tail->waiting_card = 1;
+    assert(!send_video(&byte, 1));
+    struct tx_item *phone = tx_tail;
+    card.result = tmpfile();
+    assert(card.result);
+    card.pid = fork();
+    assert(card.pid >= 0);
+    if (!card.pid) {
+        pause();
+        _exit(2);
+    }
+    card.size = 42;
+    waiting_last = card.next = mono_ms() + 1000;
+    const uint8_t request[] = {4, HCI_IO_REQUEST, 6, 1, 2, 3, 4, 5, 6};
+    assert(send(sockets[1], request, sizeof request, 0) == sizeof request);
+    /* A new attempt can legitimately yield identical digits in the same poll. */
+    const uint8_t remote[] = {4, HCI_IO_RESPONSE, 9, 1, 2, 3, 4, 5, 6, 1, 0, 5};
+    const uint8_t local[] = {1, 0x2b, 4, 9, 1, 2, 3, 4, 5, 6, 1, 0, 5};
+    const uint8_t compare[] = {4, HCI_COMPARE, 10, 1, 2, 3, 4, 5, 6, 42, 0, 0, 0};
+    assert(send(sockets[1], remote, sizeof remote, 0) == sizeof remote);
+    assert(send(sockets[1], local, sizeof local, 0) == sizeof local);
+    assert(send(sockets[1], compare, sizeof compare, 0) == sizeof compare);
+    refresh_pairing_card();
+    assert(!strcmp(pairing_display.digits, "000042"));
+    assert(!card.result && !card.size && !card.next && !waiting_last);
+    assert(tx_head == partial && partial->next == phone && tx_tail == phone);
+    assert(tx_bytes == partial->size + phone->size && video_guard_sent == 2);
+    int status;
+    assert(waitpid(card.pid, &status, 0) == card.pid && WIFSIGNALED(status));
+    card.pid = 0;
+    clear_tx();
+    close(sockets[0]);
+    close(sockets[1]);
+    pairing_fd = link_fd = -1;
+    video_guard = live_mode = video_source = 0;
+}
+
 int main(void)
 {
     char path[4096] = __FILE__;
@@ -98,6 +181,8 @@ int main(void)
     assert(!card_matches(base, CARD_TOP_BYTES, NULL, 0));
     runtime_dir = ".";
     worker_lifecycle(base, n);
+    pairing_deadlines_and_disconnects();
+    invalidate_pairing_work();
     free(base);
     free(copy);
     puts("card worker: reference shape, SPS/PPS, slice addresses, extra or oversized picture");

@@ -1,5 +1,11 @@
 # Testing a change
 
+## Bluetooth comparison across pairing attempts
+
+A passive hci0 observer tracks connection setup, both devices’ capabilities and the current comparison request. A new attempt invalidates the previous digits, any pending render and unsent card frames. The bridge finishes any SDL message already in transmission, then sends the current status when transport credit allows. The factory Bluetooth process handles consent.
+
+The transport regression checks the numeric field in the first received SDL picture after a retry on the same device, a switch to another device, cancellation and reconnection without comparison. Unit coverage includes identical digits across attempts, expiry and transitions during rendering or transmission. Physical display latency still requires motorcycle validation.
+
 Before each release build, `sh tools/test-unit.sh` checks phone selection and retries, USB role switching, Motorize registration, controls, H.264 settings and the waiting screen. It also exercises the panel, update signatures, interrupted transactions and OEM restoration. The C bridge and USB role tests run under ASan and UBSan. Startup, update and restore scripts run against temporary filesystem fixtures.
 
 Add a case under `tests/unit/` as `test_*.py`, a C program (`*.c`) or a panel test (`*.test.cjs`). The runner discovers these automatically. Selected older Python suites are registered in `tests/run_units.py`. The Python report counts methods and parameterized examples separately.

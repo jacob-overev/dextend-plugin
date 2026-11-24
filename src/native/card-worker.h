@@ -173,6 +173,11 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
         if (setrlimit(RLIMIT_FSIZE, &limit))
             _exit(2);
         (void)setpriority(PRIO_PROCESS, 0, 10);
+        if (*pairing_display.digits && !strcmp(focus, "waiting")) {
+            if (setenv("DEXTEND_PAIR_DIGITS", pairing_display.digits, 1))
+                _exit(2);
+        } else if (unsetenv("DEXTEND_PAIR_DIGITS"))
+            _exit(2);
         execl(program, "card-paint", assets, dir, focus, (char *)NULL);
         _exit(2);
     }

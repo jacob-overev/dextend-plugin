@@ -117,7 +117,7 @@ static void unmark(const char *name)
 struct tx_item {
     struct tx_item *next;
     size_t size, offset;
-    int video;
+    int video, waiting_card;
     unsigned char data[];
 };
 static struct tx_item *tx_head, *tx_tail;
@@ -1604,6 +1604,7 @@ static size_t nal_prefix(const unsigned char *p, size_t n)
     return 0;
 }
 
+#include "pairing-display.h"
 #include "card-worker.h"
 static const char *card_assets;
 static const char *aa_peer;
@@ -1722,6 +1723,39 @@ static int send_source_idr(const unsigned char *p, size_t n)
     return result;
 }
 /* Ask the live CarPlay session for a new IDR; never retain a trip's GOP. */
+static void discard_unsent_video(int cards_only)
+{
+    /* A partially written SDL message must finish before its replacement. */
+    struct tx_item **at = &tx_head;
+    tx_tail = NULL;
+    while (*at) {
+        struct tx_item *item = *at;
+        if (item->video && !item->offset && (!cards_only || item->waiting_card)) {
+            *at = item->next;
+            tx_bytes -= item->size;
+            if (video_guard_sent > video_guard_acked)
+                video_guard_sent--;
+            free(item);
+        } else {
+            tx_tail = item;
+            at = &item->next;
+        }
+    }
+}
+
+static void refresh_pairing_card(void)
+{
+    unsigned before = pairing_revision;
+    pairing_poll(mono_ms());
+    if (before != pairing_revision) {
+        card_cancel();
+        discard_unsent_video(1);
+        if (video_guard_blocked && video_guard_sent == video_guard_acked && video_source == 1)
+            video_guard_blocked = 0;
+        waiting_last = 0;
+    }
+}
+
 static void invalidate_video(void)
 {
     card_cancel();
@@ -1735,22 +1769,7 @@ static void invalidate_video(void)
     transition_ready_until = 0;
     waiting_started = 0;
     waiting_pos = 8;
-    /* Remove unsent video on HMI loss; finish an already-started SDL packet. */
-    struct tx_item **at = &tx_head;
-    tx_tail = NULL;
-    while (*at) {
-        struct tx_item *item = *at;
-        if (item->video && !item->offset) {
-            *at = item->next;
-            tx_bytes -= item->size;
-            if (video_guard_sent > video_guard_acked)
-                video_guard_sent--;
-            free(item);
-        } else {
-            tx_tail = item;
-            at = &item->next;
-        }
-    }
+    discard_unsent_video(0);
 }
 
 static int request_keyframe(void)
@@ -2322,7 +2341,7 @@ static int tx_writable(void)
 /* Wait for either CCU input or any CarPlay client, without a USB-only delay. */
 static int wait_live(void)
 {
-    struct pollfd fds[IPC_CLIENTS + 2];
+    struct pollfd fds[IPC_CLIENTS + 3];
     unsigned count = 0;
     fds[count++] = (struct pollfd){link_fd, POLLIN | (tx_writable() ? POLLOUT : 0), 0};
     fds[count++] = (struct pollfd){ipc_listener, POLLIN, 0};
@@ -2330,6 +2349,8 @@ static int wait_live(void)
         if (clients[i].fd >= 0)
             fds[count++] =
                 (struct pollfd){clients[i].fd, POLLIN | (clients[i].out_used ? POLLOUT : 0), 0};
+    if (pairing_fd >= 0)
+        fds[count++] = (struct pollfd){pairing_fd, POLLIN, 0};
     int result = poll(fds, count, 100);
     if (result < 0 && errno != EINTR) {
         event("ERROR", "LIVE_POLL errno=%d", errno);
@@ -2748,6 +2769,8 @@ static void connection_tick(void)
                 picture = waiting_frame + waiting_pos + 4;
             }
             if (!send_video(picture, picture_size)) {
+                if (live_mode && card_assets && tx_tail)
+                    tx_tail->waiting_card = 1;
                 if (card_assets)
                     card.size = 0; /* Each queued card consumes one completed render. */
                 if (waiting_clip)
@@ -2988,6 +3011,8 @@ int main(int argc, char **argv)
             event("ERROR", "LIVE_IPC_FAILED errno=%d", errno);
             break;
         }
+        if (live && card_assets)
+            refresh_pairing_card();
         if (live && link_fd >= 0)
             flush_tx();
         struct timespec current;
