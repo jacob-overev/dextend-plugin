@@ -18,14 +18,21 @@ struct aa_geometry {
 };
 #define AA_YAMAHA_GEOMETRY {624, 352, 44, 76, 32, 40}
 
-static inline int aa_parse_geometry(const char *s, struct aa_geometry *out)
+struct aa_profile {
+    struct aa_geometry geometry;
+    unsigned dpi;
+};
+#define AA_DEFAULT_DPI 120U
+#define AA_YAMAHA_PROFILE {AA_YAMAHA_GEOMETRY, AA_DEFAULT_DPI}
+
+static inline int aa_parse_profile(const char *s, struct aa_profile *out)
 {
-    unsigned v[6];
+    unsigned v[7] = {0}; /* Six-field profiles omit DPI. */
     while (isspace((unsigned char)*s))
         ++s;
     if (*s++ != '[')
         return -1;
-    for (unsigned i = 0; i < 6; i++) {
+    for (unsigned i = 0; i < 7; i++) {
         while (isspace((unsigned char)*s))
             ++s;
         if (!isdigit((unsigned char)*s) || (*s == '0' && isdigit((unsigned char)s[1])))
@@ -36,41 +43,50 @@ static inline int aa_parse_geometry(const char *s, struct aa_geometry *out)
             if (n > 800)
                 return -1;
         }
-        if (n % 2)
+        if (i < 6 ? n % 2 : (n < 120 || n > 240))
             return -1;
         v[i] = n;
         while (isspace((unsigned char)*s))
             ++s;
-        if (*s++ != (i == 5 ? ']' : ','))
+        if (i >= 5 && *s == ']') {
+            ++s;
+            break;
+        }
+        if (i == 6 || *s++ != ',')
             return -1;
     }
     while (isspace((unsigned char)*s))
         ++s;
     if (*s || v[0] < 2 || v[1] < 2 || v[1] > 480 || v[2] + v[3] >= 800 || v[4] + v[5] >= 480)
         return -1;
-    *out = (struct aa_geometry){v[0], v[1], v[2], v[3], v[4], v[5]};
+    *out = (struct aa_profile){{v[0], v[1], v[2], v[3], v[4], v[5]}, v[6]};
     return 0;
 }
-static inline struct aa_geometry aa_load_geometry(const char *file)
+static inline struct aa_profile aa_load_profile(const char *file)
 {
-    struct aa_geometry g = AA_YAMAHA_GEOMETRY;
+    struct aa_profile profile = AA_YAMAHA_PROFILE;
     FILE *f = fopen(file, "r");
     if (f) {
         char buf[128];
         size_t n = fread(buf, 1, sizeof(buf), f);
         if (n < sizeof(buf) && !ferror(f) && !memchr(buf, 0, n)) {
             buf[n] = 0;
-            aa_parse_geometry(buf, &g);
+            if (!aa_parse_profile(buf, &profile) && !profile.dpi)
+                profile.dpi = AA_DEFAULT_DPI;
         }
         fclose(f);
     }
-    return g;
+    return profile;
 }
-static inline void aa_print_geometry(FILE *f, const struct aa_geometry *g)
+static inline void aa_print_profile(FILE *f, const struct aa_profile *profile, int with_dpi)
 {
-    fprintf(f, "[%u,%u,%u,%u,%u,%u]", g->width, g->height, g->left, g->right, g->top, g->bottom);
+    const struct aa_geometry *g = &profile->geometry;
+    fprintf(f, "[%u,%u,%u,%u,%u,%u", g->width, g->height, g->left, g->right, g->top, g->bottom);
+    if (with_dpi)
+        fprintf(f, ",%u", profile->dpi);
+    fputc(']', f);
 }
-static inline int aa_write_geometry(const char *file, const struct aa_geometry *g, int durable)
+static inline int aa_write_profile(const char *file, const struct aa_profile *profile, int durable)
 {
     char tmp[600];
     if (snprintf(tmp, sizeof(tmp), "%s.XXXXXX", file) >= (int)sizeof(tmp))
@@ -81,7 +97,8 @@ static inline int aa_write_geometry(const char *file, const struct aa_geometry *
     FILE *f = fdopen(fd, "w");
     int rc = -1;
     if (f) {
-        aa_print_geometry(f, g);
+        /* Match legacy six-field session files at their implicit default DPI. */
+        aa_print_profile(f, profile, profile->dpi != AA_DEFAULT_DPI);
         rc = ferror(f) || fflush(f) || (durable && fsync(fd));
         if (fclose(f))
             rc = -1;

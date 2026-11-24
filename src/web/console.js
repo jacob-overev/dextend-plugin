@@ -177,7 +177,6 @@ const groups = [
         'Mbps',
         'Wartości fabryczne trzeba odczytać z API; 0 = auto.',
       ),
-      number('video.dpi', 'DPI', 0, 0, 480, '', '0 = automatycznie.'),
       choice('video.display', 'Rozmiar interfejsu', ['Automatyczny', 'Mały', 'Duży']),
       choice('video.mode', 'Tryb obrazu', ['Domyślny', 'Płynność', 'Oryginalna rozdzielczość']),
       toggle('video.refresh', 'Automatyczne odświeżanie'),

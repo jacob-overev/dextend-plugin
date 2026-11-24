@@ -6,4 +6,6 @@ On the LYWW20, a 624×332 content area put the bar on the left. At 624×352 and 
 
 The bridge changes the H.264 crop metadata, so the adapter can forward encoded frames without decoding and re-encoding them. A comparison using synthetic streams and a phone recording matched the expected crop pixel for pixel across 306 frames. The Video tab keeps the LYWW20 settings as a preset and allows another display to use different margins. Wired Android Auto and other CCUs need their own hardware tests.
 
+In 1.13-beta (build 202611240001), the **Video** tab saves the Android Auto interface scale from 120 to 240 DPI, the phone rendering area and four crop margins. The default Yamaha profile uses 624 × 352 at 120 DPI. **Save and apply** stores the profile on the adapter and restarts an active Android Auto session with the new settings. If the phone is disconnected, the profile applies on the next connection.
+
 © 2026 Overev · [overev.com](https://overev.com/)

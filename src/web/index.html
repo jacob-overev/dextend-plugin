@@ -7,9 +7,9 @@
     <meta name="color-scheme" content="dark" />
     <title>Dextend / Console by Overev</title>
     <link rel="stylesheet" href="console.css?v=build" />
-    <script defer src="i18n.js?v=build-pairing"></script>
-    <script defer src="console.js?v=build"></script>
-    <script defer src="aa-video.js?v=build"></script>
+    <script defer src="i18n.js?v=build-aa-dpi"></script>
+    <script defer src="console.js?v=build-aa-dpi"></script>
+    <script defer src="aa-video.js?v=build-aa-dpi"></script>
     <script defer src="debug.js?v=build"></script>
     <script defer src="phones.js?v=build-pairing"></script>
     <script defer src="restore.js?v=build"></script>
@@ -53,6 +53,13 @@
         <form id="configuration" novalidate></form>
         <div id="sections" class="sections"></div>
         <form id="aa-video" hidden>
+          <div class="field">
+            <div>
+              <label for="aa-dpi" data-i18n>Skala interfejsu Android Auto (DPI)</label>
+              <span id="aa-dpi-help" class="help" data-i18n>Wyższe DPI powiększa napisy i ikony na mapie.</span>
+            </div>
+            <input id="aa-dpi" type="number" min="120" max="240" step="1" required disabled aria-describedby="aa-dpi-help" />
+          </div>
           <div class="field">
             <label for="aa-profile" data-i18n>Profil obrazu</label>
             <select id="aa-profile" disabled>
