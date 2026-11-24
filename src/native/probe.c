@@ -1621,7 +1621,7 @@ static int aa_start(struct ipc_client *c, unsigned check)
     const char *dir = runtime_dir ? runtime_dir : "/tmp/yamaha-sdl";
     if (snprintf(session, sizeof(session), "%s/%s", dir, AA_SESSION_NAME) >= (int)sizeof(session))
         return -1;
-    aa_configured = aa_load_geometry(session);
+    aa_configured = aa_load_profile(session).geometry;
     aa_geometry = display_geometry(aa_configured);
     const unsigned words[] = {
         0x55aa55aa, 44, 9, check ? ~9U : 0, 36, 200,

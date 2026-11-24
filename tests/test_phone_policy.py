@@ -106,6 +106,38 @@ class PolicyTests(unittest.TestCase):
         (self.root / "etc/yamaha-sdl/aa-video.conf").write_text("[640")
         self.assertEqual(self.get()["geometry"], default)
 
+    def test_video_dpi_and_legacy_geometry_saves(self):
+        self.env["QUERY_STRING"] = "view=aa-video"
+        config = self.root / "etc/yamaha-sdl/aa-video.conf"
+        reload = self.root / "tmp/yamaha-sdl/aa-video-reload"
+        custom = [640, 360, 82, 78, 62, 58]
+        config.write_text(json.dumps(custom))
+        old = self.get()
+        self.assertEqual((old["geometry"], old["dpi"], old["defaultDpi"]), (custom, 120, 120))
+        for dpi in (130, 171, 240):
+            with self.subTest(dpi=dpi):
+                self.assertIn('"reloadRequested":true', self.post([*custom, dpi]))
+                self.assertTrue(reload.is_file())
+                reload.unlink()
+                current = self.get()
+                self.assertEqual((current["geometry"], current["dpi"]), (custom, dpi))
+                self.assertEqual(current["defaultGeometry"], old["defaultGeometry"])
+                self.assertEqual(json.loads(config.read_bytes()), [*custom, dpi])
+        other = old["defaultGeometry"]
+        self.assertIn("Status: 200", self.post(other))
+        self.assertEqual(json.loads(config.read_bytes()), [*other, 240])
+        reload.unlink()
+        before = config.read_bytes()
+        for extra in ([119], [241], [0], [160.5], [160.0], ["160"], [True], [None], [140, 160]):
+            with self.subTest(extra=extra):
+                self.assertIn("Status: 400", self.post(custom + extra))
+                self.assertEqual(config.read_bytes(), before)
+                self.assertFalse(reload.exists())
+        self.assertIn("Status: 200", self.post([*other, 120]))
+        self.assertEqual(json.loads(config.read_bytes()), other)
+        self.assertEqual(self.get()["dpi"], 120)
+
+
     def forget_helper(self, remove=True):
         helper = self.root / "tmp/yamaha-sdl/bluetooth-autoconnect"
         helper.write_text(

@@ -135,6 +135,31 @@ class ReceiverLaunchTests(HostCase):
                 for path in private:
                     path.unlink()
 
+    def test_selected_dpi_reaches_both_aa_overlays_and_session(self):
+        config = self.root / "etc/yamaha-sdl/aa-video.conf"
+        config.parent.mkdir(parents=True)
+        geometry = [656, 368, 80, 60, 48, 56]
+        session = self.root / "tmp/yamaha-sdl/aa-video-session"
+        for profile, dpi in [(geometry, 120), (geometry + [183], 183)]:
+            with self.subTest(profile=profile):
+                canonical = json.dumps(profile, separators=(",", ":")).encode()
+                config.write_bytes(canonical)
+                lines, _ = self.launch("--android-auto")
+                for index in (3, 5):
+                    overlay = json.loads(bytes.fromhex(lines[index][5:]))
+                    self.assertEqual(
+                        (overlay["AndroidAutoWidth"], overlay["AndroidAutoHeight"], overlay["ScreenDPI"]),
+                        (656, 368, dpi))
+                self.assertEqual(session.read_bytes(), canonical)
+                self.assertEqual(config.read_bytes(), canonical)
+        session.unlink()
+        for mode in [("--auto-runtime",), ("--phone-audio", "/usr/sbin/AppleCarPlay")]:
+            with self.subTest(mode=mode):
+                lines, _ = self.launch(*mode)
+                for index in (3, 5):
+                    self.assertNotIn("ScreenDPI", json.loads(bytes.fromhex(lines[index][5:])))
+                self.assertFalse(session.exists())
+
     def test_each_failed_mount_stops_before_exec_and_reports_its_stage(self):
         stages = {"unshare": "namespace", "private": "namespace",
                   "/etc/riddle.conf": "persistent_config_bind",

@@ -541,6 +541,27 @@ esac
                 self.assertTrue(any(int(e.split()[0]) >= 80 and "priority_attempt candidate=1" in e
                                     for e in events))
 
+    def test_dpi_only_change_renegotiates_active_android_once_and_keeps_carplay(self):
+        base = "[624,352,44,76,32,40]"
+        changed = "[624,352,44,76,32,40,181]"
+        config = "/etc/yamaha-sdl/aa-video.conf"
+        for peer, service, link, mode in [(ANDROID, "AAP", AAP, "aa-wireless"),
+                                         (IPHONE, "IAP2", IAP2, "carplay")]:
+            with self.subTest(mode=mode):
+                events = self.replay([(peer, service)], {
+                    1: link,
+                    10: "echo ready >phone-state",
+                    12: f"printf '%s' '{base}' >aa-video-session; cp aa-video-session {config}; "
+                        "touch aa-video-reload",
+                    15: f"printf '%s' '{changed}' >{config}; touch aa-video-reload",
+                    20: f"cp {config} aa-video-session; touch aa-video-reload",
+                }, 24, timed=True)
+                retries = [event for event in events if "auto_receiver_retry" in event]
+                expected = [f"15 auto_receiver_retry platform={mode}"] if mode == "aa-wireless" else []
+                self.assertEqual(retries, expected, events)
+                self.assertTrue(any(event.endswith(f" auto_receiver_start platform={mode}")
+                                    and int(event.split()[0]) < 12 for event in events), events)
+
     def test_first_pairing_with_empty_list(self):
         events = self.replay([], {3: AAP, 12: "echo ready >phone-state"}, 25)
         self.assertIn("STAGE AUTO_SELECT platform=aa-wireless", events)

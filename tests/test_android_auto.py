@@ -70,7 +70,7 @@ for mode, reserved in [("usb", False), ("wireless", True)]:
         os.environ["YAMAHA_AA_RFCOMM_PATH"] = str(rfcomm)
         view = (656, 368) if reserved else (624, 352)
         if reserved:
-            (Path(tmp) / "aa-video-session").write_text("[656,368,84,72,58,56]")
+            (Path(tmp) / "aa-video-session").write_text("[656,368,84,72,58,56,181]")
         rig = Rig(tmp, markers=reserved)
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
@@ -241,11 +241,11 @@ with tempfile.TemporaryDirectory() as tmp:
 #include <string.h>
 #include "aa-sps.h"
 int main(int argc, char **argv) {
-    struct aa_geometry geometry = AA_YAMAHA_GEOMETRY;
-    if (argc == 2 && aa_parse_geometry(argv[1], &geometry)) return 2;
+    struct aa_profile profile = AA_YAMAHA_PROFILE;
+    if (argc == 2 && aa_parse_profile(argv[1], &profile)) return 2;
     unsigned char input[512],output[816];
     size_t n=fread(input,1,sizeof(input),stdin);
-    int m=aa_crop_sps(input,n,output,&geometry);
+    int m=aa_crop_sps(input,n,output,&profile.geometry);
     return m>0 && fwrite(output,1,(size_t)m,stdout)==(size_t)m ? 0:2;
 }
 """)
