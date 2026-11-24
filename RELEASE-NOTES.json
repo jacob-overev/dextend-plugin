@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Lokalna 1.15-beta zawiera te same funkcje i ustawienia co 1.14-beta (build 202611240002)."
+    "Plansza startowa wyświetla kod Bluetooth tylko dla aktualnej próby parowania. Poprzedni kod znika przy ponowieniu lub zmianie smartfona. Połączenia bez porównywania kodu nadal przebiegają automatycznie, jeśli pozwala na to smartfon."
   ],
   "en": [
-    "Local 1.15-beta has the same features and settings as 1.14-beta (build 202611240002)."
+    "The startup screen shows the Bluetooth code for the current pairing attempt. The previous code clears when pairing restarts or a different smartphone connects. Connections that do not require code comparison can still reconnect automatically."
   ]
 }
