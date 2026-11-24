@@ -1,10 +1,8 @@
 {
   "pl": [
-    "Przytrzymanie joysticka w lewo lub prawo wysyła jeden ruch kierunkowy w CarPlay i Android Auto. Krótkie wychylenie poziome działa jak krok pokrętła.",
-    "W zakładce Obraz można ustawić skalę interfejsu Android Auto (120–240 DPI), szerokość, wysokość i cztery marginesy. Zapis stosuje ustawienia przy ponownym uruchomieniu projekcji Android Auto."
+    "Lokalna 1.15-beta zawiera te same funkcje i ustawienia co 1.14-beta (build 202611240002)."
   ],
   "en": [
-    "In CarPlay and Android Auto, holding the joystick left or right sends one directional input. A short movement sends one rotary step.",
-    "The Video tab lets you set Android Auto interface scale (120–240 DPI), width, height and four crop margins. Saving applies the settings when Android Auto projection restarts."
+    "Local 1.15-beta has the same features and settings as 1.14-beta (build 202611240002)."
   ]
 }
