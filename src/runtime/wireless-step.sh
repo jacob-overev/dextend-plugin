@@ -56,6 +56,7 @@ sh ./iap2-wifi-test-step.sh
 ready=$(cat phone-state 2>/dev/null || true)
 # Bluetooth/iAP2 may disappear normally after the Wi-Fi handover.
 if pidof AppleCarPlay >/dev/null && [ "$ready" = ready ] && [ ! -f phone-restart ]; then
+    rm -f wireless-page
     good_since=$(cat wireless-good-since 2>/dev/null || echo "$now")
     echo "$good_since" >wireless-good-since
     if [ "$((now - good_since))" -ge 30 ]; then
@@ -104,16 +105,65 @@ if ! pidof bluetoothDaemon >/dev/null; then
     bluetoothDaemon -n >/dev/null 2>&1 </dev/null &
     debug 'RECOVERY WIRELESS restarted missing Bluetooth service'
 fi
+# A wedged controller can keep an outgoing page pending after the kernel's
+# Create Connection Cancel command timed out. An established ACL can also
+# have handle zero: require the explicit connecting state and no other link.
+pending_page() {
+    links=$(timeout 3 hcitool con 2>/dev/null) || return 1
+    printf '%s\n' "$links" | awk 'NR > 1 && NF {
+        count++
+        if ($1=="<" && $2=="ACL" && $4=="handle" && $5=="0" &&
+            $6=="state" && $7=="5") peer=$3
+    } END { if (count==1 && length(peer)==17) print peer; else exit 1 }'
+}
+recover_pending_page() {
+    page=$(pending_page) || { rm -f wireless-page; return 0; }
+    prev= since=0 last_seen=0
+    if [ -f wireless-page ]; then read -r prev since last_seen <wireless-page || prev=; fi
+    if [ "$page" != "$prev" ] || [ "$((now-last_seen))" -gt 35 ]; then since=$now; fi
+    echo "$page $since $now" >wireless-page
+    [ "$((now-since))" -ge 45 ] || return 0
+    # Use the kernel timestamp as a one-shot identifier, including across
+    # receiver restarts. A missing or unrelated log entry cannot trigger reset.
+    fault=$(dmesg | awk -v now="$now" -v since="$since" '/Bluetooth: hci0 command 0x0408 tx timeout/ {
+        t=$0; sub(/^\[[[:space:]]*/, "", t); sub(/\].*/, "", t)
+        if (t ~ /^[0-9]+[.][0-9]+$/ && t+0<=now+1 && t+0>=since-15 && t+90>=now) last=t
+    } END {print last}')
+    [ -n "$fault" ] && [ "$fault" != "$(cat wireless-page-fault 2>/dev/null || :)" ] || return 0
+    # Serialize with the queue and panel. Recheck on the same tick so a phone
+    # that just authenticated or opened a profile is left alone.
+    (
+        flock -n 9 || exit 0
+        [ "$(cat phone-state 2>/dev/null || :)" != ready ] &&
+        [ "$(cat phone-selected 2>/dev/null || :)" = carplay ] &&
+        [ ! -e /tmp/rfcomm_AAP ] && [ ! -e /tmp/rfcomm_IAP2 ] &&
+        [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
+        [ "$(pending_page)" = "$page" ] || exit 0
+        [ "$fault" != "$(cat wireless-page-fault 2>/dev/null || :)" ] || exit 0
+        ! pidof ARMiPhoneIAP2 >/dev/null || exit 0
+        echo "$fault" >wireless-page-fault
+        if timeout 10 hciconfig hci0 reset && timeout 5 hciconfig hci0 up &&
+           timeout 5 hciconfig hci0 piscan; then
+            debug 'RECOVERY BLUETOOTH pending page reset after HCI cancel timeout'
+        else
+            debug 'RECOVERY BLUETOOTH pending page reset failed'
+        fi
+        rm -f wireless-page
+    ) 9>phone-control.lock
+}
 exposure=$(cat wireless-exposure-at 2>/dev/null || echo 0)
-if [ "$((now - exposure))" -ge 15 ] && [ ! -e /tmp/rfcomm_IAP2 ] &&
+if [ "$((now - exposure))" -ge 15 ] && [ ! -e /tmp/rfcomm_IAP2 ] && [ ! -e /tmp/rfcomm_AAP ] &&
     [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
     ! pidof ARMiPhoneIAP2 >/dev/null; then
+    if [ "${YAMAHA_PHONE_AUTO:-0}" = 1 ]; then recover_pending_page; fi
     if timeout 3 hciconfig hci0 up >/dev/null 2>&1 && timeout 3 hciconfig hci0 piscan >/dev/null 2>&1; then
         debug 'STAGE WIRELESS_DISCOVERABLE'
     else
         debug 'RECOVERY WIRELESS Bluetooth discovery refresh failed'
     fi
     echo "$now" >wireless-exposure-at
+elif [ -e /tmp/rfcomm_IAP2 ] || [ -e /tmp/rfcomm_AAP ] || [ -f iap2-wifi-request ] || [ -f iap2-wifi-active ]; then
+    rm -f wireless-page
 fi
 attempt=$(cat wireless-attempt 2>/dev/null || echo 0)
 restart=$forced
