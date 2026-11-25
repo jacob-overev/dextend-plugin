@@ -100,4 +100,27 @@ for args, method in [
             assert not t.is_alive() and not errors, errors
             assert result.returncode == {"ok": 0, "reject": 5, "lost": 6}[outcome], result
             assert (b"accepted=1" in result.stdout) == (outcome == "ok")
-print("OK: fragmented D-Bus replies and signals handled; rejected AutoConnect fails")
+
+with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as server:
+    path = str(Path(tmp) / "bus")
+    server.bind(path)
+    server.listen()
+    for peer in ("02:00:00:00:00:0", "02-00:00:00:00:01", "02:00:00:00:00:0g"):
+        for args in (["--connect", peer, "AUTO"], ["--forget", peer]):
+            result = subprocess.run(
+                [os.environ["YAMAHA_BT_CONTROL_CMD"]] + args,
+                env=dict(os.environ, YAMAHA_DBUS_SOCKET=path),
+                capture_output=True,
+                timeout=2,
+            )
+            assert result.returncode == 2, result
+    server.setblocking(False)
+    try:
+        connection, _ = server.accept()
+    except BlockingIOError:
+        pass
+    else:
+        connection.close()
+        raise AssertionError("Invalid address reached the Bluetooth bus")
+
+print("OK: valid D-Bus requests handled; malformed addresses rejected before bus access")

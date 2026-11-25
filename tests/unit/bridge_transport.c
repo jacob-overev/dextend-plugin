@@ -229,11 +229,11 @@ static void test_listen_and_phone_registration(void)
     assert(peer >= 0 && !connect(peer, (void *)&addr, sizeof(addr)));
     assert(wait_live() == 0);
     unsigned char registration[20] = {0};
-    aa_put32(registration, 0x55aa55aa);
-    aa_put32(registration + 4, 4);
-    aa_put32(registration + 8, 0xf1);
-    aa_put32(registration + 12, ~0xf1U);
-    aa_put32(registration + 16, 3);
+    ipc_put32(registration, 0x55aa55aa);
+    ipc_put32(registration + 4, 4);
+    ipc_put32(registration + 8, 0xf1);
+    ipc_put32(registration + 12, ~0xf1U);
+    ipc_put32(registration + 16, 3);
     assert(write(peer, registration, 19) == 19 && !live_pending());
     assert(clients[0].used == 19 && !marked("phone-generation"));
     assert(write(peer, registration + 19, 1) == 1 && !live_pending());
@@ -314,8 +314,8 @@ static void picture(const unsigned char *nal, size_t size)
 {
     unsigned char packet[64] = {0};
     assert(size <= sizeof(packet) - 8);
-    aa_put32(packet, size);
-    aa_put32(packet + 4, 1);
+    ipc_put32(packet, size);
+    ipc_put32(packet + 4, 1);
     memcpy(packet + 8, nal, size);
     assert(!live_packet(6, packet, size + 8));
 }
@@ -544,13 +544,13 @@ static void test_focus_yield_cancels_deferred_refresh(void)
     now_ms += 500;
     assert(!request_keyframe() && !aa_refresh_waiting_idr);
     unsigned char yield[28] = {0};
-    aa_put32(yield, 0x55aa55aa);
-    aa_put32(yield + 4, 12);
-    aa_put32(yield + 8, 9);
-    aa_put32(yield + 12, ~9U);
-    aa_put32(yield + 16, 4);
-    aa_put32(yield + 20, 12);
-    aa_put32(yield + 24, 3);
+    ipc_put32(yield, 0x55aa55aa);
+    ipc_put32(yield + 4, 12);
+    ipc_put32(yield + 8, 9);
+    ipc_put32(yield + 12, ~9U);
+    ipc_put32(yield + 16, 4);
+    ipc_put32(yield + 20, 12);
+    ipc_put32(yield + 24, 3);
     assert(write(pair[1], yield, sizeof(yield)) == sizeof(yield));
     assert(!live_pending() && aa_video_focus == 1 && !startup_refresh_at);
     /* Getting the screen back in the same phone session must not replay the request. */
@@ -765,8 +765,8 @@ static void test_cumulative_video_credit(void)
 static void test_clip_boundaries(void)
 {
     unsigned char clip[26] = {0};
-    aa_put32(clip + 8, 5);
-    aa_put32(clip + 17, 5);
+    ipc_put32(clip + 8, 5);
+    ipc_put32(clip + 17, 5);
     memcpy(clip + 12, "\0\0\0\1\x65", 5);
     memcpy(clip + 21, "\0\0\0\1\x61", 5);
     for (size_t n = 0; n <= sizeof(clip); n++)
@@ -776,7 +776,7 @@ static void test_clip_boundaries(void)
         assert(validate_clip(clip, sizeof(clip)) == -1);
         clip[12+i] ^= 1;
     }
-    aa_put32(clip + 8, 131073);
+    ipc_put32(clip + 8, 131073);
     assert(validate_clip(clip, sizeof(clip)) == -1);
 }
 

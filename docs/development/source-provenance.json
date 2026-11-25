@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "3dedcc93e74d94b9254d0128b4b2399a8f7b3822c6f4e7d99a174a312c7bab4c"
+      "current_sha256": "838a3013f8a21d330167cf69302a566a2d18371100756ac4de1e814cba79b94a"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -21,7 +21,7 @@
       "path": "src/native/bluetooth-autoconnect.c",
       "origin": "dongle-sdl/bluetooth-autoconnect.c",
       "import_sha256": "2274b0d882f83c6a7b68b640e0e71581abae25dc0e40e26542a771eccbd44958",
-      "current_sha256": "f8e365666fad23a59abd9642235ee93b641b566d1fc16d1d230652a1ca0049ad"
+      "current_sha256": "ad09e1e2aaea5378745a250921ffd9064035bae8b75a3d05c1af3efe96ebf993"
     },
     {
       "path": "src/native/receiver-native.c",
@@ -81,7 +81,7 @@
       "path": "tests/test_bluetooth_autoconnect.py",
       "origin": "dongle-sdl/test_bluetooth_autoconnect.py",
       "import_sha256": "93d04ab5e8c02e20f12e7e282ea5c51b136df7ffd3a95eda0495946c6b00f7ce",
-      "current_sha256": "2ca101bb3a976870daf9e3b631e57190abb269818684f292a4e9d8555ef3c1f0"
+      "current_sha256": "fd19cf1d705529409367453c8a516e4ab42a60fa4f4952526ed75ef453e0bf28"
     },
     {
       "path": "tests/test_receiver_native.py",
@@ -195,7 +195,7 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "27b3d353c900309adee74318e57ff5ee4a399e271d2ecd8b5ab9d67a27d32507"
+      "current_sha256": "f57f28503ec4356c8cffc83780f0f83cdf1c8acdd782d71518ea48de96bb99c0"
     },
     {
       "path": "packaging/native-boot.sh.in",

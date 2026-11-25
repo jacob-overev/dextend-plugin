@@ -172,6 +172,15 @@ static size_t request(unsigned char *p, const char *method, const char *peer, co
     put32(p + 4, (unsigned)(n - start));
     return n;
 }
+static int valid_peer(const char *peer)
+{
+    if (strlen(peer) != 17)
+        return 0;
+    for (unsigned i = 0; i < 17; i++)
+        if (i % 3 == 2 ? peer[i] != ':' : !strchr("0123456789abcdefABCDEF", peer[i]))
+            return 0;
+    return 1;
+}
 int main(int argc, char **argv)
 {
     unsigned char message[512];
@@ -184,23 +193,17 @@ int main(int argc, char **argv)
         label = "LISTEN";
     } else if (argc == 3 && !strcmp(argv[1], "--forget")) {
         /* OEM 0x1b4ec accepts ForgetBluetoothAddr(string); 0x18aa4 resolves
-  * the device and invokes BlueZ RemoveDevice. Never edit linkkeys ourselves. */
-        if (strlen(argv[2]) != 17)
+         * the device and invokes BlueZ RemoveDevice. Never edit linkkeys ourselves. */
+        if (!valid_peer(argv[2]))
             return 2;
-        for (unsigned i = 0; i < 17; i++)
-            if (i % 3 == 2 ? argv[2][i] != ':' : !strchr("0123456789abcdefABCDEF", argv[2][i]))
-                return 2;
         call_size = request(message, "ForgetBluetoothAddr", argv[2], NULL);
         call = message;
         label = "FORGET";
     } else if (argc == 4 && !strcmp(argv[1], "--connect")) {
         int discover_profile = !strcmp(argv[3], "AUTO");
-        if (strlen(argv[2]) != 17 ||
+        if (!valid_peer(argv[2]) ||
             (!discover_profile && strcmp(argv[3], "IAP2") && strcmp(argv[3], "AAP")))
             return 2;
-        for (unsigned i = 0; i < 17; i++)
-            if (i % 3 == 2 ? argv[2][i] != ':' : !strchr("0123456789abcdefABCDEF", argv[2][i]))
-                return 2;
         /* An empty second D-Bus string selects OEM service discovery for
          * this address. Omitting it would change the method signature. */
         call_size = request(message, "Connect", argv[2], discover_profile ? "" : argv[3]);

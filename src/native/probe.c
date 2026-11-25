@@ -1170,6 +1170,11 @@ static uint32_t le32(const unsigned char *p)
 {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
+static void ipc_put32(unsigned char *p, uint32_t x)
+{
+    for (unsigned i = 0; i < 4; i++)
+        p[i] = (unsigned char)(x >> (8 * i));
+}
 #define IPC_CLIENTS 6
 struct ipc_client {
     int fd;
@@ -1415,6 +1420,14 @@ static void route_iap2_wifi(struct ipc_client *source, unsigned command, const u
 static unsigned long live_frames, live_dropped;
 static const char *ipc_path;
 static uint64_t last_keyframe_request_ms;
+enum { UI_COMMAND_SIZE = 28 };
+static void encode_ui_command(unsigned char packet[static UI_COMMAND_SIZE], uint32_t command,
+                              int include_check, uint32_t key)
+{
+    const uint32_t words[] = {0x55aa55aa, 12, command, include_check ? ~command : 0, 4, 12, key};
+    for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+        ipc_put32(packet + 4 * i, words[i]);
+}
 /* Explicit RAM diagnostic, never part of normal pairing/recovery.
  * Inspected receiver: outer command 6 -> {length=4,type=12,command=410}
  * -> AirPlayReceiverSessionRequestUI -> showUI. No pairing ACK is assumed.
@@ -1427,11 +1440,8 @@ static int diagnostic_show_ui(void)
     for (unsigned i = 0; i < IPC_CLIENTS; i++) {
         if (clients[i].fd < 0 || clients[i].type != 3)
             continue;
-        unsigned char packet[28];
-        const uint32_t words[] = {0x55aa55aa, 12, 6, ~6U, 4, 12, 410};
-        for (unsigned w = 0; w < 7; w++)
-            for (unsigned b = 0; b < 4; b++)
-                packet[4 * w + b] = (unsigned char)(words[w] >> (8 * b));
+        unsigned char packet[UI_COMMAND_SIZE];
+        encode_ui_command(packet, 6, 1, 410);
         int result = ipc_send(&clients[i], packet, sizeof(packet));
         event("PAIRING", "SHOW_UI_TEST command=410 queued=%d", result == 0);
         return result;
@@ -1511,13 +1521,10 @@ static void forward_button(unsigned preset, int long_press)
             }
             int home = !resume && preset == 0 && aa_back_at && now - aa_back_at <= 500;
             unsigned key = resume ? 12 : home ? 200 : button->command;
-            unsigned char packet[28];
+            unsigned char packet[UI_COMMAND_SIZE];
             /* OEM command 200 generates KEYCODE_HOME (3). A second Back
              * supplies a deliberate escape without guessing the phone's UI. */
-            const unsigned words[] = {0x55aa55aa, 12, 9, aa_header_zero ? 0 : ~9U, 4, 12, key};
-            for (unsigned w = 0; w < 7; w++)
-                for (unsigned b = 0; b < 4; b++)
-                    packet[4 * w + b] = (unsigned char)(words[w] >> (8 * b));
+            encode_ui_command(packet, 9, !aa_header_zero, key);
             int result = ipc_send(&clients[i], packet, sizeof(packet));
             aa_back_at = preset == 0 && !home && !resume && !result ? now : 0;
             if (resume && !result) {
@@ -1539,17 +1546,12 @@ static void forward_button(unsigned preset, int long_press)
         event("INPUT", "PRESET_%u dropped: no AA IPC client", preset);
         return;
     }
-    unsigned char packets[56];
+    unsigned char packets[2 * UI_COMMAND_SIZE];
     for (unsigned i = 0; i < IPC_CLIENTS; i++) {
         if (clients[i].fd < 0 || clients[i].type != 3)
             continue;
-        for (unsigned k = 0; k < 2; k++) {
-            unsigned char *p = packets + k * 28;
-            unsigned values[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, k ? 105 : button->command};
-            for (unsigned w = 0; w < 7; w++)
-                for (unsigned b = 0; b < 4; b++)
-                    p[w * 4 + b] = (unsigned char)(values[w] >> (8 * b));
-        }
+        encode_ui_command(packets, 6, 1, button->command);
+        encode_ui_command(packets + UI_COMMAND_SIZE, 6, 1, 105);
         ssize_t n = ipc_send(&clients[i], packets, sizeof(packets)) ? -1 : (ssize_t)sizeof(packets);
         event("INPUT", "PRESET_%u action=%s carplay_key=%u sent=%zd", preset, button->carplay_name,
               button->command, n);
@@ -1613,12 +1615,6 @@ static int aa_start_pending;
 static unsigned aa_start_check;
 static int aa_sps_ready;
 
-
-static void aa_put32(unsigned char *p, unsigned x)
-{
-    for (unsigned i = 0; i < 4; i++)
-        p[i] = (unsigned char)(x >> (8 * i));
-}
 static int aa_start(struct ipc_client *c, unsigned check)
 {
     unsigned char p[60] = {0};
@@ -1633,7 +1629,7 @@ static int aa_start(struct ipc_client *c, unsigned check)
         aa_mode, aa_geometry.width, aa_geometry.height, 30
     };
     for (unsigned i = 0; i < 10; i++)
-        aa_put32(p + 4 * i, words[i]);
+        ipc_put32(p + 4 * i, words[i]);
     if (aa_mode == 2)
         memcpy(p + 40, aa_peer, 17);
     aa_header_zero = !check;
@@ -1783,6 +1779,22 @@ static void invalidate_video(void)
     discard_unsent_video(0);
 }
 
+static void clear_source_video(void)
+{
+    carplay_ready = 0;
+    source_sps_size = source_pps_size = 0;
+    invalidate_video();
+}
+
+static void reset_aa_video(void)
+{
+    aa_video_focus = 0;
+    aa_resume_at = 0;
+    aa_back_at = 0;
+    aa_sps_ready = 0;
+    clear_source_video();
+}
+
 static int request_keyframe(void)
 {
     uint64_t ms = mono_ms();
@@ -1808,15 +1820,8 @@ static int request_keyframe(void)
     for (unsigned i = 0; i < IPC_CLIENTS; i++) {
         if (clients[i].fd < 0 || clients[i].type != (aa_mode ? 5U : 3U))
             continue;
-        unsigned char packet[28];
-        unsigned words[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, 12};
-        if (aa_mode) {
-            words[2] = 9;
-            words[3] = aa_header_zero ? 0 : ~9U;
-        }
-        for (unsigned w = 0; w < 7; w++)
-            for (unsigned b = 0; b < 4; b++)
-                packet[w * 4 + b] = (unsigned char)(words[w] >> (8 * b));
+        unsigned char packet[UI_COMMAND_SIZE];
+        encode_ui_command(packet, aa_mode ? 9 : 6, !aa_mode || !aa_header_zero, 12);
         struct ipc_client *client = &clients[i];
         if (startup && !initial && sizeof(packet) > sizeof(client->out) - client->out_used) {
             size_t pending = client->out_used - client->out_sent;
@@ -1859,29 +1864,20 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
     if (command == 0xf1 && n == 4)
         event("IPC", "REGISTER client_type=%u", le32(p));
     else if (command == 5 && n == 4) {
-        event("IPC", "CARPLAY_PHASE phase=%u", le32(p));
-        if (le32(p) == 1) {
-            source_guard_blocked = 0;
-            carplay_ready = 0;
+        uint32_t phase = le32(p);
+        event("IPC", "CARPLAY_PHASE phase=%u", phase);
+        if (phase == 1 || phase == 102) {
+            if (phase == 1)
+                source_guard_blocked = 0;
             phone_ready_since = 0;
-            transition_ready_until = 0;
-            source_sps_size = source_pps_size = 0;
-            invalidate_video();
-        }
-        if (le32(p) == 3 && !source_guard_blocked) {
+            clear_source_video();
+        } else if (phase == 3 && !source_guard_blocked) {
             if (!carplay_ready) {
                 phone_ready_since = mono_ms();
                 source_video_at = phone_ready_since;
                 source_probe_at = 0;
             }
             carplay_ready = 1;
-        }
-        if (le32(p) == 102) {
-            carplay_ready = 0;
-            phone_ready_since = 0;
-            transition_ready_until = 0;
-            source_sps_size = source_pps_size = 0;
-            invalidate_video();
         }
     } else if (command == 6 && n >= 8 && le32(p) == n - 8 && le32(p + 4) == 1) {
         p += 8;
@@ -2088,7 +2084,7 @@ static int aa_video(const unsigned char *p, size_t n)
         i = end;
     }
     if (out)
-        aa_put32(out, (unsigned)used - 8);
+        ipc_put32(out, (unsigned)used - 8);
     if (aa_sps_ready && aa_video_focus == 2 &&
         has_nal((out ? out : p) + 8, (out ? used : n) - 8, 5)) {
         aa_video_focus = 0;
@@ -2101,9 +2097,7 @@ static int aa_video(const unsigned char *p, size_t n)
 invalid:
     free(out);
     aa_sps_ready = 0;
-    carplay_ready = 0;
-    source_sps_size = source_pps_size = 0;
-    invalidate_video();
+    clear_source_video();
     event("WARN", "AA_VIDEO_REJECTED expected=800x480_h264");
     return 0;
 }
@@ -2117,14 +2111,8 @@ static void close_client(struct ipc_client *c)
         aa_geometry_active = 0;
         aa_initial_focus_at = 0;
         aa_initial_focus_allowed = 0;
-        aa_video_focus = 0;
-        aa_resume_at = 0;
-        aa_back_at = 0;
         aa_start_pending = 0;
-        aa_sps_ready = 0;
-        carplay_ready = 0;
-        source_sps_size = source_pps_size = 0;
-        invalidate_video();
+        reset_aa_video();
     }
     if (c->type == 32) {
         memset(iap2_pending, 0, sizeof(iap2_pending));
@@ -2136,11 +2124,8 @@ static void close_client(struct ipc_client *c)
         unmark("iap2-wifi-active");
         memset(iap2_pending, 0, sizeof(iap2_pending));
         source_guard_blocked = 0;
-        carplay_ready = 0;
         phone_ready_since = 0;
-        transition_ready_until = 0;
-        source_sps_size = source_pps_size = 0;
-        invalidate_video();
+        clear_source_video();
     }
     close(c->fd);
     free(c->data);
@@ -2242,13 +2227,7 @@ static int live_pending(void)
                     for (unsigned j = 0; j < IPC_CLIENTS; j++)
                         if (j != i && clients[j].fd >= 0 && clients[j].type == 5)
                             close_client(&clients[j]);
-                    aa_video_focus = 0;
-                    aa_resume_at = 0;
-                    aa_back_at = 0;
-                    aa_sps_ready = 0;
-                    carplay_ready = 0;
-                    source_sps_size = source_pps_size = 0;
-                    invalidate_video();
+                    reset_aa_video();
                     aa_start_check = le32(c->data + 12);
                     if (aa_mode == 2) {
                         aa_start_pending = 1;
@@ -2276,11 +2255,8 @@ static int live_pending(void)
                     for (unsigned j = 0; j < IPC_CLIENTS; j++)
                         if (j != i && clients[j].fd >= 0 && clients[j].type == 3)
                             close_client(&clients[j]);
-                    carplay_ready = 0;
                     phone_ready_since = 0;
-                    transition_ready_until = 0;
-                    source_sps_size = source_pps_size = 0;
-                    invalidate_video();
+                    clear_source_video();
                 }
             }
             ipc_received_metadata(c->type, command, c->data + 16, n);
@@ -2532,11 +2508,8 @@ static void wireless_source_tick(uint64_t now)
                 request_keyframe();
             } else if (now - source_probe_at >= 2000) {
                 recovery_snapshot("source_timeout");
-                carplay_ready = 0;
                 phone_ready_since = 0;
-                transition_ready_until = 0;
-                source_sps_size = source_pps_size = 0;
-                invalidate_video();
+                clear_source_video();
                 projection_event("error dx=DX-402 reason=wireless_video_unresponsive");
                 marker("phone-restart", "wireless_video_unresponsive");
                 event("RECOVERY",
@@ -2592,19 +2565,11 @@ static void auto_phone_tick(uint64_t now)
     aa_mode = mode;
     aa_initial_focus_at = 0;
     aa_initial_focus_allowed = 0;
-    aa_video_focus = 0;
-    aa_resume_at = 0;
-    aa_back_at = 0;
     aa_start_pending = 0;
-    aa_sps_ready = 0;
-    carplay_ready = 0;
     phone_ready_since = 0;
-    transition_ready_until = 0;
     source_guard_blocked = 0;
-    source_sps_size = source_pps_size = 0;
     source_probe_at = 0;
-    startup_refresh_at = 0;
-    invalidate_video();
+    reset_aa_video();
     iap2_wifi_router_test = mode ? 0 : auto_cp_router;
     wireless_video_watchdog = mode ? 0 : auto_cp_watchdog;
     startup_refresh_ms = mode ? 0 : auto_cp_refresh;

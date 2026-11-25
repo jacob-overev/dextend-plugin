@@ -34,6 +34,13 @@ bt_control_failed() {
         debug 'RECOVERY BLUETOOTH repeated control failures; daemon restart requested'
     fi
 }
+disconnect_acl_peers() {
+    printf '%s\n' "$1" | awk '/ACL/ {print $3}' | while IFS= read -r peer; do
+        case "$peer" in *[!0-9A-Fa-f:]* | '') continue ;; esac
+        [ "${#peer}" = 17 ] || continue
+        timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
+    done
+}
 set --
 case "${YAMAHA_CARPLAY_SCREEN_MODE:-}" in
     '') ;;
@@ -117,11 +124,7 @@ if [ "$attempt" != 0 ] && [ "$((now - attempt))" -ge 45 ]; then
 fi
 if [ "$restart" = 1 ]; then
     if [ "${YAMAHA_PHONE_AUTO:-0}" != 1 ] && links=$(timeout 3 hcitool con 2>/dev/null); then
-        printf '%s\n' "$links" | awk '/ACL/ {print $3}' | while IFS= read -r peer; do
-            case "$peer" in *[!0-9A-Fa-f:]* | '') continue ;; esac
-            [ "${#peer}" = 17 ] || continue
-            timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
-        done
+        disconnect_acl_peers "$links"
     fi
     debug 'RECOVERY BLUETOOTH stale transport release attempted'
     recoveries=$(cat wireless-recovery-count 2>/dev/null || echo 0)
@@ -251,11 +254,7 @@ if [ ! -f manual-pairing ] && [ "${YAMAHA_BT_AUTOCONNECT:-1}" = 1 ] && [ ! -e /t
                 if [ "$((now - acl_at))" -ge 45 ]; then
                     # Target only this phone's stale ACL. Do not cycle the AP.
                     # Addresses are passed as arguments and never logged.
-                    printf '%s\n' "$links" | awk '/ACL/ {print $3}' | while IFS= read -r peer; do
-                        case "$peer" in *[!0-9A-Fa-f:]* | '') continue ;; esac
-                        [ "${#peer}" = 17 ] || continue
-                        timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
-                    done
+                    disconnect_acl_peers "$links"
                     touch phone-restart
                     rm -f wireless-acl-at
                     debug 'RECOVERY BLUETOOTH stalled ACL negotiation; receiver retry requested'
