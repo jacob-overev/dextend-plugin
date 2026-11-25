@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Podczas szukania zapisanych smartfonów możesz rozpocząć parowanie z ustawień Bluetooth nowego smartfona. Adapter wstrzymuje kolejne próby na czas parowania."
+    "Uproszczono kod obsługi obrazu i joysticka w CarPlay i Android Auto oraz kod odzyskiwania połączeń Bluetooth."
   ],
   "en": [
-    "Start pairing from a new smartphone’s Bluetooth settings while Dextend looks for saved phones. Further connection attempts pause during pairing."
+    "Simplified the code for video and joystick input in CarPlay and Android Auto and for Bluetooth connection recovery."
   ]
 }
