@@ -1,8 +1,10 @@
 {
   "pl": [
-    "Uproszczono kod obsługi obrazu i joysticka w CarPlay i Android Auto oraz kod odzyskiwania połączeń Bluetooth."
+    "Uproszczono kod obsługi obrazu i joysticka w CarPlay i Android Auto oraz kod odzyskiwania połączeń Bluetooth.",
+    "Na planszy przed połączeniem telefonu pokazano wynegocjowaną wersję SDL i rozdzielczość ekranu. Ponowiono odczyt rewizji adaptera po uruchomieniu."
   ],
   "en": [
-    "Simplified the code for video and joystick input in CarPlay and Android Auto and for Bluetooth connection recovery."
+    "Simplified the code for video and joystick input in CarPlay and Android Auto and for Bluetooth connection recovery.",
+    "The waiting screen now shows the negotiated SDL version and display resolution before the phone connects. The adapter hardware revision read is retried after startup."
   ]
 }
