@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "725c48f0d10558b57be4108db81700f4b4f87823bd4058fb8e137b6f24243b9b"
+      "current_sha256": "de8377a41d2045dc759d9f30fec3e8688d16e5c3c1b1fb7c62bb08c98b2d2694"
     },
     {
       "path": "tools/build-musl.sh",
@@ -195,7 +195,7 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "f57f28503ec4356c8cffc83780f0f83cdf1c8acdd782d71518ea48de96bb99c0"
+      "current_sha256": "7b7ceeb4024f9916d243ae262a59ebc50334ab9dae5ef1779fbf4ffda81509af"
     },
     {
       "path": "packaging/native-boot.sh.in",
