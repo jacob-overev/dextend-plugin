@@ -679,6 +679,25 @@ static struct aa_geometry display_geometry(struct aa_geometry configured)
     return (struct aa_geometry){width, height, x, x, y, y};
 }
 
+static char negotiated_sdl[12];
+static void publish_sdl_details(void)
+{
+    if (!live_mode || !runtime_dir || !*negotiated_sdl)
+        return;
+    char path[512], next[512];
+    if (snprintf(path, sizeof path, "%s/card-sdl", runtime_dir) >= (int)sizeof path ||
+        snprintf(next, sizeof next, "%s/card-sdl.new", runtime_dir) >= (int)sizeof next)
+        return;
+    FILE *f = fopen(next, "w");
+    if (f) {
+        int ok = display_width && display_height
+                     ? fprintf(f, "v%s-%ux%u\n", negotiated_sdl, display_width, display_height) > 0
+                     : fprintf(f, "v%s\n", negotiated_sdl) > 0;
+        if (fclose(f) || !ok || rename(next, path))
+            unlink(next);
+    }
+}
+
 static void apply_display_size(struct json_span resolution)
 {
     unsigned width = dimension(resolution, "resolutionWidth"), height = dimension(resolution, "resolutionHeight");
@@ -686,6 +705,7 @@ static void apply_display_size(struct json_span resolution)
         return;
     display_width = width;
     display_height = height;
+    publish_sdl_details();
     event("STAGE", "DISPLAY_RESOLUTION width=%u height=%u", width, height);
     if (aa_mode && aa_geometry_active) {
         struct aa_geometry desired = display_geometry(aa_configured);
@@ -1018,6 +1038,9 @@ static void process_frame(const unsigned char *p, size_t n)
         if (have_rpc_hash)
             memcpy(rpc_hash, p + hlen, 4);
         version = ver;
+        snprintf(negotiated_sdl, sizeof negotiated_sdl, "%s",
+                 tags.version ? tags.version : ver == 5 ? "5.0.0" : ver == 4 ? "4" : ver == 3 ? "3" : "2");
+        publish_sdl_details();
         session = sess;
         session_deadline = mono_ms() + 8000;
         event("STAGE", "RPC_SERVICE_ACK: protocol=%u session=%u", version, session);
@@ -2411,6 +2434,12 @@ static void recover_ccu(const char *reason)
     if (link_fd >= 0)
         close(link_fd);
     display_width = display_height = 0;
+    negotiated_sdl[0] = 0;
+    if (live_mode && runtime_dir) {
+        char path[512];
+        if (snprintf(path, sizeof path, "%s/card-sdl", runtime_dir) < (int)sizeof path)
+            unlink(path);
+    }
     video_start_failures = 0;
     capability = VIDEO_UNKNOWN;
     capability_deadline = last_data_ack = 0;

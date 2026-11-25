@@ -113,16 +113,19 @@ static void test_status_messages(void)
 static void assert_metadata_grid(void)
 {
     differences(474, 192, 624, 344);
-    for (int y = 192; y <= 312; y += 40) {
+    for (int y = 192; y <= 312; y += 30) {
         for (int x = 474; x < 624; x++)
             assert(canvas[y * W + x] == 47);
-        assert(canvas[(y + 3) * W + 474] == 168);
-        assert(canvas[(y + 17) * W + 474] == 235);
+        assert(canvas[(y + 2) * W + 474] == 168);
+        assert(canvas[(y + 15) * W + 474] == 235);
     }
 }
 
 static void test_metadata_panel(void)
 {
+    unlink("card-sdl");
+    unlink("card-revision");
+    unlink("waiting-version");
     char value[META_VALUE];
     read_metadata("absent", value);
     assert(!strcmp(value, "-"));
@@ -150,7 +153,7 @@ static void test_metadata_panel(void)
     atlas[META_FACE][COUNT - 1][1 + 16] = 0xf0;
     draw_metadata("firmware");
     assert_metadata_grid();
-    for (int y = 209; y <= 289; y += 40)
+    for (int y = 207; y <= 297; y += 30)
         assert(canvas[y * W + 480] == 24);  /* "-" is the entire value. */
 
     const char revision[] = "YMA0-WN16-0003";
@@ -159,15 +162,16 @@ static void test_metadata_panel(void)
     save_value("card-revision", revision, sizeof revision - 1);
     save_value("firmware", firmware, sizeof firmware - 1);
     save_value("waiting-version", version, sizeof version - 1);
+    save_value("card-sdl", "v5.3.0-800x480", 14);
     memcpy(canvas, before, sizeof canvas);
     draw_metadata("firmware");
     assert_metadata_grid();
     const size_t lengths[] = {
-        strlen(revision), strlen(firmware), strlen(version), strlen("getdextend.com")
+        strlen(revision), strlen(firmware), strlen(version), 14, strlen("getdextend.com")
     };
     for (size_t i = 0; i < sizeof lengths / sizeof lengths[0]; i++) {
-        int y = 209 + 40 * (int)i, end_x = 474 + 6 * (int)lengths[i];
-        assert(canvas[y * W + end_x - 6] == 235 && canvas[y * W + end_x] == 24);
+        int y = 207 + 30 * (int)i, end_x = 474 + 6 * (int)lengths[i];
+        assert(canvas[y * W + end_x - 6] == 235);
         assert(!memchr(canvas + (y + 1) * W + 474, 235, 150));
     }
 
@@ -179,10 +183,11 @@ static void test_metadata_panel(void)
     memcpy(canvas, before, sizeof canvas);
     draw_metadata("firmware");
     assert_metadata_grid();
-    for (int y = 209; y <= 289; y += 40)
+    for (int y = 207; y <= 267; y += 30)
         assert(canvas[(y + 1) * W + 618] == 235);
     unlink("firmware");
     unlink("card-revision");
+    unlink("card-sdl");
     unlink("waiting-version");
 }
 

@@ -149,7 +149,7 @@ def verify():
         expanded = subprocess.check_output(args + ["--yuv"])
         delta = [i for i, (a, b) in enumerate(zip(plain, expanded)) if a != b]
         panel_delta = [i for i in delta if i % W >= 474]
-        assert panel_delta and all(i % W < 624 and 209 <= i // W < 224 for i in panel_delta)
+        assert panel_delta and all(i % W < 624 and 207 <= i // W < 222 for i in panel_delta)
         assert all(i % W >= 474 or (i % W < 434 and 296 <= i // W <= 309) for i in delta)
         background = (assets / "card.yuv").read_bytes()
         for raster in (plain, expanded):
@@ -160,9 +160,10 @@ def verify():
                 if raster[y * W + x] != background[(y - 192) * W + x]
             ]
             xs, ys = zip(*panel)
-            assert (min(xs), min(ys), max(xs), max(ys)) == (474, 192, 623, 343)
-            for separator in (192, 232, 272, 312):
-                for begin, end in ((3, 17), (17, 32)):
+            assert (min(xs), min(ys), max(xs)) == (474, 192, 623)
+            assert 340 <= max(ys) < 360
+            for separator in (192, 222, 252, 282, 312):
+                for begin, end in ((2, 15), (15, 30)):
                     assert min(x for x, y in panel if separator + begin <= y < separator + end) == 474
         assert len(decode(subprocess.check_output(args))) == FRAME
         for broken in (

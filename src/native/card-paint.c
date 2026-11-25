@@ -160,7 +160,7 @@ static const char *failure_message(unsigned *code)
 
 enum {
     META_VALUE = 64, META_LEFT = 474, META_RIGHT = 624, META_FACE = 2,
-    META_TOP = 192, META_ROW_HEIGHT = 40
+    META_TOP = 192, META_ROW_HEIGHT = 30
 };
 
 static void read_metadata(const char *file, char value[META_VALUE])
@@ -196,22 +196,23 @@ static int metadata_width(const char *p)
 
 static void draw_metadata(const char *firmware_file)
 {
-    char revision[META_VALUE], firmware[META_VALUE], version[META_VALUE];
+    char revision[META_VALUE], firmware[META_VALUE], version[META_VALUE], sdl[META_VALUE];
     read_metadata("card-revision", revision);
     read_metadata(firmware_file, firmware);
     read_metadata("waiting-version", version);
+    read_metadata("card-sdl", sdl);
     const struct {
         const char *label, *value;
     } rows[] = {
         {"Wersja sprzętu", revision}, {"Program adaptera", firmware},
-        {"Dextend", version}, {"Strona WWW", "getdextend.com"},
+        {"Dextend", version}, {"SDL / ekran", sdl}, {"Strona WWW", "getdextend.com"},
     };
     /* Match the QR edges and leave 16 px below the descender in getdextend.com. */
     int y = META_TOP;
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++, y += META_ROW_HEIGHT) {
         memset(canvas + y * W + META_LEFT, 47, META_RIGHT - META_LEFT);
-        paint_line(META_LEFT, y + 3, META_RIGHT, META_FACE, rows[i].label, 168, 0, 0);
-        paint_line(META_LEFT, y + 17, META_RIGHT, META_FACE, rows[i].value, 235,
+        paint_line(META_LEFT, y + 2, META_RIGHT, META_FACE, rows[i].label, 168, 0, 0);
+        paint_line(META_LEFT, y + 15, META_RIGHT, META_FACE, rows[i].value, 235,
                    metadata_width(rows[i].value) > META_RIGHT - META_LEFT, 0);
     }
 }

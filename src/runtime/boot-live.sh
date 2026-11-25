@@ -83,8 +83,13 @@ export DEXTEND_CARD_DIR=/tmp/dextend-service
 unset YAMAHA_WAITING_FRAME
 if [ -n "${DEXTEND_CARD_DIR:-}" ]; then
     # OEM metadata is optional and cannot hold up registration.
-    (revision=$(timeout 2 /usr/sbin/riddleBoxCfg -g hardwareVer 2>/dev/null) || revision=
-     printf '%s\n' "$revision" >card-revision.new && mv -f card-revision.new card-revision) &
+    (revision=
+     for attempt in 1 2 3; do
+         revision=$(timeout 2 /usr/sbin/riddleBoxCfg -g hardwareVer 2>/dev/null) || revision=
+         [ -z "$revision" ] || break
+         sleep 2
+     done
+     [ -z "$revision" ] || { printf '%s\n' "$revision" >card-revision.new && mv -f card-revision.new card-revision; }) &
 fi
 touch ccu-recover
 sh ./supervise-ccu.sh &
@@ -92,6 +97,7 @@ ccu_worker=$!
 sh "$phone_supervisor" &
 phone_worker=$!
 while [ -f /etc/yamaha-sdl/enabled ]; do
+    rm -f card-sdl
     rm -f bridge-heartbeat phone-state iap2-wifi-request iap2-wifi-active iap2-wifi-retry iap2-wifi-failures
     rm -f phone-selected
     [ "$phone_supervisor" = ./supervise-phone.sh ] || touch phone-restart
