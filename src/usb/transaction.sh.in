@@ -426,8 +426,19 @@ while read -r expected path; do
         fi
     fi
 done <"$p/LEGACY.sha256"
+language=/etc/yamaha-sdl/ui-language
+if exists "$language"; then
+    regular "$language" && [ "$(wc -c <"$language")" -le 5 ] || reject UNKNOWN_LEGACY_FILE
+    case "$(cat "$language")" in
+        pl | en | de | fr | es | pt-BR | it | cs) ;;
+        *) reject UNKNOWN_LEGACY_FILE ;;
+    esac
+    printf '%s\n' "${language#/}" >>/tmp/dextend-backup-list
+fi
+keep_language=0
+case "$mode:$transport" in install:* | restore-oem:replace | restore-oem:replace-ota) keep_language=1 ;; esac
 if [ "$managed" = 1 ]; then
-    for x in "$service"/* /etc/yamaha-sdl/phone-policy.json /etc/yamaha-sdl/phone-policy.lock /etc/yamaha-sdl/aa-video.conf /etc/yamaha-sdl/aa-video.conf.??????; do
+    for x in "$service"/* /etc/yamaha-sdl/phone-policy.json /etc/yamaha-sdl/phone-policy.lock /etc/yamaha-sdl/aa-video.conf /etc/yamaha-sdl/aa-video.conf.?????? /etc/yamaha-sdl/ui-language.??????; do
         exists "$x" || continue
         case "$x" in
             "$service"/*) ;; # checked above
@@ -629,7 +640,9 @@ restore_oem() {
     # Remove side files before the ownership marker so retries still recognise them.
     while read -r path; do
         case "$path" in etc/yamaha-sdl/usb-v1 | etc/init.d/rcS | script/custom_init.sh) continue ;; esac
-        rm -f "/$path"
+        if [ "/$path" != "$language" ] || [ "$keep_language" = 0 ]; then
+            rm -f "/$path"
+        fi
     done </tmp/dextend-backup-list
     [ ! -d "$service" ] || rmdir "$service" || reject NONEMPTY_SERVICE_DIRECTORY
     if [ "$managed" = 1 ]; then
@@ -648,6 +661,7 @@ restore_oem() {
     sync
 }
 verify_oem() {
+    [ "$keep_language" = 1 ] || ! exists "$language" || reject RESTORE_READBACK_FAILED
     ! exists "$hook" && ! exists /script/custom_init.sh.dextend-new &&
         ! exists "$s" && ! exists "$service" && ! exists /etc/yamaha-sdl/enabled || reject RESTORE_READBACK_FAILED
 }

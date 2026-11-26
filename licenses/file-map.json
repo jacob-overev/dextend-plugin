@@ -234,6 +234,62 @@
         "NOTICE"
       ]
     },
+    "src/assets/locales/cs.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/de.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/en.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/es.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/fr.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/it.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/pl.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/pt-BR.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/assets/waiting.h264": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -451,6 +507,13 @@
       "license": "BSD-2-Clause",
       "notices": [
         "src/native/third-party/monocypher/LICENSE"
+      ]
+    },
+    "src/native/ui-language.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
       ]
     },
     "src/native/update-key.h": {
@@ -735,6 +798,62 @@
       ],
       "origin": "dongle-sdl/web/index.html",
       "origin_sha256": "dc78eb6bd2cd4c953f6385a99965fb546f3e065b83dfbeffddc1311df2f941d9"
+    },
+    "src/web/locales/cs.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/de.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/en.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/es.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/fr.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/it.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/pl.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/pt-BR.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
     },
     "src/web/phones.js": {
       "license": "PolyForm-Noncommercial-1.0.0",

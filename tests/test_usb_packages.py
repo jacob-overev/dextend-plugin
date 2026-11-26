@@ -1475,12 +1475,14 @@ echo "/dev/root 13107200 0 $free 0% /"
         (state / "aa-video.conf").write_bytes(video)
         (state / "phone-policy.json").write_bytes(policy)
         (state / "phone-policy.lock").touch()
+        (state / "ui-language").write_bytes(b"pt-BR")
         self.write("etc/riddle.conf", b'{"fixture": "unchanged OEM settings"}')
         _, run = self.apply("install", "test-2")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertFalse((state / "phone-policy.json").exists())
         self.assertFalse((state / "phone-policy.lock").exists())
         self.assertFalse((state / "aa-video.conf").exists())
+        self.assertEqual((state / "ui-language").read_bytes(), b"pt-BR")
         self.assertEqual(
             json.loads((self.root / "etc/riddle.conf").read_text())["fixture"],
             "unchanged OEM settings",

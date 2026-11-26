@@ -7,8 +7,8 @@
     <meta name="color-scheme" content="dark" />
     <title>Dextend / Console by Overev</title>
     <link rel="stylesheet" href="console.css?v=build" />
-    <script defer src="i18n.js?v=build-aa-dpi"></script>
-    <script defer src="console.js?v=build-aa-dpi"></script>
+    <script defer src="i18n.js?v=build-language"></script>
+    <script defer src="console.js?v=build-language"></script>
     <script defer src="aa-video.js?v=build-aa-dpi"></script>
     <script defer src="debug.js?v=build"></script>
     <script defer src="phones.js?v=build-pairing"></script>
@@ -24,13 +24,7 @@
             >BY OVEREV</span
           ></a
         >
-        <div class="header-controls">
-          <span class="badge">Dextend · Auto</span
-          ><select id="panel-language" aria-label="Język panelu" data-i18n-label>
-            <option value="pl" lang="pl">Polski</option>
-            <option value="en" lang="en">English</option>
-          </select>
-        </div>
+        <span class="badge">Dextend · Auto</span>
       </header>
       <p class="plugin-version">
         <span data-i18n>Wersja Dextend</span> <strong data-plugin-version>—</strong>
@@ -52,6 +46,24 @@
         ></div>
         <form id="configuration" novalidate></form>
         <div id="sections" class="sections"></div>
+        <section id="language-panel" class="panel" hidden>
+          <div class="section-heading">
+            <div>
+              <h2 data-i18n>Język Dextend</h2>
+              <p id="language-help" data-i18n>Ustawienie zmienia język panelu WWW i planszy Dextend na motocyklu. Oba ekrany odświeżają się automatycznie. Jeśli wyświetlasz CarPlay lub Android Auto, nowy język zobaczysz po powrocie do planszy Dextend.</p>
+            </div>
+          </div>
+          <form id="language-form">
+            <div class="field">
+              <label for="panel-language" data-i18n>Język</label>
+              <select id="panel-language" aria-describedby="language-help" disabled></select>
+            </div>
+            <div class="actions">
+              <button id="language-save" type="submit" class="primary" disabled data-i18n>Zapisz język</button>
+            </div>
+            <p id="language-status" role="status"></p>
+          </form>
+        </section>
         <form id="aa-video" hidden>
           <div class="field">
             <div>

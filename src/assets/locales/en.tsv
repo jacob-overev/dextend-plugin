@@ -1,0 +1,83 @@
+Adapter nie może odczytać listy smartfonów.	The adapter cannot read the phone list.
+Nie udało się włączyć dodawania smartfonu.	Could not enable phone pairing.
+Adapter nie może przyjąć połączenia Bluetooth.	Adapter cannot accept Bluetooth connections.
+Bluetooth w adapterze jest niedostępny.	Adapter Bluetooth is unavailable.
+Wi-Fi w adapterze jest niedostępne.	Adapter Wi-Fi is unavailable.
+Adapter nie rozpoczął łączenia przez Bluetooth.	Adapter did not start the Bluetooth connection.
+Minął czas na połączenie.	Connection timed out.
+Minął czas na połączenie ze smartfonem.	The phone did not connect in time.
+Smartfon zaczął się łączyć, ale minął czas próby.	The phone started connecting but timed out.
+Przerwano uruchamianie CarPlay.	CarPlay setup was interrupted.
+CarPlay nie połączył się przez Wi-Fi na czas.	CarPlay Wi-Fi connection timed out.
+Przerwano łączenie CarPlay przez Bluetooth.	CarPlay Bluetooth setup was interrupted.
+Adapter przestał łączyć się ze smartfonem.	The adapter stopped connecting to the phone.
+Adapter nie dokończył łączenia ze smartfonem.	The adapter did not finish connecting.
+Nie udało się uruchomić CarPlay przez USB.	Could not start CarPlay over USB.
+Nie udało się wyświetlić obrazu ze smartfona.	Could not display the phone's video.
+Obraz ze smartfona przestał docierać.	The phone stopped sending video.
+Adapter nie obsługuje tego formatu obrazu.	The adapter does not support this video format.
+Brak odpowiedzi z ekranu motocykla.	The motorcycle display did not respond.
+Ekran motocykla nie odpowiedział na czas.	The motorcycle display did not respond in time.
+Nie udało się połączyć z ekranem motocykla.	Could not connect to the motorcycle display.
+Adapter nie odczytał danych z motocykla.	Could not read data from the motorcycle.
+Błąd połączenia z ekranem motocykla.	Motorcycle display connection error.
+Nie udało się połączyć. Przyczyna jest nieznana.	Connection failed for an unknown reason.
+Wersja sprzętu	Hardware version
+Program adaptera	Adapter firmware
+SDL / ekran	SDL / display
+Strona WWW	Website
+Smartfon	Smartphone
+Następna próba najwcześniej za	Next attempt in at least
+Czekam na następną próbę.	Waiting for the next attempt.
+Na tę próbę zostało	Time left for this attempt:
+Czekam na wynik próby.	Waiting for the result.
+Smartfon przez USB	Phone via USB
+Android Auto wstrzymane	Android Auto paused
+Wróć do Android Auto na ekranie motocykla.	Return to Android Auto on the motorcycle.
+Czekam na obraz z Android Auto.	Waiting for Android Auto video.
+Czekam na obraz ze smartfona.	Waiting for video from the phone.
+Brak nowych informacji	No recent updates
+Ostatnia wiadomość z adaptera %u s temu.	Last adapter update: %u s ago.
+Dodaj smartfon	Add a smartphone
+Dodaj pierwszy smartfon	Add your first smartphone
+Dodawanie smartfonu	Pairing a smartphone
+Czas na dodawanie smartfonu minął.	The pairing window has expired.
+Otwórz ustawienia Bluetooth w smartfonie.	Open Bluetooth settings on the phone.
+Wybierz %s z listy.	Select %s from the list.
+nazwę adaptera	the adapter name
+Automatyczne łączenie wróci za %u s.	Auto-connect resumes in %u s.
+Adapter czeka na odpowiedź smartfonu.	Waiting for the phone to respond.
+Smartfon próbuje się połączyć.	The phone is trying to connect.
+Smartfon odpowiedział przez Bluetooth.	The phone responded via Bluetooth.
+Łączenie CarPlay przez Wi-Fi.	Connecting CarPlay over Wi-Fi.
+Uruchamianie CarPlay.	Starting CarPlay.
+Uruchamianie Android Auto.	Starting Android Auto.
+Trwa łączenie ze smartfonem.	Connecting to the phone.
+Smartfon %d z %d	Phone %d of %d
+Pierwsza próba połączenia	First connection attempt
+Pierwsza próba najwcześniej za	First attempt in at least
+Uruchamianie CarPlay przez USB.	Starting CarPlay over USB.
+CarPlay czeka na połączenie przez Wi-Fi.	CarPlay is waiting for Wi-Fi.
+Próba przez Wi-Fi najwcześniej za	Wi-Fi retry in at least
+Problem z połączeniem	Connection problem
+Kod DX-%03u	Code DX-%03u
+W panelu wybierz ponownie Dodaj telefon.	Select Add phone again in the web panel.
+Jeśli problem wraca, podaj kod w zgłoszeniu.	If the issue returns, report this code.
+Adapter sprawdzi Bluetooth za	Bluetooth check in
+Adapter sprawdzi Wi-Fi za	Wi-Fi check in
+Czekam na wynik sprawdzenia.	Waiting for the check result.
+Adapter spróbuje ponownie za	The adapter will retry in
+Smartfony nie odpowiedziały	No phones responded
+Sprawdzone smartfony: %d	Phones checked: %d
+Sprawdź Bluetooth w ustawieniach smartfona.	Check Bluetooth settings on the phone.
+Zmiana ustawień obrazu	Applying display settings
+Przerwa w łączeniu	Connection interrupted
+Połącz smartfon	Connect a smartphone
+W ustawieniach Bluetooth wybierz swój adapter.	Select your adapter in Bluetooth settings.
+Zapisane smartfony: %d	Saved phones: %d
+Przygotowanie połączenia	Preparing to connect
+Stan połączenia nieznany	Connection status unknown
+Adapter działa od %u s.	Adapter uptime: %u s.
+Nowy smartfon? W Bluetooth wybierz %s.	New phone? Select %s in Bluetooth.
+adapter	the adapter
+Jeśli kod się zgadza, potwierdź na smartfonie.	If the code matches, confirm on the phone.

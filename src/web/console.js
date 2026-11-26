@@ -253,7 +253,6 @@ const groups = [
       text('vehicle.brand', 'Marka', 'Yamaha'),
       text('vehicle.model', 'Model', 'Tracer 9 GT+'),
       number('vehicle.year', 'Rok', 2024, 1980, 2100),
-      choice('ui.language', 'Język ekranu dongla', ['Polski', 'English', 'Deutsch']),
       choice('ui.logo', 'Logo startowe', ['Domyślne', 'Własne']),
       {
         id: 'ui.logoFile',
@@ -367,6 +366,7 @@ const panels = [
   document.querySelector('#update-panel'),
   document.querySelector('#restore-panel'),
   document.querySelector('#diagnostics-panel'),
+  document.querySelector('#language-panel'),
   document.querySelector('#debug-panel'),
 ];
 const tabs = document.querySelector('#tabs');
@@ -383,6 +383,7 @@ const tabRoutes = [
   'update',
   'restore',
   'diagnostics',
+  'language',
   'debug',
 ];
 function routeIndex() {
@@ -399,9 +400,9 @@ function activateTab(index, focus = false, historyMode = 'push') {
     if (url.href !== location.href) history[historyMode + 'State'](null, '', url);
   }
   document.querySelector('.savebar').hidden = panels[index].matches(
-    '.debug-panel, .phone-panel, .restore-panel, .diagnostics-panel, .update-panel',
+    '.debug-panel, .phone-panel, .restore-panel, .diagnostics-panel, .update-panel, #language-panel',
   );
-  document.querySelector('.toolbar').hidden = false;
+  document.querySelector('.toolbar').hidden = tabRoutes[index] === 'language';
   if (tabRoutes[index] === 'video') videoLocalControls(document.querySelector('#local-video').open);
   panels.forEach((panel, i) => {
     panel.hidden = i !== index;
@@ -431,6 +432,7 @@ panels.forEach((panel, index) => {
           'phone-panel': 'Parowanie',
           'restore-panel': 'Przywracanie',
           'debug-panel': 'Debug',
+          'language-panel': 'Język',
         }[panel.id] || 'Urządzenie',
   );
   if (panel.classList.contains('debug-panel')) tab.hidden = true;

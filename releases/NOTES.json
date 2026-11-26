@@ -1,8 +1,4 @@
 {
-  "pl": [
-    "Pasek na planszy połączenia jest widoczny także podczas odliczania. Przesuwa się o 10% drogi co pół sekundy."
-  ],
-  "en": [
-    "The activity bar stays visible throughout the connection screen, including countdowns. It moves by 10% of its travel every half second."
-  ]
+  "pl": ["Zakładka Język zapisuje na adapterze wspólny język panelu WWW i planszy Dextend. Dostępne są polski, angielski, niemiecki, francuski, hiszpański, portugalski brazylijski, włoski i czeski.", "Po zapisie panel przełącza się od razu. Gdy plansza Dextend jest widoczna, aktualizuje się automatycznie. Podczas projekcji zmiana będzie widoczna po powrocie do planszy."],
+  "en": ["The Language tab saves one adapter language for the web panel and the Dextend card. Choose Polish, English, German, French, Spanish, Brazilian Portuguese, Italian or Czech.", "The web panel switches immediately after saving. The Dextend card refreshes automatically while visible. During projection the new language appears when you return to the card."]
 }

@@ -1,0 +1,83 @@
+Adapter nie może odczytać listy smartfonów.	Adaptér nemůže načíst seznam telefonů.
+Nie udało się włączyć dodawania smartfonu.	Nelze povolit párování telefonu.
+Adapter nie może przyjąć połączenia Bluetooth.	Adaptér nemůže přijmout spojení Bluetooth.
+Bluetooth w adapterze jest niedostępny.	Bluetooth adaptéru není dostupné.
+Wi-Fi w adapterze jest niedostępne.	Wi-Fi adaptéru není dostupná.
+Adapter nie rozpoczął łączenia przez Bluetooth.	Adaptér se nezačal připojovat přes Bluetooth.
+Minął czas na połączenie.	Vypršel čas pro připojení.
+Minął czas na połączenie ze smartfonem.	Telefon se včas nespojil.
+Smartfon zaczął się łączyć, ale minął czas próby.	Telefon se začal připojovat, ale čas vypršel.
+Przerwano uruchamianie CarPlay.	Nastavení CarPlay bylo přerušeno.
+CarPlay nie połączył się przez Wi-Fi na czas.	Vypršel čas pro připojení CarPlay přes Wi-Fi.
+Przerwano łączenie CarPlay przez Bluetooth.	Připojení CarPlay přes Bluetooth bylo přerušeno.
+Adapter przestał łączyć się ze smartfonem.	Adaptér se přestal připojovat k telefonu.
+Adapter nie dokończył łączenia ze smartfonem.	Adaptér nedokončil připojení.
+Nie udało się uruchomić CarPlay przez USB.	Nelze spustit CarPlay přes USB.
+Nie udało się wyświetlić obrazu ze smartfona.	Obraz z telefonu se nepodařilo zobrazit.
+Obraz ze smartfona przestał docierać.	Telefon přestal odesílat obraz.
+Adapter nie obsługuje tego formatu obrazu.	Adaptér nepodporuje tento formát obrazu.
+Brak odpowiedzi z ekranu motocykla.	Displej na motorce nereagoval.
+Ekran motocykla nie odpowiedział na czas.	Displej motocyklu neodpovídal včas.
+Nie udało się połączyć z ekranem motocykla.	Nepodařilo se připojit k displeji motocyklu.
+Adapter nie odczytał danych z motocykla.	Nelze číst data z motocyklu.
+Błąd połączenia z ekranem motocykla.	Chyba spojení s displejem motocyklu.
+Nie udało się połączyć. Przyczyna jest nieznana.	Spojení selhalo z neznámého důvodu.
+Wersja sprzętu	Verze hardwaru
+Program adaptera	Firmware adaptéru
+SDL / ekran	SDL / displej
+Strona WWW	Web
+Smartfon	Telefon
+Następna próba najwcześniej za	Další pokus nejdříve za
+Czekam na następną próbę.	Čekám na další pokus.
+Na tę próbę zostało	Zbývající čas:
+Czekam na wynik próby.	Čekám na výsledek.
+Smartfon przez USB	Telefon přes USB
+Android Auto wstrzymane	Android Auto pozastaveno
+Wróć do Android Auto na ekranie motocykla.	Vraťte se na Android Auto na motorce.
+Czekam na obraz z Android Auto.	Čekám na obraz z Android Auto.
+Czekam na obraz ze smartfona.	Čekám na obraz z telefonu.
+Brak nowych informacji	Žádné nové informace
+Ostatnia wiadomość z adaptera %u s temu.	Poslední zpráva adaptéru před %u s.
+Dodaj smartfon	Přidat telefon
+Dodaj pierwszy smartfon	Přidat první telefon
+Dodawanie smartfonu	Párování telefonu
+Czas na dodawanie smartfonu minął.	Čas pro párování vypršel.
+Otwórz ustawienia Bluetooth w smartfonie.	Otevřete nastavení Bluetooth v telefonu.
+Wybierz %s z listy.	V seznamu vyberte %s.
+nazwę adaptera	název adaptéru
+Automatyczne łączenie wróci za %u s.	Automatické připojení se obnoví za %u s.
+Adapter czeka na odpowiedź smartfonu.	Adaptér čeká na odpověď telefonu.
+Smartfon próbuje się połączyć.	Telefon se snaží spojit.
+Smartfon odpowiedział przez Bluetooth.	Telefon odpověděl přes Bluetooth.
+Łączenie CarPlay przez Wi-Fi.	CarPlay se připojuje přes Wi-Fi.
+Uruchamianie CarPlay.	Spouštím CarPlay.
+Uruchamianie Android Auto.	Spouštím Android Auto.
+Trwa łączenie ze smartfonem.	Připojení k telefonu.
+Smartfon %d z %d	Telefon %d z %d
+Pierwsza próba połączenia	První pokus o připojení
+Pierwsza próba najwcześniej za	První pokus nejdříve za
+Uruchamianie CarPlay przez USB.	Spouštím CarPlay přes USB.
+CarPlay czeka na połączenie przez Wi-Fi.	CarPlay čeká na Wi-Fi.
+Próba przez Wi-Fi najwcześniej za	Pokus přes Wi-Fi nejdříve za
+Problem z połączeniem	Problém s připojením
+Kod DX-%03u	Kód DX-%03u
+W panelu wybierz ponownie Dodaj telefon.	V panelu znovu vyberte Přidat telefon.
+Jeśli problem wraca, podaj kod w zgłoszeniu.	Pokud se chyba opakuje, nahlaste tento kód.
+Adapter sprawdzi Bluetooth za	Kontrola Bluetooth za
+Adapter sprawdzi Wi-Fi za	Kontrola Wi-Fi za
+Czekam na wynik sprawdzenia.	Čekám na výsledek kontroly.
+Adapter spróbuje ponownie za	Adaptér to zkusí znovu za
+Smartfony nie odpowiedziały	Telefony neodpověděly
+Sprawdzone smartfony: %d	Zkontrolované telefony: %d
+Sprawdź Bluetooth w ustawieniach smartfona.	Zkontrolujte Bluetooth v telefonu.
+Zmiana ustawień obrazu	Použití nastavení displeje
+Przerwa w łączeniu	Přerušení připojení
+Połącz smartfon	Připojit telefon
+W ustawieniach Bluetooth wybierz swój adapter.	V nastavení Bluetooth vyberte adaptér.
+Zapisane smartfony: %d	Uložené telefony: %d
+Przygotowanie połączenia	Příprava připojení
+Stan połączenia nieznany	Neznámý stav připojení
+Adapter działa od %u s.	Adaptér je v provozu %u s.
+Nowy smartfon? W Bluetooth wybierz %s.	Nový telefon? V Bluetooth vyberte %s.
+adapter	adaptér
+Jeśli kod się zgadza, potwierdź na smartfonie.	Pokud se kód shoduje, potvrďte ho v telefonu.

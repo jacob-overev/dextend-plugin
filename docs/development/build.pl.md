@@ -171,3 +171,9 @@ się z adapterem. `service_compressed_bytes` i `service_unpacked_bytes`
 w manifeście określają koszt dodatkowego archiwum.
 
 © 2026 Overev · [overev.com](https://overev.com/)
+
+## Języki panelu i planszy
+
+Adapter przechowuje jeden język w `/etc/yamaha-sdl/ui-language`. Zakładka Język stosuje zapisany wybór w otwartym panelu, a renderer planszy odczytuje go przy następnej klatce. Inne otwarte karty przeglądarki pobierają ustawienie po odświeżeniu. Domyślnym językiem obu ekranów jest polski. Bieżący instalator zachowuje wybór przy wymianie wersji i usuwa go przy przywróceniu OEM.
+
+Słowniki panelu są w `src/web/locales/`, a pliki TSV planszy w `src/assets/locales/`. Oba zestawy trafiają do archiwum serwisowego. Zachowuj zgodność kluczy i argumentów. Gdy nowy tekst planszy wymaga dodatkowego znaku, dopisz go do atlasu renderera i uruchom `python3 tools/build-card-art.py --atlas-only /ścieżka/do/barlow src/assets` z plikami fontu Barlow Medium i SemiBold.

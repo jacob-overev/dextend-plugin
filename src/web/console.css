@@ -729,26 +729,7 @@ header > .badge {
   min-height: 44px;
 }
 
-.header-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.header-controls select {
-  width: auto;
-  min-height: 36px;
-}
-#save .save-text {
-  margin-left: 0;
-}
-@media (max-width: 450px) {
-  .header-controls .badge {
-    display: none;
-  }
-  #save {
-    min-width: 0;
-  }
-}
+
 
 .diagnostics-panel[hidden] {
   display: none;
@@ -839,4 +820,10 @@ header > .badge {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
+}
+
+#panel-language {
+  width: auto;
+  min-width: 180px;
+  max-width: 100%;
 }

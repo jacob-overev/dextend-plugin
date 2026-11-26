@@ -157,7 +157,7 @@ def verify():
             panel = [
                 (x, y)
                 for y in range(192, H)
-                for x in range(434, W)
+                for x in range(448, W)
                 if raster[y * W + x] != background[(y - 192) * W + x]
             ]
             xs, ys = zip(*panel)
@@ -176,6 +176,18 @@ def verify():
             (work / "card-state").write_bytes(broken)
             proc = subprocess.run(args, capture_output=True)
             assert proc.returncode == 0 and len(decode(proc.stdout)) == FRAME and proc.stdout != fixture
+        # A newly rendered card reads the current adapter preference on each run.
+        if (assets / "card-locales").is_dir():
+            setting = work / "ui-language"
+            env = dict(os.environ, DEXTEND_CARD_LANGUAGE=str(setting))
+            (work / "card-state").write_text(f"{start} idle NONE 0 0 0 0\n\n")
+            pictures_by_language = {}
+            for code in ("pl", "en", "de", "fr", "es", "pt-BR", "it", "cs", "unsupported"):
+                setting.write_text(code)
+                raster = subprocess.check_output(args + ["--yuv"], env=env)
+                pictures_by_language[code] = raster[W * 192 : W * 332]
+            assert pictures_by_language.pop("unsupported") == pictures_by_language["pl"]
+            assert len(set(pictures_by_language.values())) == 8
         (work / "card-state").unlink()
         for payload in (b"", top[:-1], fixture):
             (work / "card-top.bin").write_bytes(payload)
@@ -188,7 +200,11 @@ def verify():
         assert y[: W * 192] == reference[: W * 192], cases[i]
         # Lettering and countdown must survive the codec, including the fine antialiasing.
         # A one-second transition between the two independent renders may change a digit.
-        errors = [abs(a - b) for a, b in zip(y[W * 192 :], expected[W * 192 : W * H])]
+        # The independently rendered frame can cross a 500 ms activity-bar tick.
+        start, end = 340 * W, 344 * W
+        actual_text = y[W * 192 : start] + y[end:]
+        expected_text = expected[W * 192 : start] + expected[end : W * H]
+        errors = [abs(a - b) for a, b in zip(actual_text, expected_text)]
         assert sum(errors) < len(errors) * 3 and sum(e > 35 for e in errors) < 450, (
             cases[i]
         )

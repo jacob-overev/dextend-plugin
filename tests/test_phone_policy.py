@@ -86,6 +86,19 @@ class PolicyTests(unittest.TestCase):
             [self.binary], env=env, input=body, capture_output=True, check=True
         ).stdout.decode()
 
+    def test_language_is_shared_and_persisted_with_no_phone_registry(self):
+        self.env["QUERY_STRING"] = "view=language"
+        for keys in (self.root / "tmp/bluetooth").glob("*/linkkeys"):
+            keys.unlink()
+        self.assertEqual(self.get()["language"], "pl")
+        for locale in ("en", "de", "fr", "es", "pt-BR", "it", "cs", "pl"):
+            self.assertIn(f'"language":"{locale}"', self.post(locale))
+            self.assertEqual(self.get()["language"], locale)
+        self.assertIn("Status: 400", self.post("pt"))
+        self.assertIn("Status: 403", self.post("de", HTTP_X_DEXTEND_TOKEN=""))
+        self.assertEqual(self.get()["language"], "pl")
+        self.assertEqual((self.root / "etc/yamaha-sdl/ui-language").read_text(), "pl")
+
     def test_aa_video_profile_is_persisted_and_validated(self):
         self.env["QUERY_STRING"] = "view=aa-video"
         default = [624, 352, 44, 76, 32, 40]

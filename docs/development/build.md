@@ -107,3 +107,9 @@ We describe installation from the panel in [browser updates](network-updates.md)
 The TP-Link/SSH bundle is built by `src/diagnostics/build/build.sh`. The same tag includes its full source and configuration. We run the service tests with `DEXTEND_SERVICE_BUILD=/absolute/output/service python3 tests/test_service.py`. The SSH test starts ARM Dropbear under QEMU in host isolation, without connecting to the adapter. In the manifest, `service_compressed_bytes` and `service_unpacked_bytes` give the size of this additional archive.
 
 © 2026 Overev · [overev.com](https://overev.com/)
+
+## Panel and instrument display languages
+
+The adapter stores one language in `/etc/yamaha-sdl/ui-language`. The Language tab applies the saved selection to the open panel and the waiting-card renderer reads it on the next frame. Other open browser tabs pick it up on reload. With no preference, both use Polish. The current installer keeps the language during replacement and clears it during explicit OEM restoration.
+
+Edit the per-language panel dictionaries in `src/web/locales/` and the card TSV files in `src/assets/locales/`. The service archive carries both sets. Keep keys and interpolation arguments in sync. If a card message introduces a new glyph, add it to the renderer atlas inventory and rerun `python3 tools/build-card-art.py --atlas-only /path/to/barlow src/assets` using the Barlow Medium and SemiBold font files.

@@ -1,0 +1,83 @@
+Adapter nie może odczytać listy smartfonów.	El adaptador no puede leer la lista de teléfonos.
+Nie udało się włączyć dodawania smartfonu.	No se pudo iniciar el emparejamiento.
+Adapter nie może przyjąć połączenia Bluetooth.	El adaptador no acepta conexiones Bluetooth.
+Bluetooth w adapterze jest niedostępny.	Bluetooth del adaptador no disponible.
+Wi-Fi w adapterze jest niedostępne.	Wi-Fi del adaptador no disponible.
+Adapter nie rozpoczął łączenia przez Bluetooth.	No se inició la conexión Bluetooth.
+Minął czas na połączenie.	Se agotó el tiempo de conexión.
+Minął czas na połączenie ze smartfonem.	El teléfono no se conectó a tiempo.
+Smartfon zaczął się łączyć, ale minął czas próby.	El teléfono no se conectó a tiempo.
+Przerwano uruchamianie CarPlay.	Se interrumpió la configuración CarPlay.
+CarPlay nie połączył się przez Wi-Fi na czas.	Se agotó el tiempo para CarPlay por Wi-Fi.
+Przerwano łączenie CarPlay przez Bluetooth.	Conexión Bluetooth de CarPlay interrumpida.
+Adapter przestał łączyć się ze smartfonem.	El adaptador dejó de conectarse al teléfono.
+Adapter nie dokończył łączenia ze smartfonem.	El adaptador no terminó de conectarse.
+Nie udało się uruchomić CarPlay przez USB.	No podía empezar CarPlay por USB.
+Nie udało się wyświetlić obrazu ze smartfona.	No podía mostrar el vídeo del teléfono.
+Obraz ze smartfona przestał docierać.	El teléfono dejó de enviar vídeo.
+Adapter nie obsługuje tego formatu obrazu.	El adaptador no admite este formato de vídeo.
+Brak odpowiedzi z ekranu motocykla.	La pantalla de motos no respondió.
+Ekran motocykla nie odpowiedział na czas.	La pantalla de motos no respondió a tiempo.
+Nie udało się połączyć z ekranem motocykla.	No podía conectarse a la pantalla de la moto.
+Adapter nie odczytał danych z motocykla.	No podía leer datos de la moto.
+Błąd połączenia z ekranem motocykla.	Error de conexión de pantalla de moto.
+Nie udało się połączyć. Przyczyna jest nieznana.	La conexión falló por una razón desconocida.
+Wersja sprzętu	Versión de hardware
+Program adaptera	Firmware del adaptador
+SDL / ekran	SDL / pantalla
+Strona WWW	Sitio web
+Smartfon	Smartphone
+Następna próba najwcześniej za	Próximo intento dentro de al menos
+Czekam na następną próbę.	Esperando el próximo intento.
+Na tę próbę zostało	Tiempo restante:
+Czekam na wynik próby.	Esperando el resultado.
+Smartfon przez USB	Teléfono vía USB
+Android Auto wstrzymane	Android Auto pausado
+Wróć do Android Auto na ekranie motocykla.	Volver a Android Auto en la moto.
+Czekam na obraz z Android Auto.	Esperando un video de Android Auto.
+Czekam na obraz ze smartfona.	Esperando un video desde el teléfono.
+Brak nowych informacji	Sin información reciente
+Ostatnia wiadomość z adaptera %u s temu.	Último mensaje del adaptador hace %u s.
+Dodaj smartfon	Añadir un smartphone
+Dodaj pierwszy smartfon	Añade tu primer smartphone
+Dodawanie smartfonu	Emparejando el teléfono
+Czas na dodawanie smartfonu minął.	Se agotó el tiempo de emparejamiento.
+Otwórz ustawienia Bluetooth w smartfonie.	Abre los ajustes de Bluetooth del teléfono.
+Wybierz %s z listy.	Selecciona %s en la lista.
+nazwę adaptera	el nombre del adaptador
+Automatyczne łączenie wróci za %u s.	La conexión automática vuelve en %u s.
+Adapter czeka na odpowiedź smartfonu.	Esperando que el teléfono responda.
+Smartfon próbuje się połączyć.	El teléfono está tratando de conectarse.
+Smartfon odpowiedział przez Bluetooth.	El teléfono respondió vía Bluetooth.
+Łączenie CarPlay przez Wi-Fi.	Conexión CarPlay sobre Wi-Fi.
+Uruchamianie CarPlay.	Inicio CarPlay.
+Uruchamianie Android Auto.	Inicio Android Auto.
+Trwa łączenie ze smartfonem.	Conectarse al teléfono.
+Smartfon %d z %d	Teléfono %d de %d
+Pierwsza próba połączenia	Primer intento de conexión
+Pierwsza próba najwcześniej za	Primer intento dentro de al menos
+Uruchamianie CarPlay przez USB.	Comenzando CarPlay sobre USB.
+CarPlay czeka na połączenie przez Wi-Fi.	CarPlay está esperando Wi-Fi.
+Próba przez Wi-Fi najwcześniej za	Intento por Wi-Fi dentro de al menos
+Problem z połączeniem	Problema de conexión
+Kod DX-%03u	Código DX-%03u
+W panelu wybierz ponownie Dodaj telefon.	En el panel, vuelve a elegir Añadir teléfono.
+Jeśli problem wraca, podaj kod w zgłoszeniu.	Si el problema regresa, reporte este código.
+Adapter sprawdzi Bluetooth za	Comprobación de Bluetooth en
+Adapter sprawdzi Wi-Fi za	Comprobación de Wi-Fi en
+Czekam na wynik sprawdzenia.	Esperando el resultado del cheque.
+Adapter spróbuje ponownie za	Nuevo intento en
+Smartfony nie odpowiedziały	No hay teléfonos respondido
+Sprawdzone smartfony: %d	Teléfonos comprobados: %d
+Sprawdź Bluetooth w ustawieniach smartfona.	Revisa el Bluetooth del teléfono.
+Zmiana ustawień obrazu	Aplicando ajustes de pantalla
+Przerwa w łączeniu	Conexión interrumpida
+Połącz smartfon	Conectar un smartphone
+W ustawieniach Bluetooth wybierz swój adapter.	Elige tu adaptador en los ajustes Bluetooth.
+Zapisane smartfony: %d	Teléfonos guardados: %d
+Przygotowanie połączenia	Preparación para conectarse
+Stan połączenia nieznany	Estado de conexión desconocido
+Adapter działa od %u s.	Adaptador activo desde hace %u s.
+Nowy smartfon? W Bluetooth wybierz %s.	¿Teléfono nuevo? En Bluetooth, elige %s.
+adapter	el adaptador
+Jeśli kod się zgadza, potwierdź na smartfonie.	Si el código coincide, confirma en el teléfono.

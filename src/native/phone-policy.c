@@ -22,6 +22,7 @@
 #define JSMN_PARENT_LINKS
 #include "third-party/jsmn/jsmn.h"
 #include "aa-geometry.h"
+#include "ui-language.h"
 #define MAX_PHONES 32
 struct phone {
     char id[18], name[256], service[8];
@@ -547,6 +548,32 @@ static int host_ok(const char *host)
     return sscanf(name, "%u.%u.%u.%u%c", &a, &b, &c, &d, &extra) == 4 && a < 256 && b < 256 &&
            c < 256 && d < 256;
 }
+static int save_language(const char *file, const char *code)
+{
+    char tmp[550];
+    snprintf(tmp, sizeof tmp, "%s.XXXXXX", file);
+    int fd = mkstemp(tmp);
+    if (fd < 0)
+        return -1;
+    size_t len = strlen(code);
+    int result = write(fd, code, len) != (ssize_t)len || fsync(fd);
+    if (close(fd))
+        result = -1;
+    if (!result)
+        result = rename(tmp, file);
+    if (result) {
+        unlink(tmp);
+        return -1;
+    }
+    *strrchr(tmp, '/') = 0;
+    fd = open(tmp, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
+        return -1;
+    result = fsync(fd);
+    close(fd);
+    return result;
+}
+
 int main(int argc, char **argv)
 {
 #ifdef DEXTEND_PHONE_TEST
@@ -557,7 +584,8 @@ int main(int argc, char **argv)
     const char *query = getenv("QUERY_STRING");
     int video = argc == 1 && query && !strcmp(query, "view=aa-video");
     int registry_ready = 0;
-    if (!video) {
+    int language = argc == 1 && query && !strcmp(query, "view=language");
+    if (!video && !language) {
         registry_ready = discover() == 0;
         load();
         sort();
@@ -600,6 +628,8 @@ int main(int argc, char **argv)
         return fail(503, "Panel nie jest jeszcze gotowy.");
     char video_path[512];
     path(video_path, sizeof(video_path), AA_SETTINGS);
+    char language_path[512];
+    path(language_path, sizeof language_path, UI_LANGUAGE_FILE);
     struct aa_profile profile;
     if (method && !strcmp(method, "POST")) {
         const char *sent = getenv("HTTP_X_DEXTEND_TOKEN"), *origin = getenv("HTTP_ORIGIN"),
@@ -620,12 +650,23 @@ int main(int argc, char **argv)
         data[n] = 0;
         if (video && (memchr(data, 0, n) || aa_parse_profile(data, &profile)))
             return fail(400, "Nieprawidłowe ustawienia.");
+        const char *code = NULL;
+        if (language) {
+            if (n >= 4 && n <= UI_LANGUAGE_MAX + 2 && data[0] == '"' &&
+                data[n - 1] == '"' && !memchr(data, 0, n)) {
+                data[n - 1] = 0;
+                code = ui_language_code(data + 1);
+            }
+            if (!code)
+                return fail(400, "Nieprawidłowe ustawienia.");
+        }
+        int phones_view = !video && !language;
         char forget_id[18];
-        int forgetting = !video && !parse_forget(data, n, forget_id);
-        int pairing = !video && pair_action(data, n);
-        if (!video && !pairing && !registry_ready)
+        int forgetting = phones_view && !parse_forget(data, n, forget_id);
+        int pairing = phones_view && pair_action(data, n);
+        if (phones_view && !pairing && !registry_ready)
             return fail(503, "Rejestr parowań Bluetooth jest niedostępny.");
-        if (!video && !forgetting && !pairing && parse(data, n, 1))
+        if (phones_view && !forgetting && !pairing && parse(data, n, 1))
             return fail(400, "Nieprawidłowa kolejność telefonów.");
         /* Serialize persistent writes with installation and OEM restoration. */
         char installer_lock[512];
@@ -634,7 +675,8 @@ int main(int argc, char **argv)
             return fail(409, "Trwa operacja na oprogramowaniu adaptera.");
         if (video && !profile.dpi)
             profile.dpi = aa_load_profile(video_path).dpi;
-        int result = video        ? aa_write_profile(video_path, &profile, 1)
+        int result = language     ? save_language(language_path, code)
+                     : video      ? aa_write_profile(video_path, &profile, 1)
                      : pairing    ? request_pairing()
                      : forgetting ? forget_phone(forget_id)
                                   : save();
@@ -683,7 +725,9 @@ int main(int argc, char **argv)
         if (result)
             return fail(500, "Nie udało się zapisać ustawień. Odśwież panel.");
         headers(200);
-        if (video)
+        if (language)
+            printf("{\"language\":\"%s\"}\n", code);
+        else if (video)
             printf("{\"saved\":true,\"reloadRequested\":%s}\n",
                    reload_requested ? "true" : "false");
         else
@@ -693,6 +737,10 @@ int main(int argc, char **argv)
     if (!method || strcmp(method, "GET"))
         return fail(405, "Niedozwolona metoda.");
     headers(200);
+    if (language) {
+        printf("{\"token\":\"%s\",\"language\":\"%s\"}\n", token, ui_language_read(language_path));
+        return 0;
+    }
     if (video) {
         profile = aa_load_profile(video_path);
         printf("{\"token\":\"%s\",\"geometry\":", token);

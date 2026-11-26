@@ -49,7 +49,7 @@ def package(userspace, module, waiting, output, version=None):
     members = {p.name: regular(p) for p in sorted((ROOT / "src/runtime").glob("*.sh"))}
     members.update({"restore/" + name: data for name, data in restore_inputs(version).items()})
     for p in sorted((ROOT / "src/web").rglob("*")):
-        if p.is_file():
+        if p.is_file() and "locales" not in p.relative_to(ROOT / "src/web").parts:
             members["web/" + p.relative_to(ROOT / "src/web").as_posix()] = regular(p)
     for name in BINS:
         members[name] = regular(userspace / name)

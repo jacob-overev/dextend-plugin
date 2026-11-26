@@ -7,6 +7,7 @@
 import argparse
 import hashlib
 import io
+import json
 import lzma
 from pathlib import Path
 import re
@@ -24,6 +25,9 @@ BINS = (
     "dropbearmulti",
 )
 CARD_FILES = {"card-paint", "card.yuv", "card.font"}
+LOCALES = ("pl", "en", "de", "fr", "es", "pt-BR", "it", "cs")
+CARD_LOCALES = {f"card-locales/{code}.tsv" for code in LOCALES}
+WEB_LOCALES = {f"web/locales/{code}.json" for code in LOCALES}
 REQUIRED = set(BINS) | {
     "debug-api",
     "authorized_keys",
@@ -72,6 +76,38 @@ def render_panel_version(html, version):
     )
 
 
+def validate_catalogs(files):
+    card_reference = None
+    web_reference = None
+    formats = re.compile(r"%0?\d*[uds]")
+    args = re.compile(r"{\w+}")
+    for code in LOCALES:
+        card = files[f"card-locales/{code}.tsv"].decode("utf-8")
+        entries = [line.split("\t") for line in card.splitlines()]
+        if not card.endswith("\n") or len(entries) > 96 or any(
+            len(row) != 2 or not all(row) or len("\t".join(row).encode()) > 510
+            for row in entries
+        ):
+            raise ValueError(f"Malformed card catalog: {code}")
+        keys = [row[0] for row in entries]
+        if card_reference is None:
+            card_reference = keys
+        if not keys or len(set(keys)) != len(keys) or keys != card_reference:
+            raise ValueError(f"Card catalog key mismatch: {code}")
+        for key, text in entries:
+            # printf placeholders must keep their type, count and order.
+            if formats.findall(key) != formats.findall(text) or "%" in formats.sub("", text):
+                raise ValueError(f"Invalid card format: {code}: {key}")
+        web = json.loads(files[f"web/locales/{code}.json"])
+        if web_reference is None:
+            web_reference = set(web)
+        if set(web) != web_reference:
+            raise ValueError(f"Web catalog key mismatch: {code}")
+        for key, text in web.items():
+            if not isinstance(text, str) or not text or sorted(args.findall(key)) != sorted(args.findall(text)):
+                raise ValueError(f"Invalid web translation: {code}: {key}")
+
+
 def verify_service(payload, version=None):
     dec = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE, memlimit=8 * 1024 * 1024)
     raw = dec.decompress(payload, max_length=LIMIT + 1)
@@ -90,11 +126,15 @@ def verify_service(payload, version=None):
                 raise ValueError("Unsafe service member")
             files[entry.name] = t.extractfile(entry).read()
     if not REQUIRED <= files.keys() or any(
-        n not in REQUIRED | CARD_FILES | {"phone-policy", "recovery.sh"}
+        n not in REQUIRED | CARD_FILES | CARD_LOCALES | {"phone-policy", "recovery.sh"}
         and not n.startswith(("licenses/", "web/", "restore/"))
         for n in files
     ):
         raise ValueError("Service inventory mismatch")
+    if files.keys() & (CARD_LOCALES | WEB_LOCALES):
+        if not (CARD_LOCALES | WEB_LOCALES) <= files.keys():
+            raise ValueError("Incomplete language catalogs")
+        validate_catalogs(files)
     checks = "".join(
         f"{sha(v)}  {n}\n" for n, v in sorted(files.items()) if n != "SHA256SUMS"
     ).encode()
@@ -122,7 +162,8 @@ def verify_service(payload, version=None):
         if (
             not CARD_FILES <= files.keys()
             or len(files["card.yuv"]) != 640 * 168 * 3 // 2
-            or len(files["card.font"]) != 3 * 115 * 513
+            or len(files["card.font"]) % (3 * 513)
+            or not 115 <= len(files["card.font"]) // (3 * 513) <= 255
         ):
             raise ValueError("Incomplete card renderer")
         data = files["card-paint"]
@@ -173,6 +214,20 @@ def package(dependencies, api, output, userspace):
     files["card-paint"] = (userspace / "card-paint").read_bytes()
     for asset in ("card.yuv", "card.font"):
         files[asset] = (ROOT / "src/assets" / asset).read_bytes()
+    for code in LOCALES:
+        files[f"card-locales/{code}.tsv"] = (
+            ROOT / "src/assets/locales" / f"{code}.tsv"
+        ).read_bytes()
+    renderer = (ROOT / "src/native/card-paint.c").read_text()
+    extra = re.search(r'static const char \*extra = "([^"]+)";', renderer)[1]
+    glyphs = set(extra) | set(map(chr, range(32, 127)))
+    if len(files["card.font"]) != 3 * len(glyphs) * 513:
+        raise ValueError("Regenerate card.font for the renderer glyph set")
+    for name in sorted(CARD_LOCALES):
+        for row in files[name].decode("utf-8").splitlines():
+            _, text = row.split("\t")
+            if set(text) - glyphs:
+                raise ValueError(f"Missing card glyphs: {name}: {sorted(set(text) - glyphs)}")
     files["debug-api"] = api.read_bytes()
     files["service-key"] = (userspace / "service-key").read_bytes()
     files["phone-policy"] = (userspace / "phone-policy").read_bytes()
