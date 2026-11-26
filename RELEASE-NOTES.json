@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Adapter może sam przywrócić Bluetooth, gdy po nieudanej próbie połączenia radio utknie podczas zestawiania łącza. Zapisane parowania są zachowane."
+    "Plansza połączenia ze smartfonem ma większe komunikaty i animowany pasek u dołu, po lewej stronie kolumny z kodem QR."
   ],
   "en": [
-    "The adapter can recover Bluetooth when the radio gets stuck establishing a link after a failed connection attempt. Saved pairings are preserved."
+    "The smartphone connection screen has larger status messages and an animated bar along the bottom, to the left of the QR panel."
   ]
 }

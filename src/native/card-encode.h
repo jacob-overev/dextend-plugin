@@ -109,6 +109,11 @@ static unsigned sample(int plane, int x, int y)
 /* Keep strongly colored photograph details in native I_PCM samples. */
 static int preserve_chroma(int x, int y)
 {
+    if (y == 336 && x < 432) {
+        for (int i = 0; i < 8; i++)
+            if (sample(2, x / 2 + i, 170) == 203)
+                return 1;
+    }
     return abs((int)sample(2, x / 2 + 4, y / 2 + 4) - 128) > 14;
 }
 static unsigned char decoded[176][W], counts[44][W / 4];

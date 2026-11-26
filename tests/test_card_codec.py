@@ -148,9 +148,10 @@ def verify():
         (work / "card-revision").write_text("YMA0-WN16-0003-PREPRODUCTION-LONG")
         expanded = subprocess.check_output(args + ["--yuv"])
         delta = [i for i, (a, b) in enumerate(zip(plain, expanded)) if a != b]
-        panel_delta = [i for i in delta if i % W >= 474]
+        panel_delta = [i for i in delta if i < W * H and i % W >= 474]
         assert panel_delta and all(i % W < 624 and 207 <= i // W < 222 for i in panel_delta)
-        assert all(i % W >= 474 or (i % W < 434 and 296 <= i // W <= 309) for i in delta)
+        assert all(i % W >= 474 or (16 <= i % W < 432 and 340 <= i // W < 344)
+                   for i in delta if i < W * H)
         background = (assets / "card.yuv").read_bytes()
         for raster in (plain, expanded):
             panel = [

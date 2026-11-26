@@ -7,9 +7,9 @@
 struct card_worker {
     pid_t pid;
     FILE *result;
-    uint64_t started, next;
+    uint64_t started, next, pair_hold_until;
     size_t size;
-    int published;
+    int published, animated;
     char key[480];
     unsigned char frame[CARD_LIMIT];
 };
@@ -25,7 +25,9 @@ static void card_cancel(void)
     card.result = NULL;
     card.size = 0;
     card.next = 0;
+    card.pair_hold_until = 0;
     card.published = 0;
+    card.animated = 0;
 }
 
 static void card_reap(void)
@@ -108,7 +110,7 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
             return;
         if (rc == card.pid)
             card.pid = 0;
-        if (rc <= 0 || !WIFEXITED(status) || WEXITSTATUS(status)) {
+        if (rc <= 0 || !WIFEXITED(status) || (WEXITSTATUS(status) && WEXITSTATUS(status) != CARD_ANIMATED)) {
             card_cancel();
             card.next = now + 1000;
             return;
@@ -119,6 +121,9 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
             if (!ferror(card.result) && fgetc(card.result) == EOF &&
                 card_matches(base, bn, card.frame, length)) {
                 card.size = length;
+                card.animated = WEXITSTATUS(status) == CARD_ANIMATED;
+                if (card.animated && card.next > card.started + 60)
+                    card.next = card.started + 60;
                 if (!card.published)
                     projection_event("WAITING_DYNAMIC_READY");
                 card.published = 1;
@@ -133,7 +138,7 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
         if (now < card.next)
             return;
     }
-    card.next = now + interval;
+    card.next = now + (card.animated ? 60 : interval);
     if (!card_key(dir, focus, key, sizeof key)) {
         card.size = 0;
         return;
@@ -178,7 +183,7 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
                 _exit(2);
         } else if (unsetenv("DEXTEND_PAIR_DIGITS"))
             _exit(2);
-        execl(program, "card-paint", assets, dir, focus, (char *)NULL);
+        execl(program, "card-paint", assets, dir, focus, "--worker", (char *)NULL);
         _exit(2);
     }
     if (child < 0) {

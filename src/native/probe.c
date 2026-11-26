@@ -2744,11 +2744,11 @@ static void connection_tick(void)
         }
     }
     maybe_start_video();
-    const unsigned waiting_interval = waiting_clip ? 100 :
+    const unsigned waiting_interval = card_assets && card.animated ? 60 : waiting_clip ? 100 :
         smooth_transitions && (!waiting_started || now - waiting_started < 2000) ? 200 : 1000;
     const int dynamic_allowed = card_assets && waiting_frame && video_source != 2 &&
         desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending;
-    if (dynamic_allowed && !video_guard_blocked)
+    if (dynamic_allowed && !video_guard_blocked && now >= card.pair_hold_until)
         card_tick(now, card_assets, runtime_dir ? runtime_dir : "/tmp/yamaha-sdl",
                   aa_video_focus == 1 ? "background" : aa_video_focus == 2 ? "resume" : carplay_ready ? "image" : "waiting",
                   waiting_frame, waiting_size, waiting_interval);
@@ -2764,7 +2764,7 @@ static void connection_tick(void)
             event("STAGE", "CARPLAY_STARTUP_REFRESH reason=first_live_idr");
         }
         if ((!carplay_ready || (smooth_transitions && video_source == 1)) && !live_synced &&
-            profile_matches_source(0) && (card_assets ? dynamic_allowed && card.size : waiting_frame != NULL) && (!waiting_last || now - waiting_last >= waiting_interval)) {
+            profile_matches_source(0) && (card_assets ? dynamic_allowed && now >= card.pair_hold_until && card.size : waiting_frame != NULL) && (!waiting_last || now - waiting_last >= waiting_interval)) {
             const unsigned char *picture = card_assets ? card.frame : waiting_frame;
             size_t picture_size = card_assets ? card.size : waiting_size;
             if (waiting_clip) {
@@ -2781,6 +2781,10 @@ static void connection_tick(void)
                 if (waiting_clip)
                     waiting_pos += 4 + picture_size;
                 if (!waiting_last) {
+                    /* Keep the first confirmation readable while the pairing handshake settles.
+                     * A new pairing event cancels this hold immediately. */
+                    if (card_assets && *pairing_display.digits)
+                        card.pair_hold_until = now + 1000;
                     projection_event("WAITING_CARD_QUEUED");
                     event("STAGE", "WAITING_FOR_CARPLAY_FRAME");
                 }

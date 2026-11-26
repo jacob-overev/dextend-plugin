@@ -14,7 +14,7 @@ from test_recovery import Rig, frame
 
 def comparison_row(stream):
     y = decode(stream)
-    return b"".join(y[row * 640 + 16:row * 640 + 250] for row in range(271, 295))
+    return b"".join(y[row * 640 + 16:row * 640 + 250] for row in range(241, 273))
 
 
 def session(root, version):

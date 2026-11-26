@@ -41,12 +41,14 @@ def receive(rig, version):
 
 
 def assert_dx101_picture(actual, expected):
-    # The ring after the second line advances on the dongle clock.
-    # Both title and error text decode identically above its first macroblock row.
+    # The animated segment changes the last macroblock rows and their deblocking boundary.
     from test_card_codec import decode, FRAME, W
     a, b = decode(actual), decode(expected)
-    assert len(a) == len(b) == FRAME and a[:288 * W] == b[:288 * W]
-    assert sum(abs(x - y) > 12 for x, y in zip(a, b)) < 250
+    assert len(a) == len(b) == FRAME and a[:192 * W] == b[:192 * W]
+    # SDL negotiation updates the right metadata column after the reference render.
+    for y in range(192, 332):
+        start = y * W
+        assert a[start:start + 448] == b[start:start + 448]
 
 
 def run(pair):

@@ -72,6 +72,9 @@ for size, weight in [(24, "SemiBold"), (16, "Medium"), (12, "SemiBold")]:
         ImageDraw.Draw(glyph).text((0, 0), ch, font=font, fill=255)
         atlas.append(max(1, round(font.getlength(ch))))
         # Two 4-bit coverage samples per byte.
-        pix = glyph.tobytes()
+        scale = {24: 1.17, 16: 1.25, 12: 1}[size]
+        atlas[-1] = round(atlas[-1] * scale)
+        glyph = glyph.point(lambda value: (value >> 4) * 17)
+        pix = glyph.resize((round(32 * scale),) * 2, Image.Resampling.LANCZOS).crop((0, 0, 32, 32)).tobytes()
         atlas.extend((a & 240) | (b >> 4) for a, b in zip(pix[::2], pix[1::2]))
 (out / "card.font").write_bytes(atlas)

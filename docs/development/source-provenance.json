@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "c08c9b2b7b48823f6f670fb46828f04efcf511e04e15cb2e022cbb8c7b4d05e8"
+      "current_sha256": "9ce8a0dfcdc9a7166ad5982791ef724491d6ea1b51c77360573baa3e5b7b97eb"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -99,13 +99,13 @@
       "path": "src/assets/waiting.png",
       "origin": "Approved layout based on dongle-sdl/assets/waiting-screen.jpg at 5cfcab1",
       "import_sha256": "a5a318df90f02ed51f1841869dd840e723341322d8560dd88e74635cbc61f67d",
-      "current_sha256": "fa08c0aa375c2861e6f7db54522d3bf439e6f2245958744d2d6520a8c124afe7"
+      "current_sha256": "9689e4fdf7c88e92da485c2aff1d87c6ceaa3f76cd38fc1ad64acea057d28120"
     },
     {
       "path": "tools/build-waiting.py",
       "origin": "dongle-sdl/commercial/build-distribution-waiting.py",
       "import_sha256": "16ddbe19f9418c5f8b6601fab4dca0fefd629ee9e20bf15a4ba0bcab433e5ef4",
-      "current_sha256": "606b642825c2ff17fd4d27ad2d44ee107506e2f41570be564764e93d0f2921df"
+      "current_sha256": "c51e54228785f166b8cb8abeda8e27f5960b877f5f6ea05612cf1e53f42c4b29"
     },
     {
       "path": "licenses/Lato-OFL-1.1.txt",
@@ -213,7 +213,7 @@
       "path": "src/assets/waiting.h264",
       "origin": "0.33-alpha Yamaha-verified waiting-2025.10.15.1127.h264",
       "import_sha256": "2a8229a19e2b5d5357575fe5d0519fe5bf3f9666d7a42016900c23d1ddf3eebd",
-      "current_sha256": "8cfcef72d744ec49d94c4de744e42e4163712fd216ac2c062516b3c15c4da616"
+      "current_sha256": "44495cda3e402cb40037e34bd07bb3a78f590cc9760caf9917c9ebb0bc18bbb4"
     }
   ]
 }
