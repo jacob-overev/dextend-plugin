@@ -1,13 +1,13 @@
-# Dynamiczna plansza Yamahy w 1.20-beta
+# Dynamiczna plansza Yamahy w 1.21-beta
 
 Licznik motocykla otrzymuje pełną klatkę H.264 przez usługę wideo SDL. W górnym pasie znajduje się nagłówek „Połączenie ze smartfonem”, logo i kod QR. Dongiel rysuje tytuł stanu, instrukcje, czas i dane adaptera w dolnym pasie przed każdą wysyłką. Paczka przechowuje 16 782 B górnej części obrazu w pliku `card-top.bin`. [Zasób obrazu i parametry kompilacji](build.pl.md)
 
 ## Od decyzji nadzorcy do obrazu
 
 1. Nadzorca telefonu zapisuje w RAM jeden rekord `card-state` przez zmianę nazwy pliku. Nazwa, profil, pozycja w kolejce, przyczyna oraz termin pochodzą z tej samej decyzji. Limit liczony jest względem czasu od uruchomienia systemu. Odbiornik przewodowy i bezprzewodowy zgłaszają własne terminy. Po ustabilizowaniu projekcji nadzorca kończy aktualizowanie planszy.
-2. Po otwarciu usługi planszy osobny proces o niższym priorytecie składa dolny pas 640 × 168 z pojedynczego tła I420 i glifów Barlow. Czerwony odcinek przesuwa się po szarym pasku (x = 16–431, y = 340–343) co sekundę o 10% drogi, po 10 krokach zmieniając kierunek. Renderer mieści najwyżej jedną pracę w toku. Mostek może przez ten czas obsługiwać USB, HMI i telefon.
+2. Po otwarciu usługi planszy osobny proces o niższym priorytecie składa dolny pas 640 × 168 z pojedynczego tła I420 i glifów Barlow. Czerwony odcinek przesuwa się po szarym pasku (x = 16–431, y = 340–343) co pół sekundy o 10% drogi, po 10 krokach zmieniając kierunek. Renderer mieści najwyżej jedną pracę w toku. Mostek może przez ten czas obsługiwać USB, HMI i telefon.
 3. Koder kopiuje z zasobu górnej części AUD, SPS, PPS, SEI i dwa pierwsze wycinki IDR. Oblicza dwa dolne wycinki przy użyciu predykcji wewnątrzklatkowej, transformacji 4 × 4 i CAVLC. Detale zdjęcia o wysokim nasyceniu zachowują próbki I_PCM. Każda klatka jest niezależna, 640 × 360, 4:2:0, Constrained Baseline, poziom 2.2. Cztery wycinki zaczynają się od makrobloków 0, 240, 480 i 680. Górne 192 wiersze są identyczne po zdekodowaniu.
-4. Tylko mostek pisze do SDL. Odbiera kompletny wynik, sprawdza parametry, strukturę wycinków, limit 40 000 B oraz aktualność decyzji. Po zakolejkowaniu mostek zużywa wynik. Każda następna wysyłka wymaga kolejnego pełnego renderowania. Podczas animacji odstęp docelowy wynosi 1000 ms. Przy komunikatach bez animacji w krótkim oknie startowym mostek może zlecać render co 200 ms, później co sekundę. Usługa wideo przyjmuje kompletny obraz, również gdy zmieniła się tylko jedna cyfra. Aktywna projekcja anuluje renderowanie.
+4. Tylko mostek pisze do SDL. Odbiera kompletny wynik, sprawdza parametry, strukturę wycinków, limit 40 000 B oraz aktualność decyzji. Po zakolejkowaniu mostek zużywa wynik. Każda następna wysyłka wymaga kolejnego pełnego renderowania. Podczas animacji odstęp docelowy wynosi 500 ms. Usługa wideo przyjmuje kompletny obraz, również gdy zmieniła się tylko jedna cyfra. Aktywna projekcja anuluje renderowanie.
 
 Renderer uruchamiany jest w normalnym trybie automatycznego wyboru CarPlay i Android Auto. Archiwum usługi jest rozpakowywane do RAM również bez zewnętrznego adaptera Wi-Fi. Pakiet zawiera gotowy font i pas tła. Do ich odtworzenia służy `tools/build-card-art.py KATALOG_FONTÓW KATALOG_WYNIKU` oraz Barlow Medium i SemiBold. SHA-256 wejściowych TTF wynosi odpowiednio `f8906f762cb73dca441da034bc363b2d8e2e68bc10d5c05e58717646c20cc4b4` i `86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5`. Wersja ARM nie potrzebuje FFmpeg ani x264.
 
@@ -24,7 +24,7 @@ Renderer uruchamiany jest w normalnym trybie automatycznego wyboru CarPlay i And
 | Oczekiwanie na obraz i Android Auto w tle | Po rozpoczęciu projekcji mapa zastępuje planszę. Po oddaniu ekranu przez Android Auto plansza może podpowiedzieć powrót do aplikacji. Po wznowieniu pojawia się informacja o oczekiwaniu na obraz. Widoczność zależy od dostępności toru wideo motocykla. |
 | Utrata komunikacji z motocyklem | Błąd zapisuje się w diagnostyce. Wyświetlenie kolejnego komunikatu wymaga odzyskania obrazu. Podczas fizycznego restartu adapter przestaje nadawać. |
 
-Podczas odliczania pasek znika. Nazwy użytkownika, kody DX i identyfikatory wersji mają własne pola.
+Pasek pozostaje widoczny we wszystkich stanach planszy, również podczas odliczania pełnych sekund. Nazwy użytkownika, kody DX i identyfikatory wersji mają własne pola.
 
 Pod kodem QR, od jego lewej krawędzi (x = 474), zaczynają się pola: „Wersja sprzętu”, „Program adaptera”, „Dextend”, „SDL / ekran” i „Strona WWW”. Każda etykieta ma osobny wiersz, a wartość pojawia się bezpośrednio pod nią. Wartości szersze niż 150 px mają skróconą końcówkę z wielokropkiem. Brakujący identyfikator ma wartość „-”. W klatce 640 × 360 matryca QR zajmuje 150 × 150 px. Od góry i od prawej dzieli ją od krawędzi obrazu 16 px. Taki sam odstęp pozostaje pod ostatnim wierszem z adresem strony. QR prowadzi do tej strony.
 

@@ -116,6 +116,8 @@ static int preserve_chroma(int x, int y)
     }
     return abs((int)sample(2, x / 2 + 4, y / 2 + 4) - 128) > 14;
 }
+/* Oversized cards omit the smallest AC coefficients on a retry. */
+static int compact_residuals;
 static unsigned char decoded[176][W], counts[44][W / 4];
 static int encode_mb(struct bitstream *b, int x, int y, int slice_y)
 {
@@ -167,6 +169,8 @@ static int encode_mb(struct bitstream *b, int x, int y, int slice_y)
             unsigned parity = (i & 1) + ((i >> 2) & 1);
             int coef = levels[i];
             int level = (abs(coef) * scale[parity] + (1 << 18)) >> 19;
+            if (compact_residuals && i && level == 1)
+                level = 0;
             levels[i] = coef < 0 ? -level : level;
             recon[i] = levels[i] * inverse_scale[parity];
         }

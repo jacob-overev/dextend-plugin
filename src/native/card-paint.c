@@ -100,9 +100,9 @@ static int line(int x, int y, int right, unsigned face, const char *str)
     return paint_line(x, y, right, face, str, 235, 1);
 }
 
-static void activity_bar(unsigned seconds)
+static void activity_bar(unsigned half_seconds)
 {
-    unsigned phase = seconds % 20;
+    unsigned phase = half_seconds % 20;
     unsigned step = phase <= 10 ? phase : 20 - phase;
     int left = 16 + (318 * step + 5) / 10;
     for (int y = 340; y < 344; y++) {
@@ -246,7 +246,6 @@ static int read_report(struct report *r)
 struct card_text {
     const char *title, *platform, *phase, *hint;
     char invitation[112], countdown[96], position[96];
-    int spin;
 };
 
 static void status_timer(struct card_text *s, unsigned due, unsigned now, const char *prefix,
@@ -257,7 +256,6 @@ static void status_timer(struct card_text *s, unsigned due, unsigned now, const 
         s->hint = s->countdown;
     } else {
         s->hint = elapsed;
-        s->spin = 1;
     }
 }
 
@@ -293,7 +291,6 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
             } else {
                 s->phase = "Czekam na obraz ze smartfona.";
             }
-            s->spin = 1;
         }
     } else if (!fresh && !missing) {
         s->title = "Brak nowych informacji";
@@ -306,7 +303,6 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
         if (pair && r->due && r->due <= now) {
             s->title = "Dodawanie smartfonu";
             s->hint = "Czas na dodawanie smartfonu minął.";
-            s->spin = 1;
         } else {
             char bluetooth_name[META_VALUE];
             read_metadata("card-bluetooth-name", bluetooth_name);
@@ -318,8 +314,6 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
             if (pair && r->due)
                 snprintf(s->position, sizeof s->position, "Automatyczne łączenie wróci za %u s.",
                          r->due - now);
-            else
-                s->spin = 1;
         }
     } else if (!strcmp(state, "dial") || !strcmp(state, "incoming") || !strcmp(state, "channel") ||
                !strcmp(state, "negotiate") || !strcmp(state, "wifi")) {
@@ -368,7 +362,6 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
         if (!r->due) {
             s->hint = code == 102 ? "W panelu wybierz ponownie Dodaj telefon."
                                   : "Jeśli problem wraca, podaj kod w zgłoszeniu.";
-            s->spin = 1;
         } else if (code == 104 || code == 105) {
             status_timer(s, r->due, now, code == 104 ? "Adapter sprawdzi Bluetooth za"
                                                      : "Adapter sprawdzi Wi-Fi za",
@@ -385,7 +378,6 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
             status_timer(s, r->due, now, retry, wait_retry);
         else {
             s->hint = "Sprawdź Bluetooth w ustawieniach smartfona.";
-            s->spin = 1;
         }
     } else if (!strcmp(state, "geometry") || !strcmp(state, "receiver")) {
         s->title = !strcmp(state, "geometry") ? "Zmiana ustawień obrazu" : "Przerwa w łączeniu";
@@ -394,16 +386,13 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
         s->title = !strcmp(state, "usb") ? "Smartfon przez USB" : phone;
         s->platform = platform;
         s->phase = "Czekam na obraz ze smartfona.";
-        s->spin = 1;
     } else if (!strcmp(state, "idle")) {
         s->title = "Połącz smartfon";
         s->phase = "W ustawieniach Bluetooth wybierz swój adapter.";
-        s->spin = 1;
         if (r->total > 0)
             snprintf(s->position, sizeof s->position, "Zapisane smartfony: %d", r->total);
     } else if (!strcmp(state, "start")) {
         s->title = "Przygotowanie połączenia";
-        s->spin = 1;
     } else {
         s->title = "Stan połączenia nieznany";
         snprintf(s->countdown, sizeof s->countdown, "Adapter działa od %u s.", now);
@@ -419,7 +408,7 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
     }
 }
 
-static int draw_status(const struct report *r, unsigned now, const char *focus)
+static void draw_status(const struct report *r, unsigned now, unsigned half, const char *focus)
 {
     struct card_text s;
     describe_status(&s, r, now, focus);
@@ -431,7 +420,6 @@ static int draw_status(const struct report *r, unsigned now, const char *focus)
         s.platform = "";
         s.phase = digits;
         s.hint = "Jeśli kod się zgadza, potwierdź na smartfonie.";
-        s.spin = 1;
         if (strcmp(r->state, "pair"))
             s.position[0] = 0;
     }
@@ -451,9 +439,7 @@ static int draw_status(const struct report *r, unsigned now, const char *focus)
     }
     if (*s.position)
         line(16, y, 448, 1, s.position);
-    if (s.spin)
-        activity_bar(now);
-    return s.spin;
+    activity_bar(now * 2u + half);
 }
 
 #include "card-format.h"
@@ -472,19 +458,24 @@ int main(int argc, char **argv)
         memset(&report, 0, sizeof report);
         strcpy(report.state, "missing");
     }
-    int animated = draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
+    unsigned half = ts.tv_nsec >= 500000000L;
+    draw_status(&report, (unsigned)ts.tv_sec, half, argv[3]);
     draw_metadata("/etc/software_version");
     if (argc == 5 && !strcmp(argv[4], "--yuv"))
         return fwrite(canvas, 1, sizeof canvas, stdout) == sizeof canvas ? 0 : 2;
     int result = encode_card();
+    if (result < 0) {
+        compact_residuals = 1;
+        result = encode_card();
+    }
     if (result < 0 && read_assets(argv[1])) {
         /* Abbreviate the expensive device title before sacrificing live status. */
         strcpy(report.name, "Smartfon");
-        draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
+        draw_status(&report, (unsigned)ts.tv_sec, half, argv[3]);
         draw_metadata("/etc/software_version");
         result = encode_card();
     }
     if (result != 1)
         return 2;
-    return animated && argc == 5 && !strcmp(argv[4], "--worker") ? CARD_ANIMATED : 0;
+    return argc == 5 && !strcmp(argv[4], "--worker") ? CARD_ANIMATED : 0;
 }

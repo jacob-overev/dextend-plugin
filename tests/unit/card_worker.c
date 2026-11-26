@@ -23,13 +23,13 @@ static void worker_lifecycle(const unsigned char *frame, size_t n)
     card_tick(1000, ".", ".", "waiting", frame, CARD_TOP_BYTES, 200);
     assert(card.pid > 0);
     complete(frame, 1010);
-    assert(card.animated && card.next == 2000);
+    assert(card.animated && card.next == 1500);
     assert(card.size == n && !memcmp(card.frame, frame, n));
-    card_tick(1999, ".", ".", "waiting", frame, CARD_TOP_BYTES, 1000);
+    card_tick(1499, ".", ".", "waiting", frame, CARD_TOP_BYTES, 1000);
     assert(!card.result); /* The renderer is rate-limited even on a fast host. */
-    card_tick(2000, ".", ".", "waiting", frame, CARD_TOP_BYTES, 1000);
+    card_tick(1500, ".", ".", "waiting", frame, CARD_TOP_BYTES, 1000);
     marker("card-state", "102 dial IAP2 112 2 2 0\nInny telefon\n");
-    complete(frame, 2010);
+    complete(frame, 1510);
     assert(card.size == n); /* Late result discarded, complete prior frame retained. */
     assert(!truncate("fixture.h264", 256));
     card_tick(3000, ".", ".", "waiting", frame, CARD_TOP_BYTES, 1000);
