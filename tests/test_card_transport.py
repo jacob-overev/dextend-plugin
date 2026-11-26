@@ -205,6 +205,46 @@ def run(pair):
             r.close()
 
 
+def change_language_while_visible(version):
+    from test_card_codec import decode, FRAME
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)
+        assets = Path(os.environ["CARD_TEST_ASSETS"])
+        top = upper_slices(Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes())
+        (path / "card-top.bin").write_bytes(top)
+        (path / "ccu-preparing").touch()
+        preference = path / "language"
+        rig = Rig(tmp, markers=True, DEXTEND_CARD_DIR=str(assets),
+                  DEXTEND_CARD_LANGUAGE=str(preference))
+        try:
+            rig.ccu()
+            (path / "ccu-preparing").unlink()
+            now = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+            (path / "card-state").write_text(f"{now} idle NONE 0 0 0 0\n\n")
+            rig.start(version=version, minor=0)
+            ordinal = 0
+            for code in ("pl", "cs", "pt-BR", "pl"):
+                staged = preference.with_suffix(".new")
+                staged.write_text(code)
+                staged.replace(preference)
+                heading = top if code == "pl" else (assets / "card-headings" / f"{code}.bin").read_bytes()
+                for _ in range(6):
+                    picture = receive(rig, version)
+                    ordinal += 1
+                    if version < 5:
+                        os.write(rig.master, frame(version, 0, 11, 254, 1, struct.pack(">I", ordinal)))
+                    if picture.startswith(heading):
+                        break
+                else:
+                    raise AssertionError(f"Language {code} did not appear on SDL v{version}")
+                assert len(decode(picture)) == FRAME
+            assert rig.process.poll() is None
+            print(f"SDL {version}: PL → CS → PT-BR → PL during one card session", flush=True)
+        finally:
+            rig.close()
+
+
 def reject_incomplete_first_render():
     """A bad first result must never be queued as video or disable the renderer."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -352,3 +392,5 @@ if __name__ == "__main__":
 
         list(workers.map(stall, [4, 5]))
     reject_incomplete_first_render()
+    for version in (4, 5):
+        change_language_while_visible(version)

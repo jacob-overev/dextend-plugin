@@ -3,6 +3,7 @@
 #define DEXTEND_UI_LANGUAGE_H
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -30,5 +31,15 @@ static inline const char *ui_language_read(const char *path)
         return "pl";
     const char *code = ui_language_code(value);
     return code ? code : "pl";
+}
+static inline const char *ui_language_current(void)
+{
+    const char *path = UI_LANGUAGE_FILE;
+#ifdef DEXTEND_CARD_TEST
+    const char *fixture = getenv("DEXTEND_CARD_LANGUAGE");
+    if (fixture)
+        path = fixture;
+#endif
+    return ui_language_read(path);
 }
 #endif

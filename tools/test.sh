@@ -7,7 +7,7 @@ src=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 sh "$src/tools/test-unit.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-cc -O2 -std=c11 -Wall -Wextra -Werror "$src/src/native/probe.c" -o "$tmp/bridge"
+cc -O2 -std=c11 -Wall -Wextra -Werror -DDEXTEND_CARD_TEST "$src/src/native/probe.c" -o "$tmp/bridge"
 export YAMAHA_PROBE_CMD="$tmp/bridge"
 python3 "$src/tools/build-waiting.py" "$tmp/waiting" >/dev/null
 export YAMAHA_WAITING_FRAME="$tmp/waiting/waiting.h264"
@@ -20,6 +20,7 @@ mkdir "$tmp/card"
 cc -O2 -std=c11 -Wall -Wextra -Werror -DDEXTEND_CARD_TEST "$src/src/native/card-paint.c" -o "$tmp/card/card-paint"
 cp "$src/src/assets/card.font" "$src/src/assets/card.yuv" "$tmp/card/"
 cp -R "$src/src/assets/locales" "$tmp/card/card-locales"
+cp -R "$src/src/assets/headings" "$tmp/card/card-headings"
 export CARD_TEST_ASSETS="$tmp/card"
 python3 "$src/tests/test_card_transport.py"
 cc -O2 -std=c11 -Wall -Wextra -Werror "$src/tests/fixtures/pairing_bridge.c" -o "$tmp/pairing-bridge"

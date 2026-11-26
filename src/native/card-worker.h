@@ -4,13 +4,16 @@
 #include <sys/resource.h>
 
 #include "card-format.h"
+#include "ui-language.h"
 struct card_worker {
     pid_t pid;
     FILE *result;
     uint64_t started, next, pair_hold_until;
     size_t size;
     int published, animated;
-    char key[480];
+    char key[480], language[UI_LANGUAGE_MAX + 1];
+    size_t top_size;
+    unsigned char top[CARD_TOP_BYTES];
     unsigned char frame[CARD_LIMIT];
 };
 static struct card_worker card;
@@ -28,6 +31,8 @@ static void card_cancel(void)
     card.pair_hold_until = 0;
     card.published = 0;
     card.animated = 0;
+    card.language[0] = 0;
+    card.top_size = 0;
 }
 
 static void card_reap(void)
@@ -74,7 +79,7 @@ static int card_nals(const unsigned char *p, size_t n, struct card_nal unit[8])
 static int card_matches(const unsigned char *base, size_t bn, const unsigned char *frame, size_t n)
 {
     struct card_nal units[8];
-    return base && bn == CARD_TOP_BYTES && n > bn && n <= CARD_LIMIT &&
+    return base && bn && bn <= CARD_TOP_BYTES && n > bn && n <= CARD_LIMIT &&
            !memcmp(base, frame, bn) && card_nals(frame, n, units) &&
            (size_t)(units[6].data - frame) == bn + nal_prefix(frame + bn, n - bn);
 }
@@ -102,6 +107,7 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
         return;
     if (!card.result && (now < card.next || card.pid > 0))
         return;
+    const char *language = ui_language_current();
     char key[480];
     if (card.result) {
         int status = 0;
@@ -115,11 +121,12 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
             card.next = now + 1000;
             return;
         }
-        if (card_key(dir, focus, key, sizeof key) && !strcmp(key, card.key) &&
+        if (!strcmp(card.language, language) && card_key(dir, focus, key, sizeof key) && !strcmp(key, card.key) &&
             !fseek(card.result, 0, SEEK_SET)) {
             size_t length = fread(card.frame, 1, sizeof card.frame, card.result);
             if (!ferror(card.result) && fgetc(card.result) == EOF &&
-                card_matches(base, bn, card.frame, length)) {
+                card_matches(card.top_size ? card.top : base, card.top_size ? card.top_size : bn,
+                             card.frame, length)) {
                 card.size = length;
                 card.animated = WEXITSTATUS(status) == CARD_ANIMATED;
                 if (card.animated)
@@ -149,6 +156,11 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
         card.next = now + 5000;
         return;
     }
+    if (strcmp(card.language, language)) {
+        card.top_size = card_read_top(assets, language, card.top);
+        strcpy(card.language, language);
+    }
+    const char *renderer_language = card.top_size ? language : "pl";
     FILE *result = tmpfile();
     if (!result)
         return;
@@ -182,6 +194,8 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
             if (setenv("DEXTEND_PAIR_DIGITS", pairing_display.digits, 1))
                 _exit(2);
         } else if (unsetenv("DEXTEND_PAIR_DIGITS"))
+            _exit(2);
+        if (setenv("DEXTEND_CARD_LANGUAGE_CODE", renderer_language, 1))
             _exit(2);
         execl(program, "card-paint", assets, dir, focus, "--worker", (char *)NULL);
         _exit(2);

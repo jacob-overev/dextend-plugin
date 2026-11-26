@@ -182,12 +182,21 @@ def verify():
             env = dict(os.environ, DEXTEND_CARD_LANGUAGE=str(setting))
             (work / "card-state").write_text(f"{start} idle NONE 0 0 0 0\n\n")
             pictures_by_language = {}
+            tops_by_language = {}
             for code in ("pl", "en", "de", "fr", "es", "pt-BR", "it", "cs", "unsupported"):
                 setting.write_text(code)
                 raster = subprocess.check_output(args + ["--yuv"], env=env)
                 pictures_by_language[code] = raster[W * 192 : W * 332]
+                encoded = subprocess.check_output(args, env=env)
+                heading = assets / "card-headings" / f"{code}.bin"
+                assert upper_slices(encoded) == (heading.read_bytes() if heading.is_file() else top)
+                frame = decode(encoded)
+                assert len(frame) == FRAME and len(encoded) <= 40000
+                tops_by_language[code] = frame[:W * 192]
             assert pictures_by_language.pop("unsupported") == pictures_by_language["pl"]
             assert len(set(pictures_by_language.values())) == 8
+            assert tops_by_language.pop("unsupported") == tops_by_language["pl"]
+            assert len(set(tops_by_language.values())) == 8
         (work / "card-state").unlink()
         for payload in (b"", top[:-1], fixture):
             (work / "card-top.bin").write_bytes(payload)

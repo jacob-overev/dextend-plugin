@@ -227,16 +227,22 @@ static int lower_slice(unsigned char *au, size_t *size, unsigned first, unsigned
     }
     return 1;
 }
-static int encode_card(void)
+static int encode_card(const unsigned char *top, size_t size)
 {
     static unsigned char au[AU_LIMIT];
-    FILE *f = fopen("card-top.bin", "rb");
-    if (!f)
-        return 0;
-    size_t size = fread(au, 1, CARD_TOP_BYTES, f);
-    int ok = size == CARD_TOP_BYTES && fgetc(f) == EOF && !ferror(f);
-    fclose(f);
-    if (!ok || !lower_slice(au, &size, 480, 680) || !lower_slice(au, &size, 680, 920))
+    if (size) {
+        memcpy(au, top, size);
+    } else {
+        FILE *f = fopen("card-top.bin", "rb");
+        if (!f)
+            return 0;
+        size = fread(au, 1, CARD_TOP_BYTES, f);
+        int ok = size == CARD_TOP_BYTES && fgetc(f) == EOF && !ferror(f);
+        fclose(f);
+        if (!ok)
+            return 0;
+    }
+    if (!lower_slice(au, &size, 480, 680) || !lower_slice(au, &size, 680, 920))
         return 0;
     if (size > CARD_LIMIT)
         return -1;

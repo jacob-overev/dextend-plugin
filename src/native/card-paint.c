@@ -27,9 +27,8 @@ static FILE *open_asset(const char *dir, const char *name)
 static char translations[96][512];
 static size_t translation_count;
 
-static void load_card_language(const char *dir, const char *settings)
+static void load_card_language(const char *dir, const char *code)
 {
-    const char *code = ui_language_read(settings);
     char name[32];
     snprintf(name, sizeof name, "card-locales/%s.tsv", code);
     FILE *f = open_asset(dir, name);
@@ -485,13 +484,17 @@ int main(int argc, char **argv)
     /* Called with the asset directory, runtime directory and confirmed focus. */
     if (argc < 4 || argc > 5 || chdir(argv[2]) || !read_assets(argv[1]))
         return 2;
-    const char *settings = UI_LANGUAGE_FILE;
-#ifdef DEXTEND_CARD_TEST
-    const char *fixture = getenv("DEXTEND_CARD_LANGUAGE");
-    if (fixture)
-        settings = fixture;
-#endif
-    load_card_language(argv[1], settings);
+    const char *language = ui_language_current();
+    if (argc == 5 && !strcmp(argv[4], "--worker")) {
+        const char *selected = getenv("DEXTEND_CARD_LANGUAGE_CODE");
+        if (selected && ui_language_code(selected))
+            language = selected;
+    }
+    static unsigned char top[CARD_TOP_BYTES];
+    size_t top_size = card_read_top(argv[1], language, top);
+    if (!top_size)
+        language = "pl";
+    load_card_language(argv[1], language);
     struct report report = {0};
     struct timespec ts;
     if (clock_gettime(CLOCK_BOOTTIME, &ts))
@@ -505,17 +508,17 @@ int main(int argc, char **argv)
     draw_metadata("/etc/software_version");
     if (argc == 5 && !strcmp(argv[4], "--yuv"))
         return fwrite(canvas, 1, sizeof canvas, stdout) == sizeof canvas ? 0 : 2;
-    int result = encode_card();
+    int result = encode_card(top, top_size);
     if (result < 0) {
         compact_residuals = 1;
-        result = encode_card();
+        result = encode_card(top, top_size);
     }
     if (result < 0 && read_assets(argv[1])) {
         /* Abbreviate the expensive device title before sacrificing live status. */
         report.name[0] = 0;
         draw_status(&report, (unsigned)ts.tv_sec, half, argv[3]);
         draw_metadata("/etc/software_version");
-        result = encode_card();
+        result = encode_card(top, top_size);
     }
     if (result != 1)
         return 2;

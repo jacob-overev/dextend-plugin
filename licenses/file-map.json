@@ -234,6 +234,55 @@
         "NOTICE"
       ]
     },
+    "src/assets/headings/cs.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/de.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/en.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/es.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/fr.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/it.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/pt-BR.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/assets/locales/cs.tsv": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -1157,6 +1206,13 @@
       ]
     },
     "tools/build-card-art.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tools/build-card-headings.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",

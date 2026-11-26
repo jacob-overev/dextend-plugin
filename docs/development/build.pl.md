@@ -177,3 +177,5 @@ w manifeście określają koszt dodatkowego archiwum.
 Adapter przechowuje jeden język w `/etc/yamaha-sdl/ui-language`. Zakładka Język stosuje zapisany wybór w otwartym panelu, a renderer planszy odczytuje go przy następnej klatce. Inne otwarte karty przeglądarki pobierają ustawienie po odświeżeniu. Domyślnym językiem obu ekranów jest polski. Bieżący instalator zachowuje wybór przy wymianie wersji i usuwa go przy przywróceniu OEM.
 
 Słowniki panelu są w `src/web/locales/`, a pliki TSV planszy w `src/assets/locales/`. Oba zestawy trafiają do archiwum serwisowego. Zachowuj zgodność kluczy i argumentów. Gdy nowy tekst planszy wymaga dodatkowego znaku, dopisz go do atlasu renderera i uruchom `python3 tools/build-card-art.py --atlas-only /ścieżka/do/barlow src/assets` z plikami fontu Barlow Medium i SemiBold.
+
+Duży nagłówek ma osobny zasób H.264 dla każdego języka. Po jego zmianie w katalogu planszy uruchom `python3 tools/build-card-headings.py /ścieżka/do/Barlow-SemiBold.ttf src/assets/headings`. Polski nagłówek jest w grafice referencyjnej.

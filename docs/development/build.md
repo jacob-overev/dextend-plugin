@@ -113,3 +113,5 @@ The TP-Link/SSH bundle is built by `src/diagnostics/build/build.sh`. The same ta
 The adapter stores one language in `/etc/yamaha-sdl/ui-language`. The Language tab applies the saved selection to the open panel and the waiting-card renderer reads it on the next frame. Other open browser tabs pick it up on reload. With no preference, both use Polish. The current installer keeps the language during replacement and clears it during explicit OEM restoration.
 
 Edit the per-language panel dictionaries in `src/web/locales/` and the card TSV files in `src/assets/locales/`. The service archive carries both sets. Keep keys and interpolation arguments in sync. If a card message introduces a new glyph, add it to the renderer atlas inventory and rerun `python3 tools/build-card-art.py --atlas-only /path/to/barlow src/assets` using the Barlow Medium and SemiBold font files.
+
+The large headline is pre-encoded per locale. After changing it in the card catalog, run `python3 tools/build-card-headings.py /path/to/Barlow-SemiBold.ttf src/assets/headings`. The Polish top is part of the shared reference artwork.

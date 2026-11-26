@@ -27,6 +27,7 @@ BINS = (
 CARD_FILES = {"card-paint", "card.yuv", "card.font"}
 LOCALES = ("pl", "en", "de", "fr", "es", "pt-BR", "it", "cs")
 CARD_LOCALES = {f"card-locales/{code}.tsv" for code in LOCALES}
+CARD_HEADINGS = {f"card-headings/{code}.bin" for code in LOCALES if code != "pl"}
 WEB_LOCALES = {f"web/locales/{code}.json" for code in LOCALES}
 REQUIRED = set(BINS) | {
     "debug-api",
@@ -126,15 +127,26 @@ def verify_service(payload, version=None):
                 raise ValueError("Unsafe service member")
             files[entry.name] = t.extractfile(entry).read()
     if not REQUIRED <= files.keys() or any(
-        n not in REQUIRED | CARD_FILES | CARD_LOCALES | {"phone-policy", "recovery.sh"}
+        n not in REQUIRED | CARD_FILES | CARD_LOCALES | CARD_HEADINGS | {"phone-policy", "recovery.sh"}
         and not n.startswith(("licenses/", "web/", "restore/"))
         for n in files
     ):
         raise ValueError("Service inventory mismatch")
-    if files.keys() & (CARD_LOCALES | WEB_LOCALES):
-        if not (CARD_LOCALES | WEB_LOCALES) <= files.keys():
+    if files.keys() & (CARD_LOCALES | WEB_LOCALES | CARD_HEADINGS):
+        if not (CARD_LOCALES | WEB_LOCALES | CARD_HEADINGS) <= files.keys():
             raise ValueError("Incomplete language catalogs")
         validate_catalogs(files)
+        reference = (ROOT / "src/assets/waiting.h264").read_bytes()
+        start = re.compile(rb"\x00\x00(?:\x00)?\x01")
+        cuts = list(start.finditer(reference))
+        prefix = reference[:cuts[4].start()]
+        for name in CARD_HEADINGS:
+            top = files[name]
+            nals = list(start.finditer(top))
+            if not top.startswith(prefix) or len(nals) != 6 or len(top) > cuts[6].start() or any(
+                top[nals[i].end()] != 0x65 for i in (4, 5)
+            ):
+                raise ValueError(f"Invalid card heading: {name}")
     checks = "".join(
         f"{sha(v)}  {n}\n" for n, v in sorted(files.items()) if n != "SHA256SUMS"
     ).encode()
@@ -218,6 +230,8 @@ def package(dependencies, api, output, userspace):
         files[f"card-locales/{code}.tsv"] = (
             ROOT / "src/assets/locales" / f"{code}.tsv"
         ).read_bytes()
+    for name in CARD_HEADINGS:
+        files[name] = (ROOT / "src/assets/headings" / Path(name).name).read_bytes()
     renderer = (ROOT / "src/native/card-paint.c").read_text()
     extra = re.search(r'static const char \*extra = "([^"]+)";', renderer)[1]
     glyphs = set(extra) | set(map(chr, range(32, 127)))
