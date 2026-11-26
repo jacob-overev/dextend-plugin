@@ -2744,7 +2744,7 @@ static void connection_tick(void)
         }
     }
     maybe_start_video();
-    const unsigned waiting_interval = card_assets && card.animated ? 60 : waiting_clip ? 100 :
+    const unsigned waiting_interval = card_assets && card.animated ? CARD_ACTIVITY_INTERVAL_MS : waiting_clip ? 100 :
         smooth_transitions && (!waiting_started || now - waiting_started < 2000) ? 200 : 1000;
     const int dynamic_allowed = card_assets && waiting_frame && video_source != 2 &&
         desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending;

@@ -17,12 +17,13 @@ static void worker_lifecycle(const unsigned char *frame, size_t n)
     FILE *file = fopen("fixture.h264", "wb");
     assert(file && fwrite(frame, 1, n, file) == n && !fclose(file));
     FILE *script = fopen("card-paint", "w");
-    assert(script && fputs("#!/bin/sh\nexec cat fixture.h264\n", script) >= 0 && !fclose(script));
+    assert(script && fputs("#!/bin/sh\ncat fixture.h264 || exit 2\nexit 3\n", script) >= 0 && !fclose(script));
     assert(!chmod("card-paint", 0700));
     marker("card-state", "100 dial AAP 110 1 2 0\nTelefon\n");
-    card_tick(1000, ".", ".", "waiting", frame, CARD_TOP_BYTES, 1000);
+    card_tick(1000, ".", ".", "waiting", frame, CARD_TOP_BYTES, 200);
     assert(card.pid > 0);
     complete(frame, 1010);
+    assert(card.animated && card.next == 2000);
     assert(card.size == n && !memcmp(card.frame, frame, n));
     card_tick(1999, ".", ".", "waiting", frame, CARD_TOP_BYTES, 1000);
     assert(!card.result); /* The renderer is rate-limited even on a fast host. */

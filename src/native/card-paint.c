@@ -100,12 +100,11 @@ static int line(int x, int y, int right, unsigned face, const char *str)
     return paint_line(x, y, right, face, str, 235, 1);
 }
 
-static void activity_bar(unsigned elapsed_ms)
+static void activity_bar(unsigned seconds)
 {
-    /* Eased round trip in 32 steps, 60 ms each. */
-    static const unsigned short offset[] = {0,3,12,27,47,71,98,128,159,190,220,247,271,291,306,315,318};
-    unsigned phase = elapsed_ms / 60 % 32;
-    int left = 16 + offset[phase <= 16 ? phase : 32 - phase];
+    unsigned phase = seconds % 20;
+    unsigned step = phase <= 10 ? phase : 20 - phase;
+    int left = 16 + (318 * step + 5) / 10;
     for (int y = 340; y < 344; y++) {
         memset(canvas + y * W + 16, 72, 416);
         memset(canvas + y * W + left, 117, 98);
@@ -420,7 +419,7 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
     }
 }
 
-static int draw_status(const struct report *r, unsigned now, const char *focus, unsigned elapsed_ms)
+static int draw_status(const struct report *r, unsigned now, const char *focus)
 {
     struct card_text s;
     describe_status(&s, r, now, focus);
@@ -453,7 +452,7 @@ static int draw_status(const struct report *r, unsigned now, const char *focus, 
     if (*s.position)
         line(16, y, 448, 1, s.position);
     if (s.spin)
-        activity_bar(elapsed_ms);
+        activity_bar(now);
     return s.spin;
 }
 
@@ -473,8 +472,7 @@ int main(int argc, char **argv)
         memset(&report, 0, sizeof report);
         strcpy(report.state, "missing");
     }
-    unsigned elapsed_ms = (unsigned)(ts.tv_sec % 1920) * 1000 + ts.tv_nsec / 1000000;
-    int animated = draw_status(&report, (unsigned)ts.tv_sec, argv[3], elapsed_ms);
+    int animated = draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
     draw_metadata("/etc/software_version");
     if (argc == 5 && !strcmp(argv[4], "--yuv"))
         return fwrite(canvas, 1, sizeof canvas, stdout) == sizeof canvas ? 0 : 2;
@@ -482,7 +480,7 @@ int main(int argc, char **argv)
     if (result < 0 && read_assets(argv[1])) {
         /* Abbreviate the expensive device title before sacrificing live status. */
         strcpy(report.name, "Smartfon");
-        draw_status(&report, (unsigned)ts.tv_sec, argv[3], elapsed_ms);
+        draw_status(&report, (unsigned)ts.tv_sec, argv[3]);
         draw_metadata("/etc/software_version");
         result = encode_card();
     }

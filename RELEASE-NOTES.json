@@ -1,8 +1,8 @@
 {
   "pl": [
-    "Plansza połączenia ze smartfonem ma większe komunikaty i animowany pasek u dołu, po lewej stronie kolumny z kodem QR."
+    "Na planszy oczekiwania pasek przesuwa się co sekundę o 10% drogi. Przejście w jedną stronę trwa 10 sekund."
   ],
   "en": [
-    "The smartphone connection screen has larger status messages and an animated bar along the bottom, to the left of the QR panel."
+    "On the waiting screen the activity bar moves by 10% of its travel once per second. Each direction takes 10 seconds."
   ]
 }

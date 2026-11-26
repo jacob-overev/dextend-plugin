@@ -41,10 +41,13 @@ static void save_value(const char *path, const char *bytes, size_t n)
 static void test_activity_bar(void)
 {
     fixture();
-    activity_bar(0);
-    assert(canvas[340 * W + 16] == 117 && canvas[340 * W + 431] == 72);
-    activity_bar(960);
-    assert(canvas[340 * W + 16] == 72 && canvas[340 * W + 431] == 117);
+    const int positions[] = {16,48,80,111,143,175,207,239,270,302,334};
+    for (unsigned second = 0; second <= 20; second++) {
+        int left = positions[second <= 10 ? second : 20 - second];
+        activity_bar(second);
+        for (int x = 16; x < 432; x++)
+            assert(canvas[340 * W + x] == (x >= left && x < left + 98 ? 117 : 72));
+    }
     assert(canvas[340 * W + 432] == 24 && canvas[344 * W + 431] == 24);
 }
 
@@ -229,33 +232,33 @@ int main(void)
         for (unsigned j = 0; j < sizeof deadlines / sizeof deadlines[0]; j++) {
             r.due = deadlines[j];
             fixture();
-            draw_status(&r, 100, "waiting", 100 * 1000);
+            draw_status(&r, 100, "waiting");
             memcpy(before, canvas, sizeof canvas);
             memset(canvas, 24, sizeof canvas);
-            draw_status(&r, 101, "waiting", 101 * 1000);
+            draw_status(&r, 101, "waiting");
             differences(16, 199, 448, 344);
         }
         for (unsigned now = 100; now <= 133; now++) {
             memset(canvas, 24, sizeof canvas);
             fixture();
-            draw_status(&r, now, "waiting", now * 1000);
+            draw_status(&r, now, "waiting");
             differences(16, 199, 448, 344);
         }
     }
     struct report r = {
         .beat = 100, .due = 112, .index = 1, .total = 2, .state = "dial", .profile = "AAP"};
     fixture();
-    draw_status(&r, 100, "waiting", 100 * 1000);
+    draw_status(&r, 100, "waiting");
     memcpy(before, canvas, sizeof canvas);
     memset(canvas, 24, sizeof canvas);
-    draw_status(&r, 101, "waiting", 101 * 1000);
+    draw_status(&r, 101, "waiting");
     differences(16, 199, 448, 344);
     strcpy(r.state, "empty");
     fixture();
-    draw_status(&r, 100, "waiting", 100 * 1000);
+    draw_status(&r, 100, "waiting");
     memcpy(before, canvas, sizeof canvas);
     memset(canvas, 24, sizeof canvas);
-    draw_status(&r, 101, "waiting", 101 * 1000);
+    draw_status(&r, 101, "waiting");
     differences(16, 199, 448, 344);
     /* Every fresh error without a retry deadline must still change visibly. */
     strcpy(r.state, "failure");
@@ -263,19 +266,19 @@ int main(void)
     for (unsigned i = 0; i < sizeof failures / sizeof failures[0]; i++) {
         r.code = failures[i].code;
         fixture();
-        draw_status(&r, 100, "waiting", 100 * 1000);
+        draw_status(&r, 100, "waiting");
         memcpy(before, canvas, sizeof canvas);
         memset(canvas, 24, sizeof canvas);
-        draw_status(&r, 101, "waiting", 101 * 1000);
+        draw_status(&r, 101, "waiting");
         differences(16, 199, 448, 344);
     }
     /* Staleness uses the report timestamp. Rendering time does not refresh it. */
     fixture();
-    draw_status(&r, 131, "waiting", 131 * 1000);
+    draw_status(&r, 131, "waiting");
     memcpy(before, canvas, sizeof canvas);
     memset(canvas, 24, sizeof canvas);
     strcpy(r.state, "dial");
-    draw_status(&r, 131, "waiting", 131 * 1000);
+    draw_status(&r, 131, "waiting");
     assert(!memcmp(canvas, before, sizeof canvas));
     test_activity_bar();
     test_status_messages();

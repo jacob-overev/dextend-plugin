@@ -122,8 +122,8 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
                 card_matches(base, bn, card.frame, length)) {
                 card.size = length;
                 card.animated = WEXITSTATUS(status) == CARD_ANIMATED;
-                if (card.animated && card.next > card.started + 60)
-                    card.next = card.started + 60;
+                if (card.animated)
+                    card.next = card.started + CARD_ACTIVITY_INTERVAL_MS;
                 if (!card.published)
                     projection_event("WAITING_DYNAMIC_READY");
                 card.published = 1;
@@ -138,7 +138,7 @@ static void card_tick(uint64_t now, const char *assets, const char *dir, const c
         if (now < card.next)
             return;
     }
-    card.next = now + (card.animated ? 60 : interval);
+    card.next = now + (card.animated ? CARD_ACTIVITY_INTERVAL_MS : interval);
     if (!card_key(dir, focus, key, sizeof key)) {
         card.size = 0;
         return;
