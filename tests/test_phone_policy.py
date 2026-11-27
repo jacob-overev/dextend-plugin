@@ -86,6 +86,23 @@ class PolicyTests(unittest.TestCase):
             [self.binary], env=env, input=body, capture_output=True, check=True
         ).stdout.decode()
 
+    def test_active_projection_prevents_pairing_window(self):
+        (self.root / "tmp/yamaha-sdl/phone-state").write_text("ready\n")
+        self.assertTrue(self.get()["projectionActive"])
+        self.assertIn("Status: 409", self.post({"action": "pair"}))
+        self.assertFalse((self.root / "tmp/yamaha-sdl/pairing-until").exists())
+
+    def test_joystick_round_trip_and_invalid_mapping(self):
+        self.env["QUERY_STRING"] = "view=joystick"
+        self.assertEqual(self.get()["map"], "D01234567")
+        for setting in ("C76543210", "D76543210"):
+            self.assertIn('"saved":true', self.post(setting))
+            self.assertEqual(self.get()["map"], setting)
+        for invalid in ("C00000000", "C01234566", "X01234567", "C012345678"):
+            self.assertIn("Status: 400", self.post(invalid))
+        self.assertEqual(self.get()["map"], "D76543210")
+        self.assertIn("Status: 403", self.post("C76543210", HTTP_X_DEXTEND_TOKEN=""))
+
     def test_language_is_shared_and_persisted_with_no_phone_registry(self):
         self.env["QUERY_STRING"] = "view=language"
         for keys in (self.root / "tmp/bluetooth").glob("*/linkkeys"):

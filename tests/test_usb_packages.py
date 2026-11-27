@@ -1830,6 +1830,7 @@ echo "/dev/root 13107200 0 $free 0% /"
             "etc/yamaha-sdl/phone-policy.json", b'{"schema":1,"preferred":"none","order":[]}\n'
         )
         self.write("etc/yamaha-sdl/phone-policy.lock", b"")
+        self.write("etc/yamaha-sdl/joystick-map", b"C76543210")
         self.write("etc/yamaha-sdl/aa-video.conf", b"[640,360,82,78,60,60]")
         if prefix + "release/service-runtime.tar.lzma" in members:
             from service_package import verify_service

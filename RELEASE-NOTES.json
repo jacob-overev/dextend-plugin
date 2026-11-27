@@ -1,4 +1,10 @@
 {
-  "pl": ["Gdy adapter zgłasza active=none, panel wyświetla ostrzeżenie nad zakładkami i odsyła do aktualizatora. Raport diagnostyczny zawiera informację o wyłączeniu dodatku i instrukcję reinstalacji."],
-  "en": ["When the adapter reports active=none, the panel displays a warning above the tabs and links to the updater. The diagnostic report records that the add-on is disabled and explains how to reinstall it."]
+  "pl": [
+    "Uproszczony panel z zakładkami Smartfony, Obraz AA, joystick, język, aktualizacja, diagnostyka i przywracanie. Stan dodatku jest widoczny nad zakładkami.",
+    "Własne przypisania joysticka zapisują się na adapterze. Debug pokazuje stan i akcje przy każdej sieci serwisowej USB."
+  ],
+  "en": [
+    "Streamlined tabs for smartphones, Android Auto display, joystick, language, updates, diagnostics and recovery. The add-on status appears above the tabs.",
+    "Custom joystick mappings are saved on the adapter. USB service Wi-Fi status and actions are grouped by network in Debug."
+  ]
 }

@@ -1,47 +1,43 @@
-/* Dextend integration by Overev | https://overev.com/ */
 'use strict';
 (() => {
-  const api = '/cgi-bin/dextend-debug';
-  const panel = document.querySelector('#debug-panel');
-  const message = document.querySelector('#debug-message');
-  const form = document.querySelector('#debug-network-form');
-  const availability = document.querySelector('#debug-availability');
-  let busy = false,
-    polling = false,
-    ready = false,
-    previousState = '',
-    scanPending = false,
-    volatile = false;
-  const states = {
-    COMPLETED: 'Połączono',
-    SCANNING: 'Szukanie zapamiętanych sieci',
-    ASSOCIATING: 'Łączenie z siecią',
-    ASSOCIATED: 'Uwierzytelnianie',
-    '4WAY_HANDSHAKE': 'Weryfikacja hasła',
-    GROUP_HANDSHAKE: 'Weryfikacja połączenia',
-    DISCONNECTED: 'Rozłączono · ponawianie',
-    INACTIVE: 'Oczekiwanie na zapamiętaną sieć',
-    INTERFACE_DISABLED: 'Karta nieaktywna',
+  const radioRow = $('#scan-now').closest('li');
+  const networkForm = $('#debug-network-form');
+  const manualRow = networkForm.closest('li');
+  const sshState = $('#ssh-settings summary small');
+  const block = (html) => {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return template.content.firstElementChild;
   };
-  async function call(data) {
+  const list = $('#service-list'),
+    manual = manualRow.querySelector('details'),
+    events = $('#debug-events');
+  let previousStage = '',
+    current = null,
+    last = '',
+    pending = false;
+  const t = (el, key) => i18n.set(el, key);
+  const button = (key, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    t(b, key);
+    b.onclick = fn;
+    return b;
+  };
+  async function request(action) {
     const options = {
       headers: { 'X-Dextend-Request': '1' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(8000),
     };
-    if (data) {
+    if (action) {
       options.method = 'POST';
-      options.headers['Content-Type'] = 'application/x-www-form-urlencoded';
-      options.body = new URLSearchParams(data);
+      options.body = new URLSearchParams(action);
     }
-    const response = await fetch(api, options);
-    if (!(response.headers.get('content-type') || '').includes('application/json'))
-      throw Error('API debug jest niedostępne.');
-    const result = await response.json();
-    if (!response.ok) throw i18n.error(result.error, 'Operacja nie powiodła się.');
-    return result;
+    const response = await fetch('/cgi-bin/dextend-debug', options);
+    if (!response.ok) throw Error();
+    return response.json();
   }
-  // wpa_supplicant uses printf encoding for binary/non-ASCII SSIDs.
   function decodeSSID(value) {
     const bytes = [];
     for (let i = 0; i < value.length; i++) {
@@ -58,227 +54,279 @@
     }
     return new TextDecoder().decode(new Uint8Array(bytes));
   }
-  function event(text) {
+  function message(el, key) {
+    t(el, key);
+  }
+  function record(key) {
     const li = document.createElement('li');
-    i18n.set(li, '{time} · {event}', {
-      time: new Date().toTimeString().slice(0, 8),
-      event: () => i18n.t(text),
-    });
-    const list = document.querySelector('#debug-events');
-    list.prepend(li);
-    while (list.children.length > 30) list.lastElementChild.remove();
+    li.append(document.createTextNode(new Date().toLocaleTimeString() + ' '));
+    const text = document.createElement('span');
+    t(text, key);
+    li.append(text);
+    events.prepend(li);
+    while (events.children.length > 30) events.lastChild.remove();
   }
-  const ssh = document.querySelector('#service-ssh');
-  const key = document.querySelector('#service-key');
-  let selectedKey;
-  ssh.addEventListener('change', () => {
-    if (ssh.checked && !key.value.trim()) {
-      ssh.checked = false;
-      key.focus();
-      return;
+  async function perform(action, where, success) {
+    if (pending || !current?.ready) return false;
+    pending = true;
+    try {
+      await request(action);
+      current = await request();
+      record(
+        current.target && ['connect', 'remember'].includes(action.action) ? 'Łączenie…' : success,
+      );
+      render(current);
+      return true;
+    } catch {
+      message(where, 'Operacja nie powiodła się.');
+      return false;
+    } finally {
+      pending = false;
     }
-    act(ssh.checked ? { action: 'ssh-on', key: key.value.trim() } : { action: 'ssh-off' },
-        'Zapisano ustawienie SSH.');
-  });
-  function controls() {
-    panel.querySelectorAll('button,input').forEach((input) => (input.disabled = busy || !ready));
-    key.disabled = busy || !ready || ssh.checked;
   }
-  function row(title, detail, buttons, values) {
-    const item = document.createElement('div');
-    item.className = 'network-row';
-    const name = document.createElement('span');
-    name.textContent = title;
-    const info = document.createElement('small');
-    i18n.set(info, detail, values);
-    name.append(info);
-    item.append(name);
-    const actions = document.createElement('div');
-    actions.className = 'actions';
-    actions.append(...buttons);
-    item.append(actions);
-    return item;
+  function networkRow(name, id, seen, active, data) {
+    const row = block(
+      '<li class="service-row wifi"><div class="line"><strong></strong><div class="actions"></div></div><small role="status"></small></li>',
+    );
+    row.dataset.network = name;
+    row.querySelector('strong').textContent = name;
+    const actions = row.querySelector('.actions'),
+      status = row.querySelector('small');
+    const connecting = data.target === name;
+    row.dataset.state = active
+      ? 'connected'
+      : connecting
+        ? 'connecting'
+        : !seen
+          ? 'absent'
+          : id !== undefined
+            ? 'disconnected'
+            : 'available';
+    status.className = 'wifi-status';
+    t(
+      status,
+      active
+        ? 'Połączono'
+        : connecting
+          ? 'Łączenie…'
+          : !seen
+            ? 'Niewidoczna w ostatnim skanie'
+            : id !== undefined
+              ? 'Rozłączono'
+              : 'Dostępna sieć',
+    );
+    const metrics = document.createElement('div');
+    metrics.className = 'wifi-metrics';
+    row.append(metrics);
+    metrics.append(status);
+    if (active && data.ip_address)
+      metrics.append(
+        Object.assign(document.createElement('small'), {
+          className: 'ip-pill',
+          textContent: 'IP ' + data.ip_address,
+        }),
+      );
+    if (seen)
+      metrics.append(
+        Object.assign(document.createElement('small'), {
+          className: 'signal-pill',
+          textContent: seen.level + ' dBm',
+        }),
+      );
+    if (active || connecting)
+      actions.append(
+        button('Rozłącz', () => perform({ action: 'disconnect' }, status, 'Rozłączono')),
+      );
+    else if (id !== undefined)
+      actions.append(
+        button('Połącz', () => perform({ action: 'connect', id }, status, 'Połączono')),
+      );
+    else if (seen?.supported) {
+      const form = block(
+        '<form class="inline-password" hidden><label><span></span><input type="password" required minlength="8" maxlength="63" autocomplete="new-password"></label><button class="primary"></button></form>',
+      );
+      t(form.querySelector('span'), 'Hasło');
+      t(form.querySelector('button'), 'Zapamiętaj i połącz');
+      const open = button('Połącz', () => {
+        form.hidden = !form.hidden;
+        open.setAttribute('aria-expanded', !form.hidden);
+        if (!form.hidden) form.querySelector('input').focus();
+      });
+      open.setAttribute('aria-expanded', 'false');
+      actions.append(open);
+      row.append(form);
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        await perform(
+          { action: 'remember', ssid: name, password: form.querySelector('input').value },
+          status,
+          'Połączono',
+        );
+      };
+    } else t(status, 'Nieobsługiwane zabezpieczenia');
+    if (id !== undefined)
+      actions.append(
+        button('Zapomnij', () =>
+          perform({ action: 'forget', id }, status, 'Usunięto zapamiętaną sieć.'),
+        ),
+      );
+    return row;
   }
-  function button(label, callback) {
-    const element = document.createElement('button');
-    element.type = 'button';
-    i18n.set(element, label);
-    element.addEventListener('click', callback);
-    return element;
-  }
-  let lastScan, lastSaved;
-  function render(data) {
-    ssh.checked = data.ssh_enabled === true;
-    if (selectedKey !== data.ssh_key) {
-      selectedKey = data.ssh_key;
-      key.value = selectedKey || '';
+  function render(d) {
+    window.dextendDebugVisibility(d.present);
+    if (!d.present) return;
+    d.scan = d.scan || '';
+    d.networks = d.networks || '';
+    d.ssid = d.ssid || '';
+    d.target =
+      d.ssid &&
+      ['ASSOCIATING', 'ASSOCIATED', 'AUTHENTICATING', '4WAY_HANDSHAKE', 'GROUP_HANDSHAKE'].includes(
+        d.wpa_state,
+      )
+        ? decodeSSID(d.ssid)
+        : '';
+    const fingerprint = JSON.stringify([
+      d.scan,
+      d.networks,
+      d.ssid,
+      d.ip_address,
+      d.wpa_state,
+      d.target,
+    ]);
+    if (last !== fingerprint) {
+      const scan = new Map(),
+        saved = new Map();
+      for (const line of d.scan.split('\n').slice(1)) {
+        const [, , level, security, name] = line.split('\t');
+        if (name) scan.set(decodeSSID(name), { level, supported: /WPA2?-PSK/.test(security) });
+      }
+      for (const line of d.networks.split('\n').slice(1)) {
+        const [id, name] = line.split('\t');
+        if (name) saved.set(decodeSSID(name), id);
+      }
+      last = fingerprint;
+      const active = d.wpa_state === 'COMPLETED' ? decodeSSID(d.ssid) : '';
+      const existing = new Map(
+        Array.from(list.querySelectorAll('.wifi'), (el) => [el.dataset.network, el]),
+      );
+      for (const name of new Set([active, d.target, ...scan.keys(), ...saved.keys()])) {
+        if (!name) continue;
+        const found = scan.get(name),
+          id = saved.get(name);
+        const signature = JSON.stringify([
+          id,
+          found?.supported,
+          active === name,
+          d.target === name,
+          active === name ? d.ip_address : '',
+        ]);
+        const old = existing.get(name);
+        existing.delete(name);
+        if (old?.dataset.signature === signature) {
+          const signal = old.querySelector('.signal-pill');
+          if (signal && found) signal.textContent = found.level + ' dBm';
+          continue;
+        }
+        if (old?.querySelector('form:not([hidden])') && id === undefined && !found) continue;
+        const row = networkRow(name, id, found, active === name, d);
+        row.dataset.signature = signature;
+        if (old) old.replaceWith(row);
+        else manualRow.before(row);
+      }
+      for (const old of existing.values())
+        if (!old.querySelector('form:not([hidden])')) old.remove();
+      t(
+        radioRow.querySelector('small'),
+        active ? 'Połączono' : d.target ? 'Łączenie…' : 'Brak połączenia',
+      );
     }
-    const present = data.present === true;
-    ready = present && data.ready === true;
-    volatile = data.volatile === true;
-    i18n.set(
-      document.querySelector('#debug-storage-mode'),
-      volatile
+    const stage = JSON.stringify([d.wpa_state, d.ssid, d.target]);
+    if (stage !== previousStage) {
+      record(
+        d.wpa_state === 'COMPLETED' ? 'Połączono' : d.target ? 'Łączenie…' : 'Brak połączenia',
+      );
+      previousStage = stage;
+    }
+    t(
+      $('#debug-storage-mode'),
+      d.volatile
         ? 'Test w RAM: sieci i hasła znikną po ponownym uruchomieniu dongla.'
         : 'Zapamiętane sieci są zapisywane na donglu wyłącznie przy zmianie konfiguracji.',
     );
-    if (!present) document.querySelector('#debug-password').value = '';
-    window.dextendDebugVisibility(present);
-    i18n.set(
-      availability,
-      present ? (ready ? 'karta USB podłączona' : 'inicjalizacja karty USB') : 'brak karty USB',
-    );
-    const state = present ? data.wpa_state || (ready ? 'INACTIVE' : 'INITIALIZING') : 'ABSENT';
-    const stateLabel = Object.hasOwn(states, state) ? states[state] : '';
-    i18n.set(
-      document.querySelector('#debug-state'),
-      stateLabel || (present ? 'Inicjalizacja karty' : 'Karta odłączona'),
-    );
-    const details = [data.ssid && decodeSSID(data.ssid), data.ip_address]
-      .filter(Boolean)
-      .join(' · ');
-    i18n.set(
-      document.querySelector('#debug-details'),
-      details ? '{details}' : 'Brak aktywnego adresu IP',
-      { details },
-    );
-    if (state !== previousState) {
-      event(stateLabel || (present ? 'Brak odpowiedzi usługi Wi-Fi' : 'Karta USB odłączona'));
-      previousState = state;
-    }
-    if (data.scan !== lastScan) {
-      lastScan = data.scan;
-      const list = document.querySelector('#debug-networks');
-      list.replaceChildren();
-      const seen = new Set();
-      for (const line of (data.scan || '').split('\n').slice(1)) {
-        const parts = line.split('\t');
-        if (parts.length < 5 || !parts[4] || seen.has(parts[4])) continue;
-        seen.add(parts[4]);
-        const ssid = decodeSSID(parts[4]);
-        const supported = /WPA2?-PSK/.test(parts[3]);
-        const select = button('Wybierz', () => {
-          document.querySelector('#debug-ssid').value = ssid;
-          document.querySelector('#debug-password').focus();
-        });
-        select.dataset.unsupported = String(!supported);
-        list.append(
-          row(ssid, '{level} dBm · {security}', [select], {
-            level: parts[2],
-            security: () =>
-              i18n.t(supported ? 'WPA/WPA2 Personal' : 'Nieobsługiwane zabezpieczenia'),
-          }),
-        );
-      }
-      if (!list.children.length) {
-        const empty = document.createElement('p');
-        empty.className = 'muted';
-        i18n.set(empty, 'Brak sieci w wynikach. Uruchom skanowanie lub wpisz SSID.');
-        list.append(empty);
-      }
-    }
-    if (data.networks !== lastSaved) {
-      lastSaved = data.networks;
-      const list = document.querySelector('#debug-saved');
-      list.replaceChildren();
-      for (const line of (data.networks || '').split('\n').slice(1)) {
-        const parts = line.split('\t');
-        if (parts.length < 4 || !/^\d+$/.test(parts[0])) continue;
-        const ssid = decodeSSID(parts[1]);
-        const connect = button('Połącz', () =>
-          act(
-            { action: 'connect', id: parts[0] },
-            'Wybrano sieć. Inne zapamiętane sieci pozostają dostępne.',
-          ),
-        );
-        const forget = button('Zapomnij', () =>
-          act({ action: 'forget', id: parts[0] }, 'Usunięto zapamiętaną sieć.'),
-        );
-        forget.className = 'danger';
-        list.append(
-          row(ssid, parts[3].includes('CURRENT') ? 'Bieżąca sieć' : 'Automatyczne połączenie', [
-            connect,
-            forget,
-          ]),
-        );
-      }
-      if (!list.children.length) {
-        const empty = document.createElement('p');
-        empty.className = 'muted';
-        i18n.set(empty, 'Nie zapisano jeszcze żadnej sieci.');
-        list.append(empty);
-      }
-    }
-    controls();
-    panel.querySelectorAll('[data-unsupported="true"]').forEach((input) => (input.disabled = true));
+    $('#retry-saved').disabled = !d.ready || !d.networks.trim().includes('\n');
+    for (const control of list.querySelectorAll('button,input')) control.disabled = !d.ready;
+    $('#retry-saved').disabled = !d.ready || !d.networks.trim().includes('\n');
+    $('#service-ssh').disabled = !d.ready;
+    $('#service-ssh').checked = d.ssh_enabled;
+    $('#service-key').disabled = d.ssh_enabled || !d.ready;
+    if (document.activeElement !== $('#service-key')) $('#service-key').value = d.ssh_key || '';
+    t(sshState, d.ssh_enabled ? 'Włączony' : 'Wyłączony');
   }
+  let polling = false;
   async function refresh() {
-    if (polling || busy || document.hidden) return;
+    if (pending || polling || document.hidden) return;
     polling = true;
     try {
-      render(await call());
+      const response = await request();
+      if (!pending) {
+        current = response;
+        render(current);
+      }
     } catch {
-      ready = false;
       window.dextendDebugVisibility(false);
-      i18n.set(availability, 'API debug niedostępne');
-      controls();
     } finally {
       polling = false;
     }
   }
-  async function act(data, success) {
-    if (busy || !ready) return;
-    busy = true;
-    controls();
-    i18n.set(message, 'Wykonywanie operacji…');
-    try {
-      await call(data);
-      i18n.set(message, success);
-      event(success);
-      if (data.action === 'remember') form.reset();
-    } catch (error) {
-      i18n.set(message, i18n.errorKey(error));
-    } finally {
-      busy = false;
-      controls();
-      await refresh();
+  $('#retry-saved').onclick = () =>
+    perform(
+      { action: 'reconnect' },
+      radioRow.querySelector('small'),
+      'Ponowiono wyszukiwanie zapamiętanych sieci.',
+    );
+  $('#scan-now').onclick = async () => {
+    const status = radioRow.querySelector('small');
+    if (await perform({ action: 'scan' }, status, 'Skanowanie zakończone')) {
+      t(status, 'Skanowanie zakończone');
+      setTimeout(() => {
+        if (current) t(status, current.ssid ? 'Połączono' : 'Brak połączenia');
+      }, 1500);
     }
-  }
-  form.addEventListener('submit', async (e) => {
+  };
+  networkForm.onsubmit = async (e) => {
     e.preventDefault();
-    if (!form.reportValidity()) return;
-    const ssid = document.querySelector('#debug-ssid').value;
-    if (new TextEncoder().encode(ssid).length > 32) {
-      i18n.set(message, 'SSID może mieć maksymalnie 32 bajty.');
+    const name = $('#debug-ssid');
+    if (new TextEncoder().encode(name.value).length > 32) {
+      name.setCustomValidity(i18n.t('SSID może mieć maksymalnie 32 bajty.'));
+      name.reportValidity();
       return;
     }
-    const password = document.querySelector('#debug-password');
-    const value = password.value;
-    password.value = '';
-    await act(
-      { action: 'remember', ssid, password: value },
-      volatile
-        ? 'Sieć zapisana w RAM na czas testu. Rozpoczęto próbę połączenia.'
-        : 'Sieć zapisana na donglu. Rozpoczęto próbę połączenia.',
+    if (
+      await perform(
+        { action: 'remember', ssid: name.value, password: $('#debug-password').value },
+        radioRow.querySelector('small'),
+        'Połączono',
+      )
+    ) {
+      networkForm.reset();
+      manual.open = false;
+    }
+  };
+  $('#debug-ssid').oninput = (e) => e.target.setCustomValidity('');
+  $('#service-ssh').onchange = async (e) => {
+    const on = e.target.checked,
+      key = $('#service-key');
+    if (on && !key.value.trim()) {
+      e.target.checked = false;
+      key.focus();
+      return;
+    }
+    await perform(
+      on ? { action: 'ssh-on', key: key.value.trim() } : { action: 'ssh-off' },
+      sshState,
+      'Zapisano ustawienie SSH.',
     );
-  });
-  document.querySelector('#debug-scan').addEventListener('click', async () => {
-    if (scanPending) return;
-    scanPending = true;
-    await act({ action: 'scan' }, 'Skanowanie rozpoczęte; wyniki odświeżą się automatycznie.');
-    setTimeout(() => {
-      scanPending = false;
-      refresh();
-    }, 3000);
-  });
-  document
-    .querySelector('#debug-reconnect')
-    .addEventListener('click', () =>
-      act({ action: 'reconnect' }, 'Ponowiono wyszukiwanie zapamiętanych sieci.'),
-    );
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) refresh();
-  });
+  };
   refresh();
   setInterval(refresh, 5000);
 })();

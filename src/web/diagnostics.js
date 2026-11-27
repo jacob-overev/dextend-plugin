@@ -10,25 +10,35 @@
   const copy = document.querySelector('#diagnostics-copy');
   const download = document.querySelector('#diagnostics-download');
   const warning = document.querySelector('#selection-warning');
-  const unknown = document.querySelector('#selection-unknown');
+  const value = document.querySelector('#selection-value');
   const api = new URL('/v1/info', location.href);
   api.port = '8765';
   async function checkSelection() {
     if (!document.hidden) {
       try {
-        const response = await fetch(api, {cache: 'no-store', signal: AbortSignal.timeout(4500)});
+        const response = await fetch(api, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
         if (!response.ok) throw new Error('status');
-        const {selection} = await response.json();
+        const { selection } = await response.json();
         warning.hidden = selection !== 'none';
-        unknown.hidden = selection === 'none' || selection === 'selected';
+        value.dataset.state = selection;
+        i18n.set(
+          value,
+          selection === 'selected'
+            ? 'Dodatek wybrany'
+            : selection === 'none'
+              ? 'Wyłączony'
+              : 'Nie można odczytać stanu dodatku.',
+        );
       } catch {
         warning.hidden = true;
-        unknown.hidden = false;
+        value.dataset.state = 'unknown';
+        i18n.set(value, 'Nie można odczytać stanu dodatku.');
       }
     }
-    setTimeout(checkSelection, 5000);
   }
   checkSelection();
+  setInterval(checkSelection, 5000);
+
   let busy = false;
   async function load() {
     if (busy || panel.hidden || document.hidden) return;
@@ -66,12 +76,14 @@
       if (navigator.clipboard && window.isSecureContext)
         await navigator.clipboard.writeText(output.value);
       else {
-        output.focus();
+        output.closest("details").open = true;
+      output.focus();
         output.select();
         if (!document.execCommand('copy')) throw new Error('clipboard');
       }
       i18n.set(status, 'Skopiowano raport.');
     } catch {
+      output.closest("details").open = true;
       output.focus();
       output.select();
       i18n.set(status, 'Nie udało się skopiować. Zaznaczony tekst możesz skopiować ręcznie.');

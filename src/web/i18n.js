@@ -9,7 +9,7 @@ const i18n = (() => {
     es: 'Español', 'pt-BR': 'Português (Brasil)', it: 'Italiano', cs: 'Čeština',
   };
   const form = document.getElementById('language-form');
-  const select = document.getElementById('panel-language');
+  const options = document.getElementById('language-options');
   const save = document.getElementById('language-save');
   const status = document.getElementById('language-status');
   const api = '/cgi-bin/dextend-phones?view=language';
@@ -58,7 +58,9 @@ const i18n = (() => {
   // Translate the active panel without rebuilding form controls.
   function apply() {
     document.documentElement.lang = language;
-    if (select) select.value = language;
+    if (form) form.elements.language.value = language;
+    for (const link of document.querySelectorAll('a[href^="/dextend/update/"]'))
+      link.setAttribute('href','/dextend/update/?lang='+language);
     document.querySelectorAll('[data-i18n]').forEach(render);
   }
 
@@ -75,7 +77,6 @@ const i18n = (() => {
     .forEach((element) =>
       set(element, element.getAttribute('placeholder'), undefined, 'placeholder'),
     );
-  apply();
   function useLanguage(code, dictionary) {
     language = code;
     messages = dictionary;
@@ -90,24 +91,42 @@ const i18n = (() => {
   }
 
   async function initialize() {
-    for (const [code, name] of Object.entries(names)) {
-      if (select) select.add(new Option(name, code));
+    if (options) {
+      for (const [code, name] of Object.entries(names)) {
+        const row = document.createElement('label');
+        row.className = 'language-option';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'language';
+        input.value = code;
+        const face = document.createElement('span');
+        face.className = 'language-option-label';
+        face.lang = code;
+        face.textContent = name;
+        const check = document.createElement('span');
+        check.className = 'language-check';
+        check.setAttribute('aria-hidden', 'true');
+        check.textContent = '✓';
+        face.append(check);
+        row.append(input, face);
+        options.append(row);
+      }
     }
     try {
       const data = await preference();
       useLanguage(data.language, await catalog(data.language));
       if (!form) return;
       const token = data.token;
-      select.disabled = false;
-      select.addEventListener('change', () => {
-        save.disabled = select.value === language;
+      options.disabled = false;
+      options.addEventListener('change', () => {
+        save.disabled = form.elements.language.value === language;
         set(status, '');
       });
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (save.disabled) return;
-        const code = select.value;
-        select.disabled = save.disabled = true;
+        const code = form.elements.language.value;
+        options.disabled = save.disabled = true;
         try {
           const dictionary = await catalog(code);
           const saved = await preference({
@@ -121,8 +140,8 @@ const i18n = (() => {
         } catch {
           set(status, 'Nie udało się zapisać języka. Spróbuj ponownie.');
         } finally {
-          select.disabled = false;
-          save.disabled = select.value === language;
+          options.disabled = false;
+          save.disabled = form.elements.language.value === language;
         }
       });
     } catch {

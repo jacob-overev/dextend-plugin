@@ -16,6 +16,7 @@
     saved = '',
     busy = false,
     registryReady = false,
+    projectionActive = false,
     pendingForget = null,
     forgetFocus = null;
   const dialog = document.querySelector('#phone-forget-dialog');
@@ -80,7 +81,8 @@
   const dirty = () => JSON.stringify(payload()) !== saved;
   function controls() {
     preference.disabled = busy || !registryReady || !token;
-    pair.disabled = busy || !token;
+    pair.disabled = busy || !token || projectionActive;
+    document.querySelector('#preference').hidden = devices.length < 2 && preference.value === 'none';
     refresh.disabled = busy || (!!token && dirty());
     save.disabled = busy || !registryReady || !token || !dirty();
     form.setAttribute('aria-busy', String(busy));
@@ -113,11 +115,11 @@
       const platform = Object.hasOwn(labels, device.platform)
         ? labels[device.platform]
         : labels.unknown;
-      i18n.set(meta, '{platform} · {id}', { platform: () => i18n.t(platform), id: device.id });
+      i18n.set(meta, platform); meta.title = device.id;
       text.append(name, meta);
       const actions = document.createElement('div');
       actions.className = 'actions';
-      [-1, 1].forEach((step) => {
+      (devices.length > 1 ? [-1, 1] : []).forEach((step) => {
         const button = document.createElement('button');
         button.type = 'button';
         i18n.set(button, step < 0 ? '↑ Wyżej' : '↓ Niżej');
@@ -191,9 +193,10 @@
       devices = data.devices;
       token = data.token;
       registryReady = data.registryReady !== false;
+      projectionActive = data.projectionActive === true;
       preference.value = data.preferred;
       saved = JSON.stringify(payload());
-      i18n.set(status, registryReady ? 'Ustawienia odczytane z dongla.' : 'Odśwież listę po uruchomieniu Bluetooth.');
+      i18n.set(status, projectionActive ? 'Rozłącz aktywną projekcję.' : registryReady ? 'Ustawienia odczytane z dongla.' : 'Odśwież listę po uruchomieniu Bluetooth.');
     } catch (error) {
       token = '';
       i18n.set(status, 'Nie udało się odczytać ustawień. {detail}', {

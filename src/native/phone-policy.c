@@ -23,6 +23,7 @@
 #include "third-party/jsmn/jsmn.h"
 #include "aa-geometry.h"
 #include "ui-language.h"
+#include "joystick.h"
 #define MAX_PHONES 32
 struct phone {
     char id[18], name[256], service[8];
@@ -448,6 +449,17 @@ static int save(void)
     return rc;
 }
 /* The supervisor compares the same boot clock with /proc/uptime. */
+static int projection_active(void)
+{
+    char file[512], state[16];
+    path(file, sizeof file, "/tmp/yamaha-sdl/phone-state");
+    FILE *f = read_file(file);
+    if (!f)
+        return 0;
+    int active = fgets(state, sizeof state, f) && !strcmp(state, "ready\n");
+    fclose(f);
+    return active;
+}
 static int request_pairing(void)
 {
     char dest[512], tmp[544];
@@ -585,7 +597,8 @@ int main(int argc, char **argv)
     int video = argc == 1 && query && !strcmp(query, "view=aa-video");
     int registry_ready = 0;
     int language = argc == 1 && query && !strcmp(query, "view=language");
-    if (!video && !language) {
+    int joystick = argc == 1 && query && !strcmp(query, "view=joystick");
+    if (!video && !language && !joystick) {
         registry_ready = discover() == 0;
         load();
         sort();
@@ -630,6 +643,8 @@ int main(int argc, char **argv)
     path(video_path, sizeof(video_path), AA_SETTINGS);
     char language_path[512];
     path(language_path, sizeof language_path, UI_LANGUAGE_FILE);
+    char joy_path[512];
+    path(joy_path, sizeof joy_path, JOYSTICK_FILE);
     struct aa_profile profile;
     if (method && !strcmp(method, "POST")) {
         const char *sent = getenv("HTTP_X_DEXTEND_TOKEN"), *origin = getenv("HTTP_ORIGIN"),
@@ -660,10 +675,19 @@ int main(int argc, char **argv)
             if (!code)
                 return fail(400, "Nieprawidłowe ustawienia.");
         }
-        int phones_view = !video && !language;
+        if (joystick) {
+            if (n != 11 || data[0] != '"' || data[10] != '"')
+                return fail(400, "Nieprawidłowe ustawienia.");
+            data[10] = 0;
+            if (!joystick_valid(data + 1))
+                return fail(400, "Nieprawidłowe ustawienia.");
+        }
+        int phones_view = !video && !language && !joystick;
         char forget_id[18];
         int forgetting = phones_view && !parse_forget(data, n, forget_id);
         int pairing = phones_view && pair_action(data, n);
+        if (pairing && projection_active())
+            return fail(409, "Rozłącz aktywną projekcję.");
         if (phones_view && !pairing && !registry_ready)
             return fail(503, "Rejestr parowań Bluetooth jest niedostępny.");
         if (phones_view && !forgetting && !pairing && parse(data, n, 1))
@@ -675,7 +699,8 @@ int main(int argc, char **argv)
             return fail(409, "Trwa operacja na oprogramowaniu adaptera.");
         if (video && !profile.dpi)
             profile.dpi = aa_load_profile(video_path).dpi;
-        int result = language     ? save_language(language_path, code)
+        int result = joystick ? save_language(joy_path, data + 1)
+                     : language ? save_language(language_path, code)
                      : video      ? aa_write_profile(video_path, &profile, 1)
                      : pairing    ? request_pairing()
                      : forgetting ? forget_phone(forget_id)
@@ -737,6 +762,12 @@ int main(int argc, char **argv)
     if (!method || strcmp(method, "GET"))
         return fail(405, "Niedozwolona metoda.");
     headers(200);
+    if (joystick) {
+        char map[10];
+        joystick_read(joy_path, map);
+        printf("{\"token\":\"%s\",\"map\":\"%s\"}\n", token, map);
+        return 0;
+    }
     if (language) {
         printf("{\"token\":\"%s\",\"language\":\"%s\"}\n", token, ui_language_read(language_path));
         return 0;
@@ -751,8 +782,8 @@ int main(int argc, char **argv)
         printf(",\"dpi\":%u,\"defaultDpi\":%u}\n", profile.dpi, defaults.dpi);
         return 0;
     }
-    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"registryReady\":%s,\"devices\":[",
-           preferred, token, registry_ready ? "true" : "false");
+    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"registryReady\":%s,\"projectionActive\":%s,\"devices\":[",
+           preferred, token, registry_ready ? "true" : "false", projection_active() ? "true" : "false");
     for (unsigned i = 0; i < count; i++) {
         struct phone *p = phones + i;
         if (i)

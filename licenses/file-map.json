@@ -466,6 +466,13 @@
         "NOTICE"
       ]
     },
+    "src/native/joystick.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/native/pairing-display.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [

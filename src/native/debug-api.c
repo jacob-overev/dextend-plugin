@@ -613,6 +613,13 @@ int main(int argc, char **argv)
         puts("{\"ok\":true}");
         return 0;
     }
+    if (!strcmp(action, "disconnect")) {
+        if (!ok("DISCONNECT"))
+            return error(503, "Operacja nie powiodła się.");
+        header(200);
+        puts("{\"ok\":true}");
+        return 0;
+    }
     if (!strcmp(action, "reconnect")) {
         if (!ok("RECONNECT"))
             return error(503, "Nie można ponowić połączenia.");

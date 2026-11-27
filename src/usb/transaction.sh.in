@@ -438,7 +438,7 @@ fi
 keep_language=0
 case "$mode:$transport" in install:* | restore-oem:replace | restore-oem:replace-ota) keep_language=1 ;; esac
 if [ "$managed" = 1 ]; then
-    for x in "$service"/* /etc/yamaha-sdl/phone-policy.json /etc/yamaha-sdl/phone-policy.lock /etc/yamaha-sdl/aa-video.conf /etc/yamaha-sdl/aa-video.conf.?????? /etc/yamaha-sdl/ui-language.??????; do
+    for x in "$service"/* /etc/yamaha-sdl/phone-policy.json /etc/yamaha-sdl/phone-policy.lock /etc/yamaha-sdl/aa-video.conf /etc/yamaha-sdl/aa-video.conf.?????? /etc/yamaha-sdl/joystick-map /etc/yamaha-sdl/joystick-map.?????? /etc/yamaha-sdl/ui-language.??????; do
         exists "$x" || continue
         case "$x" in
             "$service"/*) ;; # checked above
@@ -447,7 +447,7 @@ if [ "$managed" = 1 ]; then
         printf '%s\n' "${x#/}" >>/tmp/dextend-backup-list
     done
 else
-    for x in /etc/yamaha-sdl/phone-policy.json /etc/yamaha-sdl/phone-policy.lock /etc/yamaha-sdl/aa-video.conf; do
+    for x in /etc/yamaha-sdl/phone-policy.json /etc/yamaha-sdl/phone-policy.lock /etc/yamaha-sdl/aa-video.conf /etc/yamaha-sdl/joystick-map; do
         if exists "$x"; then
             printf 'conflict=%s expected=available actual=foreign\n' "$x" >>"$probe_log"
             reject UNKNOWN_LEGACY_FILE

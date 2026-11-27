@@ -729,8 +729,6 @@ header > .badge {
   min-height: 44px;
 }
 
-
-
 .diagnostics-panel[hidden] {
   display: none;
 }
@@ -833,4 +831,462 @@ header > .badge {
 }
 #selection-warning .button-link {
   margin-inline-start: 0.5em;
+}
+.shell {
+  max-width: 860px;
+  padding-bottom: 30px;
+}
+header {
+  margin-bottom: 20px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs a {
+  flex: 1;
+  text-align: center;
+  text-decoration: none;
+  color: var(--muted);
+  border: 1px solid transparent;
+  padding: 10px 2px;
+  border-radius: 6px;
+}
+.tabs a.active {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: #29171b;
+}
+.fold,
+.entry {
+  display: block;
+  border-top: 1px solid var(--line);
+}
+summary,
+.entry {
+  padding: 15px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.entry {
+  color: var(--accent-text);
+}
+.inside {
+  padding: 0 0 15px;
+}
+.version,
+.mode,
+.lab section {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 0;
+}
+.lab {
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lab section {
+  align-items: end;
+}
+.lab label {
+  display: block;
+}
+.lab small {
+  width: 100%;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.row select {
+  width: 100%;
+  min-width: 0;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.mode label {
+  cursor: pointer;
+}
+.mode input {
+  accent-color: #d84750;
+}
+.inside .section-heading {
+  margin-top: 10px;
+}
+#phone-panel .debug-grid {
+  display: block;
+}
+#phone-settings > .actions:first-child {
+  margin-bottom: 16px;
+}
+#update progress {
+  width: 100%;
+}
+.panel [hidden],
+[hidden] {
+  display: none !important;
+}
+.inside select {
+  max-width: 100%;
+}
+#map-status:empty {
+  display: none;
+}
+#device-items > .fold:last-child > summary {
+  color: var(--accent-text);
+}
+#phone-save:disabled {
+  display: none;
+}
+.phone-panel .actions:empty {
+  display: none;
+}
+details > summary:focus-visible,
+.tabs a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+#language-panel {
+  margin-bottom: 16px;
+}
+
+.tabs a {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 9px 12px;
+}
+.tabs {
+  flex-wrap: wrap;
+}
+.version {
+  font-size: 13px;
+}
+.panel > h2 {
+  margin-bottom: 16px;
+}
+@media (max-width: 480px) {
+  .tabs a {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .version {
+    display: grid;
+    gap: 2px;
+    padding: 0;
+  }
+  .tabs {
+    gap: 2px;
+  }
+}
+.service-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.service-row {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  min-width: 0;
+}
+.service-row .line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.service-row strong,
+.service-row small {
+  overflow-wrap: anywhere;
+}
+.service-row small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.service-row .actions {
+  margin: 0;
+}
+.service-row .fold {
+  border: 0;
+}
+.service-row summary {
+  padding: 4px 0;
+}
+.service-row summary small {
+  display: inline;
+}
+.inline-password {
+  margin-top: 12px;
+}
+.inline-password label {
+  display: block;
+}
+.inline-password input {
+  width: 100%;
+  margin: 5px 0 10px;
+}
+.service-list .wifi {
+  --tone: #7ac1ff;
+}
+.wifi[data-state='connected'] {
+  --tone: #6bd8a0;
+}
+.wifi[data-state='connecting'] {
+  --tone: #ffce71;
+}
+.wifi[data-state='disconnected'] {
+  --tone: #c9adf0;
+}
+.wifi[data-state='absent'] {
+  --tone: #b4bac4;
+}
+.service-row .wifi-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tone);
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--tone) 10%, #151719);
+  font-weight: 600;
+}
+.wifi-status:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.wifi[data-state='connecting'] .wifi-status:before {
+  background: transparent;
+  border: 2px dotted currentColor;
+}
+.wifi[data-state='absent'] .wifi-status:before,
+.wifi[data-state='disconnected'] .wifi-status:before {
+  background: transparent;
+  border: 1px solid currentColor;
+}
+#debug-network-form,
+.inline-password:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 14px;
+  background: #101316;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 12px 0 2px;
+  max-width: 480px;
+}
+#debug-network-form input,
+.inline-password input,
+#ssh-settings input[type='text'] {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+  min-height: 42px;
+}
+#debug-network-form label:not(:first-child) {
+  margin-top: 6px;
+}
+#debug-network-form .help {
+  margin: 2px 0 7px;
+}
+#debug-network-form button,
+.inline-password button {
+  justify-self: start;
+}
+#ssh-settings .card > label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.35;
+  min-height: 44px;
+}
+#ssh-settings .card > label:first-child input {
+  position: relative;
+  flex: none;
+  margin: 0;
+  align-self: center;
+}
+#ssh-settings .card > label:first-child span {
+  margin: 0;
+}
+#ssh-settings .card > label[for='service-key'] {
+  display: block;
+  margin: 14px 0 5px;
+}
+.service-row.wifi {
+  padding: 8px 0;
+}
+.wifi-metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.wifi-metrics small {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 3px 7px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--tone) 10%, #151719);
+  color: var(--tone);
+}
+.wifi-metrics .ip-pill {
+  --tone: #9ed7e4;
+}
+.wifi-metrics .signal-pill {
+  --tone: #cec0e7;
+}
+@media (max-width: 350px) {
+  .wifi-metrics {
+    gap: 3px;
+  }
+  .wifi .wifi-metrics small {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+  .wifi-metrics .wifi-status {
+    gap: 4px;
+  }
+}
+.wifi .actions {
+  gap: 2px;
+}
+.wifi .actions button {
+  position: relative;
+  isolation: isolate;
+  min-height: 40px;
+  padding: 0 9px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 11px;
+}
+.wifi .actions button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 7px 1px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #151a1d;
+}
+.wifi .actions button:hover::before,
+.wifi .actions button:focus-visible::before {
+  border-color: var(--muted);
+}
+.wifi .actions button:active::before {
+  background: #292f34;
+}
+
+.language-options {
+  margin: 0 0 14px;
+  padding: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #090c0e;
+}
+
+.language-option {
+  display: block;
+  position: relative;
+}
+
+.language-option + .language-option {
+  border-top: 1px solid var(--line);
+}
+
+.language-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.language-option-label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+}
+
+.language-option input:enabled:hover + .language-option-label,
+.language-option input:checked + .language-option-label {
+  background: #151b20;
+}
+
+.language-option input:focus-visible + .language-option-label {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.language-check {
+  visibility: hidden;
+  font-weight: bold;
+}
+
+.language-option input:checked + .language-option-label .language-check {
+  visibility: visible;
+}
+
+#selection-warning {
+  border-inline-start: 4px solid var(--accent);
+}
+#selection-warning .button-link {
+  margin-inline-start: 0.5em;
+}
+
+.plugin-state {
+  padding: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.plugin-state strong {
+  color: var(--text);
+}
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #121619;
+  font-size: 13px;
+}
+.status-strip strong {
+  color: #f2cd86;
+}
+.status-strip [data-state='selected'] {
+  color: #88dca6;
+}
+.status-strip [data-state='none'] {
+  color: #ffaaa1;
 }

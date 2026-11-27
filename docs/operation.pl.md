@@ -21,9 +21,9 @@ Pierwszą konfigurację wykonaj na postoju.
 
 ## Ustaw priorytet i sieć
 
-### Parowanie → Sparowane telefony i priorytety
+### Smartfony → Kolejność prób połączenia
 
-1. Po sparowaniu telefonu w jego ustawieniach Bluetooth otwórz zakładkę Parowanie i wybierz Odśwież listę.
+1. Po sparowaniu telefonu w jego ustawieniach Bluetooth otwórz zakładkę Smartfony i wybierz Odśwież listę.
 2. W polu Preferowana platforma wybierz Według listy, CarPlay albo Android Auto. Pośrednik najpierw spróbuje połączyć się z telefonami z wybranej grupy.
 3. Użyj ↑ Wyżej i ↓ Niżej, żeby zmienić kolejność w grupie. Wybierz Zapisz na donglu. Zmiana zacznie działać przy następnym łączeniu bez przerywania bieżącej sesji.
 
@@ -33,19 +33,21 @@ Po kolejnych niepowodzeniach dongiel czeka co najmniej 5, 10, 15, 20, 20, a nast
 
 ### Dodaj kolejny telefon lub usuń stary
 
-Aby dodać telefon i zachować dotychczasowe parowania, rozłącz bieżącą projekcję. Na czas parowania wyłącz Bluetooth i Wi-Fi w ustawieniach wcześniej używanych telefonów. W panelu wybierz **Parowanie → Dodaj telefon**. Na nowym iPhonie włącz Wi-Fi, otwórz **Ustawienia → Bluetooth**, wybierz **Dextend** i zaakceptuj CarPlay. Potem wybierz **Odśwież listę** w panelu. Dongiel przez dwie minuty wstrzymuje nowe próby wychodzące. Po upływie tego czasu sam wraca do zapisanych priorytetów.
+Aby dodać telefon i zachować dotychczasowe parowania, rozłącz bieżącą projekcję. Na czas parowania wyłącz Bluetooth i Wi-Fi w ustawieniach wcześniej używanych telefonów. W panelu wybierz **Smartfony → Dodaj smartfon**. Na nowym iPhonie włącz Wi-Fi, otwórz **Ustawienia → Bluetooth**, wybierz **Dextend** i zaakceptuj CarPlay. Potem wybierz **Odśwież listę** w panelu. Dongiel przez dwie minuty wstrzymuje nowe próby wychodzące. Po upływie tego czasu sam wraca do zapisanych priorytetów.
 
-Aby usunąć stary telefon, wybierz przy nim **Usuń** i potwierdź. Na starym iPhonie zapomnij Dextend w ustawieniach Bluetooth oraz w **Ustawienia → Ogólne → CarPlay → Dextend → Zapomnij ten samochód**. Lista w panelu pokazuje wpisy odczytane z rejestru Bluetooth dongla. Gdy rejestr jest niedostępny, możesz wybrać **Dodaj telefon** i odświeżyć listę po sparowaniu.
+Aby usunąć stary telefon, wybierz przy nim **Usuń** i potwierdź. Na starym iPhonie zapomnij Dextend w ustawieniach Bluetooth oraz w **Ustawienia → Ogólne → CarPlay → Dextend → Zapomnij ten samochód**. Lista w panelu pokazuje wpisy odczytane z rejestru Bluetooth dongla. Gdy rejestr jest niedostępny, możesz wybrać **Dodaj smartfon** i odświeżyć listę po sparowaniu.
 
-### Debug → Debug / Wi-Fi USB
+### Debug → Wi-Fi USB
 
 Zakładka pojawia się, gdy działa usługa sieci serwisowej i jest podłączona osobna karta Wi-Fi USB. Do zwykłego parowania i projekcji wystarczy wbudowane Wi-Fi pośrednika.
 
-1. Otwórz Debug i wybierz Skanuj ponownie. Przy swojej sieci naciśnij Wybierz albo wpisz jej nazwę w polu SSID.
-2. Wpisz hasło sieci WPA2 Personal i wybierz Zapamiętaj i połącz. Sprawdź stan w sekcji Połączenie.
-3. W Zapamiętane sieci użyj Połącz, aby wybrać sieć, lub Zapomnij, aby ją usunąć. Ponów połączenie uruchomi kolejną próbę.
+1. Wybierz **Skanuj ponownie**, a w wierszu sieci **Połącz**. Wpisz hasło WPA2 i wybierz **Zapamiętaj i połącz**. Sieć spoza wyników możesz dodać przez **Dodaj sieć ręcznie**.
+2. Przy nazwie sieci zobaczysz stan połączenia, a po połączeniu także adres IP, jeśli adapter już go uzyskał. **Rozłącz** zachowuje profil. **Zapomnij** go usuwa.
+3. **Ponów połączenie** wznawia próby z zapamiętanymi sieciami. W szczegółach sprawdzisz tryb zapisu i zdarzenia.
 
-W zakładce Parowanie przycisk Zapisz na donglu zmienia priorytety pośrednika. Przycisk Zapisz lokalnie w pozostałej konfiguracji zapisuje ustawienia w przeglądarce.
+### Joystick i język
+
+W zakładce **Sterowanie joystickiem** wybierz **Własne**, przypisz akcje do gestów i zapisz je na adapterze. Zachowaj przynajmniej jeden gest dla akcji **Wróć** i jeden dla **Zatwierdź**. Wybór **Domyślne** i zapis przywrócą standardowy układ, zachowując zapisane przypisania własne. W zakładce **Język** wybierz język panelu i planszy Dextend, a następnie wybierz **Zapisz język**.
 
 ## Aktualizacja lub usunięcie Dextend
 

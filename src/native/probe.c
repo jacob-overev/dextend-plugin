@@ -24,6 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "aa-sps.h"
+#include "joystick.h"
 #include "sdl-control.h"
 #define JSMN_STATIC
 #include "third-party/jsmn/jsmn.h"
@@ -1488,9 +1489,9 @@ static void forward_button(unsigned preset, int long_press)
 {
     if (preset > 6)
         return;
-    if (preset != 0)
-        aa_back_at = 0;
+
     if (preset == 6) {
+        aa_back_at = 0;
         event("INPUT", "PRESET_6 action=HOME_NOTIFICATION; no CarPlay HID command");
         uint64_t now = mono_ms();
         if (aa_mode && aa_video_focus == 1) {
@@ -1525,13 +1526,20 @@ static void forward_button(unsigned preset, int long_press)
     } buttons[] = {
         {106, "BACK", "BACK"}, {104, "SELECT", "SELECT"},
         {100, "PREVIOUS", "ROTARY_PREVIOUS"}, {101, "NEXT", "ROTARY_NEXT"},
-        {102, "AREA_UP", "UP"}, {103, "AREA_DOWN", "DOWN"}
-    }, horizontal_holds[] = {
+        {102, "AREA_UP", "UP"}, {103, "AREA_DOWN", "DOWN"},
         {111, "AREA_LEFT", "LEFT"}, {112, "AREA_RIGHT", "RIGHT"}
     };
-    const struct joystick_action *button = &buttons[preset];
+    static const unsigned gestures[] = {7,6,0,1,4,5};
+    static const unsigned action_index[] = {2,3,6,7,4,5,1,0};
+    unsigned gesture = gestures[preset];
     if (long_press && (preset == 2 || preset == 3))
-        button = &horizontal_holds[preset - 2];
+        gesture += 2;
+    char mapping[10];
+    joystick_read(JOYSTICK_FILE, mapping);
+    unsigned action = mapping[0] == 'C' ? (unsigned)(mapping[gesture + 1] - '0') : gesture;
+    const struct joystick_action *button = &buttons[action_index[action]];
+    if (action != 7)
+        aa_back_at = 0;
     if (aa_mode) {
         for (unsigned i = 0; i < IPC_CLIENTS; i++) {
             if (clients[i].fd < 0 || clients[i].type != 5)
@@ -1542,14 +1550,14 @@ static void forward_button(unsigned preset, int long_press)
                 event("INPUT", "PRESET_%u deferred: AA awaiting resume IDR", preset);
                 return;
             }
-            int home = !resume && preset == 0 && aa_back_at && now - aa_back_at <= 500;
+            int home = !resume && action == 7 && aa_back_at && now - aa_back_at <= 500;
             unsigned key = resume ? 12 : home ? 200 : button->command;
             unsigned char packet[UI_COMMAND_SIZE];
             /* OEM command 200 generates KEYCODE_HOME (3). A second Back
              * supplies a deliberate escape without guessing the phone's UI. */
             encode_ui_command(packet, 9, !aa_header_zero, key);
             int result = ipc_send(&clients[i], packet, sizeof(packet));
-            aa_back_at = preset == 0 && !home && !resume && !result ? now : 0;
+            aa_back_at = action == 7 && !home && !resume && !result ? now : 0;
             if (resume && !result) {
                 aa_initial_focus_at = 0;
                 aa_initial_focus_allowed = 0;

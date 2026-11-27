@@ -37,7 +37,6 @@
   <iframe
     title="Dextend Updater"
     id="updater"
-    src="https://updater.getdextend.com/"
     referrerpolicy="origin"
   ></iframe>
   <script>
@@ -89,8 +88,20 @@
         );
       }
     });
+    const updaterURL = new URL(site);
+    const noticeLink = document.querySelector('#notice a');
+    let panelLanguage = new URLSearchParams(location.search).get('lang');
+    if (panelLanguage) updaterURL.searchParams.set('lang', panelLanguage);
+    noticeLink.href = updaterURL.href;
+    document.addEventListener('dextend-languagechange', () => {
+      panelLanguage = document.documentElement.lang;
+      updaterURL.searchParams.set('lang', panelLanguage);
+      noticeLink.href = updaterURL.href;
+      frame.contentWindow.postMessage({ type: 'dextend-language', language: panelLanguage }, site);
+    });
     frame.addEventListener('load', () =>
-      frame.contentWindow.postMessage({ type: 'dextend-bridge' }, site),
+      frame.contentWindow.postMessage({ type: 'dextend-bridge', language: panelLanguage }, site),
     );
+    frame.src = updaterURL.href;
   </script>
 </html>
