@@ -43,12 +43,18 @@ info() {
     confirmed=false
     s=/etc/yamaha-sdl/usb-v1
     active=$(cat "$s/active" 2>/dev/null || true)
-    [ "$active" != none ] || active=$(cat "$s/service-release" 2>/dev/null || true)
+    selection=unknown
+    if [ "$active" = none ]; then
+        selection=none
+        active=$(cat "$s/service-release" 2>/dev/null || true)
+    elif [ "${#active}" = 64 ]; then
+        case "$active" in *[!0-9a-f]*) ;; *) selection=selected ;; esac
+    fi
     case "$active" in '' | *[!0-9a-f]*) active=none ;; esac
     if [ "${#active}" = 64 ] && [ -f "$s/releases/$active/version.txt" ]; then
         version=$(sed -n '1p' "$s/releases/$active/version.txt")
         sequence=$(sed -n '2p' "$s/releases/$active/version.txt")
-        [ "$(cat "$s/status" 2>/dev/null)" != ACTIVE ] || confirmed=true
+        if [ "$selection" = selected ] && [ "$(cat "$s/status" 2>/dev/null)" = ACTIVE ]; then confirmed=true; fi
     fi
     case "$version" in '' | *[!A-Za-z0-9._-]*) version=unknown ;; esac
     case "$sequence" in '' | *[!0-9]*) sequence=0 ;; esac
@@ -63,7 +69,7 @@ info() {
     case "$install_detail" in *[!A-Z0-9_]*) install_detail=UNKNOWN ;; esac
     compatible=false
     if [ "$(cat /etc/box_product_type 2>/dev/null)" = A15W ]; then compatible=true; fi
-    reply '200 OK' "{\"product\":\"Dextend\",\"protocol\":1,\"diagnostics\":1,\"stage\":\"$stage\",\"install_detail\":\"$install_detail\",\"version\":\"$version\",\"sequence\":\"$sequence\",\"confirmed\":$confirmed,\"compatible\":$compatible,\"boot\":\"$boot\",\"state\":\"$state\",\"detail\":\"$detail\",\"received\":$received,\"token\":\"$token\"}"
+    reply '200 OK' "{\"product\":\"Dextend\",\"protocol\":1,\"diagnostics\":1,\"stage\":\"$stage\",\"install_detail\":\"$install_detail\",\"version\":\"$version\",\"sequence\":\"$sequence\",\"selection\":\"$selection\",\"confirmed\":$confirmed,\"compatible\":$compatible,\"boot\":\"$boot\",\"state\":\"$state\",\"detail\":\"$detail\",\"received\":$received,\"token\":\"$token\"}"
 }
 if [ "$REQUEST_METHOD" = GET ]; then
     case "$uri" in

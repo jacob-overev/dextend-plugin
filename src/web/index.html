@@ -6,14 +6,14 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <title>Dextend / Console by Overev</title>
-    <link rel="stylesheet" href="console.css?v=build" />
-    <script defer src="i18n.js?v=build-language"></script>
+    <link rel="stylesheet" href="console.css?v=active-none" />
+    <script defer src="i18n.js?v=active-none"></script>
     <script defer src="console.js?v=build-language"></script>
     <script defer src="aa-video.js?v=build-aa-dpi"></script>
     <script defer src="debug.js?v=build"></script>
     <script defer src="phones.js?v=build-pairing"></script>
     <script defer src="restore.js?v=build"></script>
-    <script defer src="diagnostics.js?v=build"></script>
+    <script defer src="diagnostics.js?v=active-none"></script>
   </head>
   <body>
     <div class="shell">
@@ -30,6 +30,11 @@
         <span data-i18n>Wersja Dextend</span> <strong data-plugin-version>—</strong>
       </p>
       <main>
+        <aside id="selection-warning" class="panel" role="status" hidden>
+          <strong data-i18n>Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj aktualizatora.</strong>
+          <a class="button-link" href="/dextend/update/" data-i18n>Otwórz updater</a>
+        </aside>
+        <p id="selection-unknown" role="status" hidden data-i18n>Nie można odczytać stanu dodatku.</p>
         <div class="toolbar">
           <div>
             <span class="dot"></span

@@ -261,6 +261,9 @@ class UpdaterTests(VerifierFixture):
         status, _, info = self.request("/v1/info")
         self.assertEqual(status, 200)
         self.assertEqual(info["version"], "0.15-alpha")
+        self.assertEqual(info["selection"], "none")
+        (state / "status").write_text("ACTIVE\n")
+        self.assertFalse(self.request("/v1/status")[2]["confirmed"])
         self.assertFalse(info["confirmed"])
 
     def test_log_is_bounded_and_filters_malformed_records(self):

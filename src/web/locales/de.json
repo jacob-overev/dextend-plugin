@@ -370,5 +370,7 @@
   "Standard": "Standard",
   "Media": "Medien",
   "Heartbeat": "Taktsignal",
-  "Model": "Modell"
+  "Model": "Modell",
+  "Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj aktualizatora.": "Add-on deaktiviert (active=none). Dextend über USB neu installieren oder den Updater verwenden.",
+  "Nie można odczytać stanu dodatku.": "Add-on-Status nicht lesbar."
 }

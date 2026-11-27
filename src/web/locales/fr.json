@@ -370,5 +370,7 @@
   "Standard": "Standard",
   "Media": "Médias",
   "Heartbeat": "Signal de présence",
-  "Model": "Modèle"
+  "Model": "Modèle",
+  "Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj aktualizatora.": "Extension désactivée (active=none). Réinstallez Dextend par USB ou utilisez le programme de mise à jour.",
+  "Nie można odczytać stanu dodatku.": "État de l’extension indisponible."
 }

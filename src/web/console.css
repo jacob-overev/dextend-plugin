@@ -827,3 +827,10 @@ header > .badge {
   min-width: 180px;
   max-width: 100%;
 }
+
+#selection-warning {
+  border-inline-start: 4px solid var(--accent);
+}
+#selection-warning .button-link {
+  margin-inline-start: 0.5em;
+}

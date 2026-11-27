@@ -9,6 +9,26 @@
   const refresh = document.querySelector('#diagnostics-refresh');
   const copy = document.querySelector('#diagnostics-copy');
   const download = document.querySelector('#diagnostics-download');
+  const warning = document.querySelector('#selection-warning');
+  const unknown = document.querySelector('#selection-unknown');
+  const api = new URL('/v1/info', location.href);
+  api.port = '8765';
+  async function checkSelection() {
+    if (!document.hidden) {
+      try {
+        const response = await fetch(api, {cache: 'no-store', signal: AbortSignal.timeout(4500)});
+        if (!response.ok) throw new Error('status');
+        const {selection} = await response.json();
+        warning.hidden = selection !== 'none';
+        unknown.hidden = selection === 'none' || selection === 'selected';
+      } catch {
+        warning.hidden = true;
+        unknown.hidden = false;
+      }
+    }
+    setTimeout(checkSelection, 5000);
+  }
+  checkSelection();
   let busy = false;
   async function load() {
     if (busy || panel.hidden || document.hidden) return;

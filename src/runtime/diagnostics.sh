@@ -76,6 +76,9 @@ case "${1:-}" in
         printf 'version='
         head -c 80 /tmp/dextend-service/waiting-version 2>/dev/null || true
         printf '\nINSTALL AND START\n'
+        if [ "$(cat /etc/yamaha-sdl/usb-v1/active 2>/dev/null)" = none ]; then
+            printf 'Dextend disabled (active=none). Reinstall via USB or use the updater.\n'
+        fi
         for n in status active pending attempted confirmed service-release last-boot-failure; do
             printf '%s=' "$n"
             if regular "/etc/yamaha-sdl/usb-v1/$n"; then

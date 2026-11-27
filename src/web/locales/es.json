@@ -370,5 +370,7 @@
   "Standard": "Estándar",
   "Media": "Multimedia",
   "Heartbeat": "Señal de actividad",
-  "Model": "Modelo"
+  "Model": "Modelo",
+  "Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj aktualizatora.": "Complemento desactivado (active=none). Reinstala Dextend por USB o usa el actualizador.",
+  "Nie można odczytać stanu dodatku.": "Estado del complemento no disponible."
 }

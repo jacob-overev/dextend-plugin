@@ -370,5 +370,7 @@
   "Standard": "Standardní",
   "Media": "Média",
   "Heartbeat": "Signál aktivity",
-  "Model": "Model"
+  "Model": "Model",
+  "Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj aktualizatora.": "Doplněk je vypnutý (active=none). Znovu nainstalujte Dextend přes USB nebo použijte aktualizátor.",
+  "Nie można odczytać stanu dodatku.": "Stav doplňku nelze načíst."
 }

@@ -1,4 +1,4 @@
 {
-  "pl": ["Zakładka Język zapisuje na adapterze wspólny język panelu WWW i planszy Dextend. Dostępne są polski, angielski, niemiecki, francuski, hiszpański, portugalski brazylijski, włoski i czeski.", "Po zapisie panel przełącza się od razu. Gdy plansza Dextend jest widoczna, aktualizuje się automatycznie. Podczas projekcji zmiana będzie widoczna po powrocie do planszy."],
-  "en": ["The Language tab saves one adapter language for the web panel and the Dextend card. Choose Polish, English, German, French, Spanish, Brazilian Portuguese, Italian or Czech.", "The web panel switches immediately after saving. The Dextend card refreshes automatically while visible. During projection the new language appears when you return to the card."]
+  "pl": ["Gdy adapter zgłasza active=none, panel wyświetla ostrzeżenie nad zakładkami i odsyła do aktualizatora. Raport diagnostyczny zawiera informację o wyłączeniu dodatku i instrukcję reinstalacji."],
+  "en": ["When the adapter reports active=none, the panel displays a warning above the tabs and links to the updater. The diagnostic report records that the add-on is disabled and explains how to reinstall it."]
 }

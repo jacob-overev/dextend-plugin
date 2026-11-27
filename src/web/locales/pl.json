@@ -370,5 +370,7 @@
   "Standard": "Tryb standardowy",
   "Media": "Multimedia",
   "Heartbeat": "Sygnał podtrzymania",
-  "Model": "Model"
+  "Model": "Model",
+  "Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj aktualizatora.": "Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj aktualizatora.",
+  "Nie można odczytać stanu dodatku.": "Nie można odczytać stanu dodatku."
 }
