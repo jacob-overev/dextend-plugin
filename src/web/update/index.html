@@ -74,6 +74,11 @@
     const site = 'https://updater.getdextend.com',
       frame = document.querySelector('iframe');
     const notice = document.getElementById('notice');
+    // The iframe loads and exchanges requests while the loading screen is visible.
+    const minimumDisplay = new Promise(resolve => {
+      requestAnimationFrame(() => setTimeout(resolve, 3000));
+    });
+    let updaterReady = false;
     const slowLoad = setTimeout(() => notice.classList.add('delayed'), 10000);
     document.getElementById('retry').addEventListener('click', () => location.reload());
     const api = new URL(location.href);
@@ -99,8 +104,11 @@
         (body && (body.byteLength || body.length) > 65536)
       )
         return;
-      clearTimeout(slowLoad);
-      notice.hidden = true;
+      if (!updaterReady) {
+        updaterReady = true;
+        clearTimeout(slowLoad);
+        minimumDisplay.then(() => { notice.hidden = true; });
+      }
       try {
         const headers = {};
         if (token) headers['X-Dextend-Token'] = token;

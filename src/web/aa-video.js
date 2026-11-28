@@ -102,6 +102,7 @@
   }
   function edited() {
     render();
+    refreshChanges();
     i18n.set(
       status,
       !validDpi(dpi.valueAsNumber)
@@ -117,15 +118,13 @@
       return;
     }
     edited();
-    transfer(true);
   });
   [...inputs, dpi].forEach((input) => input.addEventListener('input', edited));
-  for (const input of [...inputs, dpi]) input.addEventListener('change', () => transfer(true));
+
   moves.forEach((button, i) =>
     button.addEventListener('click', () => {
       setValues(shifted(geometry(), i));
       edited();
-      transfer(true);
     }),
   );
   async function transfer(write) {
@@ -179,7 +178,7 @@
         i18n.set(status, 'Wczytano profil z dongla.');
       }
     } catch (error) {
-      if (write) settingNotice('video','Błąd zapisu', () => transfer(true));
+      if (write) settingNotice('video','Błąd zapisu');
       i18n.set(status, i18n.errorKey(error));
     } finally {
       busy = false;
@@ -189,8 +188,14 @@
   reload.addEventListener('click', () => transfer(false));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    transfer(true);
   });
+  trackDraft('video', () => !!token && JSON.stringify(values()) !== saved,
+    () => canSave, () => transfer(true), () => {
+      const v = JSON.parse(saved);
+      setValues(v);
+      dpi.value = v[6];
+      edited();
+    });
   function loadWhenVisible() {
     if (panel.hidden || attempted) return;
     attempted = true;

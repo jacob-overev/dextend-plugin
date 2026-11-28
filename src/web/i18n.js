@@ -126,30 +126,49 @@ const i18n = (() => {
       options.disabled = false;
       let savedCode = data.language;
       let savedDictionary = messages;
-      async function selectLanguage(code) {
-        if (options.disabled) return;
-        options.disabled = true;
-        settingNotice('language', 'Zapisywanie na donglu…');
-        try {
-          const dictionary = await catalog(code);
-          useLanguage(code, dictionary);
-          const saved = await preference({
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
-            body: JSON.stringify(code),
-          });
-          if (saved.language !== code) throw new Error('Unexpected language');
-          savedCode = code;
-          savedDictionary = dictionary;
-          settingNotice('language', 'Zapisano');
-        } catch {
-          useLanguage(savedCode, savedDictionary);
-          settingNotice('language', 'Błąd zapisu', () => selectLanguage(code));
-        } finally {
-          options.disabled = false;
-        }
+      let revision = 0;
+      let loading = false;
+      function discardLanguage() {
+        revision++;
+        loading = false;
+        useLanguage(savedCode, savedDictionary);
+        set(status, '');
       }
-      options.addEventListener('change', () => selectLanguage(form.elements.language.value));
+      trackDraft('language', () => form.elements.language.value !== savedCode,
+        () => !loading, async () => {
+          const code = language;
+          try {
+            const result = await preference({
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
+              body: JSON.stringify(code),
+            });
+            if (result.language !== code) throw new Error();
+            savedCode = code;
+            savedDictionary = messages;
+            settingNotice('language', 'Zapisano');
+          } catch {
+            settingNotice('language', 'Błąd zapisu');
+          }
+        }, discardLanguage);
+      options.addEventListener('change', async () => {
+        const request = ++revision;
+        const code = form.elements.language.value;
+        loading = true;
+        refreshChanges();
+        try {
+          const dictionary = code === savedCode ? savedDictionary : await catalog(code);
+          if (request === revision) useLanguage(code, dictionary);
+        } catch {
+          if (request === revision) {
+            discardLanguage();
+            set(status, 'Nie udało się wczytać języka z adaptera. Odśwież panel.');
+          }
+        } finally {
+          if (request === revision) loading = false;
+          refreshChanges();
+        }
+      });
     } catch {
       if (status) set(status, 'Nie udało się wczytać języka z adaptera. Odśwież panel.');
     }

@@ -60,11 +60,13 @@ function panel(file, language, responses) {
     return {ok: status < 400, status, headers: {get: () => type}, json: async () => data};
   }
   const settingNotice = (area, key) => { el('#notice-' + area).textContent = key; };
-  const context = {settingNotice, document, window: new Element(), i18n, fetch, AbortSignal,
+  const drafts = {};
+  const trackDraft = (name,dirty,valid,save,discard) => { drafts[name] = {dirty,valid,save,discard}; };
+  const context = {trackDraft, refreshChanges() {}, settingNotice, document, window: new Element(), i18n, fetch, AbortSignal,
     requestAnimationFrame() {}, setTimeout(fn, delay) { timers.push({fn, delay}); }};
   vm.runInNewContext(readFileSync(join(__dirname, '../../src/web', file), 'utf8'), context,
                      {filename: file});
-  return {el, document, calls, timers, i18n, inputs, moves};
+  return {drafts, el, document, calls, timers, i18n, inputs, moves};
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -127,7 +129,8 @@ for (const [direction, expected] of [[0,[46,74,32,40]], [1,[42,78,32,40]],
     await settle();
     assert.equal(p.el('#aa-profile').value, 'yamaha');
     p.moves[direction].emit('click');
-    assert.equal(p.calls.length, 2);
+    assert.equal(p.calls.length, 1);
+    await p.drafts.video.save();
     await settle();
     assert.equal(p.calls.length, 2);
     assert.equal(p.calls[1].url, '/cgi-bin/dextend-phones?view=aa-video');
@@ -155,7 +158,7 @@ test('AA rejects invalid geometry and permits a corrected manual edit', async ()
 
 const phones = [{id: 'AA', name: 'First', platform: 'android-auto'},
                 {id: 'BB', name: 'Second', platform: 'carplay'}];
-test('phone order saves immediately and tab navigation does not duplicate the write', async () => {
+test('phone order waits for confirmation across tab navigation', async () => {
   const p = panel('phones.js', 'en', [
     {data: {devices: phones, preferred: 'none', token: 'session'}}, {data: {saved: true}}]);
   await settle();
@@ -165,7 +168,8 @@ test('phone order saves immediately and tab navigation does not duplicate the wr
   down.emit('click');
   assert.equal(e('#phone-refresh').disabled, true);
   p.document.emit('dextend-tab-change');
-  assert.equal(p.calls.length, 2);
+  assert.equal(p.calls.length, 1);
+  await p.drafts.phones.save();
   await settle();
   assert.deepEqual(JSON.parse(p.calls[1].body), {schema: 1, preferred: 'none', order: ['BB','AA']});
   assert.equal(e('#phone-refresh').disabled, false);
@@ -186,7 +190,7 @@ test('pairing remains available while the registry is starting', async () => {
 test('AA saves a DPI-only change, validates its range and keeps it across geometry presets', async () => {
   const original = [624,352,44,76,32,40];
   const get = (dpi) => ({data: {geometry: original, defaultGeometry: original, dpi, defaultDpi: 120, token: 'session'}});
-  const p = panel('aa-video.js', 'pl', [get(120), {data: {saved: true, reloadRequested: false}}, {data:{saved:true,reloadRequested:false}}, {data:{saved:true,reloadRequested:false}}, get(161)]);
+  const p = panel('aa-video.js', 'pl', [get(120), {data: {saved: true, reloadRequested: false}}, get(161)]);
   await settle();
   const dpi = p.el('#aa-dpi'), profile = p.el('#aa-profile');
   assert.equal(dpi.valueAsNumber, 120);
@@ -200,7 +204,7 @@ test('AA saves a DPI-only change, validates its range and keeps it across geomet
     dpi.emit('input');
     assert.equal(profile.value, 'yamaha');
   }
-  dpi.emit('change');
+  assert.equal(p.drafts.video.valid(), true);
   await settle();
   for (const preset of ['center', 'yamaha']) {
     profile.value = preset;
@@ -211,8 +215,9 @@ test('AA saves a DPI-only change, validates its range and keeps it across geomet
   }
   p.el('#aa-video').emit('submit');
   await settle();
-  assert.equal(p.calls.length, 4);
-  assert.deepEqual(JSON.parse(p.calls[3].body), [...original,121]);
+  assert.equal(p.calls.length, 1);
+  await p.drafts.video.save();
+  assert.deepEqual(JSON.parse(p.calls[1].body), [...original,121]);
   assert.match(p.el('#notice-video').textContent, /Uruchom ponownie dongiel/);
   p.el('#aa-reload').emit('click');
   await settle();

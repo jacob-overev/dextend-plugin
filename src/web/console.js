@@ -46,6 +46,49 @@ nav.addEventListener('keydown', (event) => {
   next.click();
 });
 window.addEventListener('hashchange', navigate);
+const drafts = new Map();
+let committing = false;
+function refreshChanges() {
+  const pending = [...drafts.values()].filter(entry => entry.dirty());
+  $('#commit-changes').disabled = committing || !pending.length || pending.some(entry => !entry.valid());
+  $('#discard-changes').disabled = committing || !pending.length;
+  i18n.set($('#changes-status'), committing ? 'Zapisywanie na donglu…' : pending.length ? 'Niezapisane zmiany' : 'Brak niezapisanych zmian');
+}
+function trackDraft(name, dirty, valid, save, discard) {
+  drafts.set(name, {dirty, valid, save, discard});
+  refreshChanges();
+}
+$('#commit-changes').onclick = async () => {
+  if ($('#commit-changes').disabled) return;
+  committing = true;
+  $('#pages').inert = true;
+  refreshChanges();
+  try {
+    for (const entry of drafts.values()) {
+      if (!entry.dirty()) continue;
+      await entry.save();
+      if (entry.dirty()) break;
+    }
+  } finally {
+    committing = false;
+    $('#pages').inert = false;
+    refreshChanges();
+  }
+};
+$('#discard-changes').onclick = () => {
+  for (const [name, entry] of drafts) {
+    if (!entry.dirty()) continue;
+    entry.discard();
+    document.getElementById('notice-' + name)?.remove();
+  }
+  refreshChanges();
+};
+window.addEventListener('beforeunload', event => {
+  if ([...drafts.values()].some(entry => entry.dirty())) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
 function settingNotice(section, message, retry, persistent = false) {
   const host = $('#save-notices');
   document.getElementById('notice-' + section)?.remove();
@@ -117,7 +160,7 @@ function mapChanged() {
   mapCanSave = joyToken && !joyBusy && !invalid && JSON.stringify(d) !== JSON.stringify(savedMap);
   i18n.set($('#map-status'), invalid ? 'Przypisz akcje Zatwierdź i Wróć.' : '');
 }
-$('#joystick-editor').onchange = () => { mapChanged(); saveMap(); };
+$('#joystick-editor').onchange = () => { mapChanged(); refreshChanges(); };
 $('[name=mode][value=' + savedMap.mode + ']').checked = true;
 mapChanged();
 
@@ -175,9 +218,15 @@ async function saveMap() {
   } catch {
     joyBusy = false;
     joyControls();
-    settingNotice('joystick','Błąd zapisu', saveMap);
+    settingNotice('joystick','Błąd zapisu');
   }
 }
+trackDraft('joystick', () => joyToken && JSON.stringify(mapDraft()) !== JSON.stringify(savedMap),
+  () => mapCanSave, saveMap, () => {
+    $('[name=mode][value=' + savedMap.mode + ']').checked = true;
+    selectors.forEach((select, index) => select.value = savedMap.map[index]);
+    mapChanged();
+  });
 document.addEventListener('dextend-tab-change', loadJoystick);
 $('#aa-profile').addEventListener('change', () => {
   if ($('#aa-profile').value === 'custom') {

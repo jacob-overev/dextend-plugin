@@ -84,6 +84,7 @@
     document.querySelector('#preference').hidden = devices.length < 2 && preference.value === 'none';
     refresh.disabled = busy || (!!token && dirty());
     form.setAttribute('aria-busy', String(busy));
+    refreshChanges();
   }
   function group(device) {
     if (preference.value === 'none') return 0;
@@ -136,7 +137,7 @@
         button.addEventListener('click', () => {
           [devices[index], devices[target]] = [devices[target], devices[index]];
           render(device.id, step);
-          savePhones();
+          refreshChanges();
         });
         actions.append(button);
         if (device.id === focusId && step === direction)
@@ -213,7 +214,7 @@
   }
   preference.addEventListener('change', () => {
     render();
-    savePhones();
+    refreshChanges();
   });
   refresh.addEventListener('click', load);
   pair.addEventListener('click', async () => {
@@ -257,18 +258,18 @@
       settingNotice('phones', 'Zapisano');
       i18n.set(status, 'Zapisano na donglu. Kolejność obowiązuje przy następnym łączeniu.');
     } catch (error) {
-      settingNotice('phones', 'Błąd zapisu', savePhones);
+      settingNotice('phones', 'Błąd zapisu');
       i18n.set(status, i18n.errorKey(error));
     } finally {
       busy = false;
       render();
     }
   }
-  window.addEventListener('beforeunload', (event) => {
-    if (token && dirty()) {
-      event.preventDefault();
-      event.returnValue = '';
-    }
+  trackDraft('phones', () => !!token && dirty(), () => !busy && registryReady, savePhones, () => {
+    const previous = JSON.parse(saved);
+    preference.value = previous.preferred;
+    devices.sort((a,b) => previous.order.indexOf(a.id) - previous.order.indexOf(b.id));
+    render();
   });
   load();
 })();

@@ -305,5 +305,7 @@
   "Zapisano": "Enregistré",
   "Błąd zapisu": "Échec de l’enregistrement",
   "Ponów": "Réessayer",
-  "Uruchom ponownie": "Redémarrer l’adaptateur"
+  "Uruchom ponownie": "Redémarrer l’adaptateur",
+  "Zapisz zmiany": "Enregistrer",
+  "Niezapisane zmiany": "Modifications non enregistrées"
 }

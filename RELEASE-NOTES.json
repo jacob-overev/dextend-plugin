@@ -1,10 +1,12 @@
 {
   "pl": [
-    "Automatyczny zapis języka, joysticka, preferencji smartfonów i obrazu AA. Panel pokazuje wynik nad zakładkami.",
-    "Przycisk restartu przy wymaganej zmianie obrazu i czerwone serce prowadzące do strony wsparcia."
+    "Stały dolny pasek pozwala zapisać lub cofnąć zmiany języka, joysticka, preferencji smartfonów i obrazu Android Auto z kilku zakładek naraz.",
+    "Po prawej stronie paska jest przycisk wsparcia. Na mniejszych ekranach etykiety wsparcia i cofania ustępują miejsca ikonom.",
+    "Ekran ładowania updatera pozostaje widoczny przez co najmniej trzy sekundy."
   ],
   "en": [
-    "Automatically save language, joystick, smartphone and Android Auto display settings. Save feedback appears above the tabs.",
-    "Restart when required by a display setting and open the support page using the red heart."
+    "The fixed bottom bar lets you save or discard language, joystick, smartphone and Android Auto display changes across tabs.",
+    "The support link is on the right of the bottom bar. On smaller screens the support and discard controls use compact icons.",
+    "The updater loading screen remains visible for at least three seconds."
   ]
 }

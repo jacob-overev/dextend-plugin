@@ -305,5 +305,7 @@
   "Zapisano": "Salvo",
   "Błąd zapisu": "Falha ao salvar",
   "Ponów": "Tentar novamente",
-  "Uruchom ponownie": "Reiniciar o adaptador"
+  "Uruchom ponownie": "Reiniciar o adaptador",
+  "Zapisz zmiany": "Salvar alterações",
+  "Niezapisane zmiany": "Alterações não salvas"
 }

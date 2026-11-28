@@ -305,5 +305,7 @@
   "Zapisano": "Saved",
   "Błąd zapisu": "Could not save",
   "Ponów": "Retry",
-  "Uruchom ponownie": "Restart adapter"
+  "Uruchom ponownie": "Restart adapter",
+  "Zapisz zmiany": "Save changes",
+  "Niezapisane zmiany": "Unsaved changes"
 }
