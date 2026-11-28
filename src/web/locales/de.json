@@ -300,5 +300,10 @@
   "To trwa dłużej niż zwykle": "Das dauert länger als üblich",
   "Pozostań w sieci Wi-Fi adaptera.": "Bleib mit dem WLAN des Adapters verbunden.",
   "Sprawdź dostęp do internetu, pozostając w sieci Wi-Fi adaptera.": "Prüfe die Internetverbindung, während du mit dem WLAN des Adapters verbunden bleibst.",
-  "Otwórz w nowej karcie": "In neuem Tab öffnen"
+  "Otwórz w nowej karcie": "In neuem Tab öffnen",
+  "Wsparcie": "Unterstützen",
+  "Zapisano": "Gespeichert",
+  "Błąd zapisu": "Speichern fehlgeschlagen",
+  "Ponów": "Erneut versuchen",
+  "Uruchom ponownie": "Adapter neu starten"
 }

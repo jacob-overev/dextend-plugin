@@ -7,7 +7,6 @@
   const form = document.querySelector('#phone-settings');
   const preference = document.querySelector('#phone-preferred');
   const list = document.querySelector('#phone-devices');
-  const save = document.querySelector('#phone-save');
   const refresh = document.querySelector('#phone-refresh');
   const status = document.querySelector('#phone-status');
   const pair = document.querySelector('#phone-pair');
@@ -84,7 +83,6 @@
     pair.disabled = busy || !token || projectionActive;
     document.querySelector('#preference').hidden = devices.length < 2 && preference.value === 'none';
     refresh.disabled = busy || (!!token && dirty());
-    save.disabled = busy || !registryReady || !token || !dirty();
     form.setAttribute('aria-busy', String(busy));
   }
   function group(device) {
@@ -137,8 +135,8 @@
           group(devices[target]) !== group(device);
         button.addEventListener('click', () => {
           [devices[index], devices[target]] = [devices[target], devices[index]];
-          i18n.set(status, 'Kolejność zmieniona. Zapisz ją na donglu.');
           render(device.id, step);
+          savePhones();
         });
         actions.append(button);
         if (device.id === focusId && step === direction)
@@ -214,8 +212,8 @@
     }
   }
   preference.addEventListener('change', () => {
-    i18n.set(status, 'Priorytet zmieniony. Zapisz go na donglu.');
     render();
+    savePhones();
   });
   refresh.addEventListener('click', load);
   pair.addEventListener('click', async () => {
@@ -241,28 +239,31 @@
   }
   document.addEventListener('dextend-tab-change', refreshVisible);
   document.addEventListener('visibilitychange', refreshVisible);
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (save.disabled) return;
+  form.addEventListener('submit', event => event.preventDefault());
+  async function savePhones() {
+    if (busy || !registryReady || !token || !dirty()) return;
     const body = JSON.stringify(payload());
     busy = true;
     render();
-    i18n.set(status, 'Zapisywanie na donglu…');
+    settingNotice('phones', 'Zapisywanie na donglu…');
     try {
-      await request({
+      const result = await request({
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
         body,
       });
+      if (!result.saved) throw Error();
       saved = body;
+      settingNotice('phones', 'Zapisano');
       i18n.set(status, 'Zapisano na donglu. Kolejność obowiązuje przy następnym łączeniu.');
     } catch (error) {
+      settingNotice('phones', 'Błąd zapisu', savePhones);
       i18n.set(status, i18n.errorKey(error));
     } finally {
       busy = false;
       render();
     }
-  });
+  }
   window.addEventListener('beforeunload', (event) => {
     if (token && dirty()) {
       event.preventDefault();

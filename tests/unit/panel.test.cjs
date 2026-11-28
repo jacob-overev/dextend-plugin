@@ -59,7 +59,8 @@ function panel(file, language, responses) {
     const {status = 200, data, type = 'application/json'} = item;
     return {ok: status < 400, status, headers: {get: () => type}, json: async () => data};
   }
-  const context = {document, window: new Element(), i18n, fetch, AbortSignal,
+  const settingNotice = (area, key) => { el('#notice-' + area).textContent = key; };
+  const context = {settingNotice, document, window: new Element(), i18n, fetch, AbortSignal,
     requestAnimationFrame() {}, setTimeout(fn, delay) { timers.push({fn, delay}); }};
   vm.runInNewContext(readFileSync(join(__dirname, '../../src/web', file), 'utf8'), context,
                      {filename: file});
@@ -124,18 +125,14 @@ for (const [direction, expected] of [[0,[46,74,32,40]], [1,[42,78,32,40]],
       {data: {geometry: original, defaultGeometry: original, dpi: 120, defaultDpi: 120, token: 'session'}},
       {data: {saved: true, reloadRequested: true}}]);
     await settle();
-    assert.equal(p.el('#aa-save').disabled, true);
     assert.equal(p.el('#aa-profile').value, 'yamaha');
     p.moves[direction].emit('click');
-    assert.equal(p.el('#aa-save').disabled, false);
-    p.el('#aa-video').emit('submit');
-    p.el('#aa-video').emit('submit');
+    assert.equal(p.calls.length, 2);
     await settle();
     assert.equal(p.calls.length, 2);
     assert.equal(p.calls[1].url, '/cgi-bin/dextend-phones?view=aa-video');
     assert.deepEqual(JSON.parse(p.calls[1].body), [624,352,...expected,120]);
     assert.equal(p.calls[1].headers['X-Dextend-Token'], 'session');
-    assert.equal(p.el('#aa-save').disabled, true);
   });
 }
 
@@ -147,20 +144,18 @@ test('AA rejects invalid geometry and permits a corrected manual edit', async ()
   for (const [index, value] of [[0,0], [1,482], [2,1], [3,798], [4,478], [5,-2]]) {
     p.inputs[index].value = value;
     p.inputs[index].emit('input');
-    assert.equal(p.el('#aa-save').disabled, true);
     assert.ok(p.moves.every((move) => move.disabled));
     p.el('#aa-video').emit('submit');
     p.inputs[index].value = original[index];
   }
   p.inputs[0].value = 640;
   p.inputs[0].emit('input');
-  assert.equal(p.el('#aa-save').disabled, false);
   assert.equal(p.calls.length, 1);
 });
 
 const phones = [{id: 'AA', name: 'First', platform: 'android-auto'},
                 {id: 'BB', name: 'Second', platform: 'carplay'}];
-test('phone order remains editable until saved and a tab change keeps pending changes', async () => {
+test('phone order saves immediately and tab navigation does not duplicate the write', async () => {
   const p = panel('phones.js', 'en', [
     {data: {devices: phones, preferred: 'none', token: 'session'}}, {data: {saved: true}}]);
   await settle();
@@ -168,13 +163,11 @@ test('phone order remains editable until saved and a tab change keeps pending ch
   const down = e('#phone-devices').children[0].children[1].children[1];
   assert.equal(down.disabled, false);
   down.emit('click');
-  assert.equal(e('#phone-save').disabled, false);
   assert.equal(e('#phone-refresh').disabled, true);
   p.document.emit('dextend-tab-change');
-  assert.equal(p.calls.length, 1);
-  await e('#phone-settings').emit('submit');
+  assert.equal(p.calls.length, 2);
+  await settle();
   assert.deepEqual(JSON.parse(p.calls[1].body), {schema: 1, preferred: 'none', order: ['BB','AA']});
-  assert.equal(e('#phone-save').disabled, true);
   assert.equal(e('#phone-refresh').disabled, false);
 });
 
@@ -183,7 +176,6 @@ test('pairing remains available while the registry is starting', async () => {
     {data: {devices: [], preferred: 'none', registryReady: false, token: 'session'}},
     {data: {requested: true}}]);
   await settle();
-  assert.equal(p.el('#phone-save').disabled, true);
   assert.equal(p.el('#phone-preferred').disabled, true);
   assert.equal(p.el('#phone-pair').disabled, false);
   await p.el('#phone-pair').emit('click');
@@ -194,37 +186,35 @@ test('pairing remains available while the registry is starting', async () => {
 test('AA saves a DPI-only change, validates its range and keeps it across geometry presets', async () => {
   const original = [624,352,44,76,32,40];
   const get = (dpi) => ({data: {geometry: original, defaultGeometry: original, dpi, defaultDpi: 120, token: 'session'}});
-  const p = panel('aa-video.js', 'pl', [get(120), {data: {saved: true, reloadRequested: false}}, get(161)]);
+  const p = panel('aa-video.js', 'pl', [get(120), {data: {saved: true, reloadRequested: false}}, {data:{saved:true,reloadRequested:false}}, {data:{saved:true,reloadRequested:false}}, get(161)]);
   await settle();
-  const dpi = p.el('#aa-dpi'), profile = p.el('#aa-profile'), save = p.el('#aa-save');
+  const dpi = p.el('#aa-dpi'), profile = p.el('#aa-profile');
   assert.equal(dpi.valueAsNumber, 120);
-  assert.equal(save.disabled, true);
   for (const invalid of ['', 119, 241, 120.5]) {
     dpi.value = invalid;
     dpi.emit('input');
-    assert.equal(save.disabled, true);
     p.el('#aa-video').emit('submit');
   }
   for (const value of [240, 130, 160, 121]) {
     dpi.value = value;
     dpi.emit('input');
-    assert.equal(save.disabled, false);
     assert.equal(profile.value, 'yamaha');
   }
+  dpi.emit('change');
+  await settle();
   for (const preset of ['center', 'yamaha']) {
     profile.value = preset;
     profile.emit('change');
+    await settle();
     assert.equal(dpi.valueAsNumber, 121);
     assert.equal(profile.value, preset);
   }
   p.el('#aa-video').emit('submit');
   await settle();
-  assert.equal(p.calls.length, 2);
-  assert.deepEqual(JSON.parse(p.calls[1].body), [...original,121]);
-  assert.match(p.el('#aa-status').textContent, /Uruchom ponownie dongiel/);
-  assert.equal(save.disabled, true);
+  assert.equal(p.calls.length, 4);
+  assert.deepEqual(JSON.parse(p.calls[3].body), [...original,121]);
+  assert.match(p.el('#notice-video').textContent, /Uruchom ponownie dongiel/);
   p.el('#aa-reload').emit('click');
   await settle();
   assert.equal(dpi.valueAsNumber, 161);
-  assert.equal(save.disabled, true);
 });

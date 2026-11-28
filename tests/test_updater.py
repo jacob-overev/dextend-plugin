@@ -109,6 +109,9 @@ class UpdaterTests(VerifierFixture):
             .replace("w=/tmp/dextend-updater", "w=" + str(self.w))
         )
         api = api.replace("s=/etc/yamaha-sdl/usb-v1", "s=" + str(self.w / "installed"))
+        api = api.replace("/tmp/dextend-aa-restart-required", str(self.w / "restart-required"))
+        api = api.replace("/tmp/dextend-usb-lock", str(self.w / "installer-lock"))
+        api = api.replace("sleep 2; sync; reboot;", "true;")
         self.script = self.w / "api.sh"
         self.script.write_text(api)
         (self.w / "updater-events.sh").write_bytes(
@@ -360,6 +363,17 @@ class UpdaterTests(VerifierFixture):
         self.request("/v1/begin", "POST", self.manifest())
         self.assertEqual(self.request("/v1/cancel", "POST", b"")[0], 200)
         self.assertFalse((self.w / "image.img").exists())
+
+    def test_restart_only_for_pending_settings_on_idle_adapter(self):
+        uri = "/v1/settings-reboot"
+        self.assertEqual(self.request(uri, "POST")[0], 409)
+        (self.w / "restart-required").touch()
+        self.assertTrue(self.request("/v1/info")[2]["settingsRestart"])
+        (self.w / "state").write_text("checking")
+        self.assertEqual(self.request(uri, "POST")[0], 409)
+        (self.w / "state").write_text("idle")
+        self.assertEqual(self.request(uri, "POST", token="invalid")[0], 403)
+        self.assertEqual(self.request(uri, "POST")[0], 202)
 
     def test_install_state_prevents_reset(self):
         (self.w / "state").write_text("installing\n")

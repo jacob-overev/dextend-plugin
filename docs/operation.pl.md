@@ -25,7 +25,7 @@ Pierwszą konfigurację wykonaj na postoju.
 
 1. Po sparowaniu telefonu w jego ustawieniach Bluetooth otwórz zakładkę Smartfony i wybierz Odśwież listę.
 2. W polu Preferowana platforma wybierz Według listy, CarPlay albo Android Auto. Pośrednik najpierw spróbuje połączyć się z telefonami z wybranej grupy.
-3. Użyj ↑ Wyżej i ↓ Niżej, żeby zmienić kolejność w grupie. Wybierz Zapisz na donglu. Zmiana zacznie działać przy następnym łączeniu bez przerywania bieżącej sesji.
+3. Użyj ↑ Wyżej i ↓ Niżej, żeby zmienić kolejność w grupie. Kolejność zapisuje się automatycznie. Zmiana zacznie działać przy następnym łączeniu bez przerywania bieżącej sesji.
 
 Po włączeniu zasilania i uruchomieniu Bluetooth dongiel sam próbuje połączyć się z pierwszym telefonem z listy. Przy pustej liście czeka na połączenie rozpoczęte z telefonu. Gdy telefon jest poza zasięgiem lub nie ukończy negocjacji, kolej przechodzi na następny. Po ostatnim dongiel wraca do pierwszego. Po zakończeniu działającej sesji zaczyna od początku listy.
 
@@ -47,7 +47,7 @@ Zakładka pojawia się, gdy działa usługa sieci serwisowej i jest podłączona
 
 ### Joystick i język
 
-W zakładce **Sterowanie joystickiem** wybierz **Własne**, przypisz akcje do gestów i zapisz je na adapterze. Zachowaj przynajmniej jeden gest dla akcji **Wróć** i jeden dla **Zatwierdź**. Wybór **Domyślne** i zapis przywrócą standardowy układ, zachowując zapisane przypisania własne. W zakładce **Język** wybierz język panelu i planszy Dextend, a następnie wybierz **Zapisz język**.
+W zakładce **Sterowanie joystickiem** wybierz **Własne**, przypisz akcje do gestów. Adapter automatycznie zapisuje poprawny układ. Zachowaj przynajmniej jeden gest dla akcji **Wróć** i jeden dla **Zatwierdź**. Wybór **Domyślne** przywraca standardowy układ, zachowując zapisane przypisania własne. W zakładce **Język** wybierz język panelu i planszy Dextend. Wybór zapisuje się od razu.
 
 ## Aktualizacja lub usunięcie Dextend
 

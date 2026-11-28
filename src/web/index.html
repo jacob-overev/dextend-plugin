@@ -32,6 +32,8 @@
           <span data-i18n="">Stan dodatku</span
           ><strong id="selection-value" role="status" data-i18n="">Sprawdzanie…</strong>
         </div>
+        <button type="button" hidden id="settings-restart" data-i18n="">Uruchom ponownie</button>
+        <div id="save-notices" aria-live="polite"></div>
         <aside id="selection-warning" class="panel" role="status" hidden="">
           <strong data-i18n=""
             >Dodatek wyłączony (active=none). Zainstaluj ponownie Dextend przez USB lub użyj
@@ -39,7 +41,7 @@
           >
           <a class="button-link" href="#/update" data-i18n="">Otwórz updater</a>
         </aside>
-        <nav class="tabs" role="tablist" aria-label="Dextend">
+        <div class="tabs tab-bar"><nav role="tablist" aria-label="Dextend">
           <a role="tab" data-i18n="" href="#/pairing" id="nav-pairing" aria-controls="phone-panel"
             >Telefony</a
           ><a role="tab" data-i18n="" href="#/video" id="nav-video" aria-controls="video"
@@ -83,7 +85,7 @@
             hidden=""
             >Debug</a
           >
-        </nav>
+        </nav><a class="support-link" href="https://getdextend.com/support/" target="_blank" rel="noopener"><span aria-hidden="true">♥</span> <span data-i18n="">Wsparcie</span></a></div>
         <div id="pages">
           <section
             id="phone-panel"
@@ -159,11 +161,6 @@
               <p id="phone-status" role="status" aria-live="polite" data-i18n="">
                 Łączenie z donglem…
               </p>
-              <div class="actions">
-                <button id="phone-save" class="primary" type="submit" disabled="" data-i18n="">
-                  Zapisz na donglu
-                </button>
-              </div>
             </form>
           </section>
           <section class="panel" role="tabpanel" id="video" aria-labelledby="nav-video" hidden="">
@@ -226,9 +223,6 @@
                 </div>
               </details>
               <div class="actions">
-                <button id="aa-save" type="submit" class="primary" disabled="" data-i18n="">
-                  Zapisz i zastosuj
-                </button>
                 <button id="aa-reload" type="button" data-i18n="">Wczytaj z dongla</button>
               </div>
               <p id="aa-status" role="status" aria-live="polite"></p>
@@ -281,7 +275,6 @@
               <p class="hint" data-i18n>
                 Android Auto: dwukrotne użycie Wróć otwiera ekran główny.
               </p>
-              <button class="primary" id="save-map" data-i18n="">Zapisz na donglu</button>
               <p role="status" id="map-status"></p>
             </div>
           </section>
@@ -507,11 +500,6 @@
                 aria-describedby="language-help"
                 disabled=""
               ></fieldset>
-              <div class="actions">
-                <button id="language-save" type="submit" class="primary" disabled="" data-i18n="">
-                  Zapisz język
-                </button>
-              </div>
               <p id="language-status" role="status"></p>
             </form>
           </section>

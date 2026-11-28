@@ -13,12 +13,36 @@
   const value = document.querySelector('#selection-value');
   const api = new URL('/v1/info', location.href);
   api.port = '8765';
+  const restart = document.querySelector('#settings-restart');
+  let restartingBoot = '', boot = '', token = '';
+  restart.onclick = async () => {
+    restart.disabled = true;
+    try {
+      const url = new URL('/v1/settings-reboot', api);
+      const response = await fetch(url, { method:'POST', headers:{'X-Dextend-Token':token}, signal:AbortSignal.timeout(5000) });
+      if (!response.ok) throw Error();
+      restartingBoot = boot;
+    } catch {
+      restart.disabled = false;
+      settingNotice('video', 'Nie udało się połączyć z adapterem.', () => restart.click());
+    }
+  };
   async function checkSelection() {
     if (!document.hidden) {
       try {
         const response = await fetch(api, { cache: 'no-store', signal: AbortSignal.timeout(4500) });
         if (!response.ok) throw new Error('status');
-        const { selection } = await response.json();
+        const info = await response.json();
+        const { selection } = info;
+        if (restartingBoot && info.boot && restartingBoot !== info.boot) {
+          location.reload();
+          return;
+        }
+        boot = info.boot;
+        token = info.token;
+        restart.hidden = !info.settingsRestart;
+        restart.disabled = !!restartingBoot || info.state !== 'idle';
+
         warning.hidden = selection !== 'none';
         value.dataset.state = selection;
         i18n.set(

@@ -46,6 +46,25 @@ nav.addEventListener('keydown', (event) => {
   next.click();
 });
 window.addEventListener('hashchange', navigate);
+function settingNotice(section, message, retry, persistent = false) {
+  const host = $('#save-notices');
+  document.getElementById('notice-' + section)?.remove();
+  const row = document.createElement('div');
+  row.id = 'notice-' + section;
+  const area = document.createElement('strong');
+  i18n.set(area, {language:'Język', joystick:'Sterowanie joystickiem', phones:'Telefony', video:'Obraz AA'}[section]);
+  const text = document.createElement('span');
+  i18n.set(text, message);
+  row.append(area, text);
+  if (retry) {
+    const button = document.createElement('button');
+    i18n.set(button, 'Ponów');
+    button.onclick = retry;
+    row.append(button);
+  }
+  host.append(row);
+  if (!retry && !persistent && message !== 'Zapisywanie na donglu…') setTimeout(() => row.remove(), 4500);
+}
 const gestureNames = [
   'Krótko w lewo',
   'Krótko w prawo',
@@ -89,16 +108,16 @@ function mapDraft() {
   const mode = $('[name=mode]:checked').value;
   return { mode, map: mode === 'default' ? savedMap.map : selectors.map((s) => Number(s.value)) };
 }
+let mapCanSave = false;
 function mapChanged() {
   const d = mapDraft();
   $('#assign').hidden = d.mode === 'default';
   $('#layout-help').hidden = d.mode !== 'default';
   const invalid = d.mode === 'custom' && (!d.map.includes(6) || !d.map.includes(7));
-  $('#save-map').disabled =
-    !joyToken || joyBusy || invalid || JSON.stringify(d) === JSON.stringify(savedMap);
+  mapCanSave = joyToken && !joyBusy && !invalid && JSON.stringify(d) !== JSON.stringify(savedMap);
   i18n.set($('#map-status'), invalid ? 'Przypisz akcje Zatwierdź i Wróć.' : '');
 }
-$('#joystick-editor').onchange = mapChanged;
+$('#joystick-editor').onchange = () => { mapChanged(); saveMap(); };
 $('[name=mode][value=' + savedMap.mode + ']').checked = true;
 mapChanged();
 
@@ -133,8 +152,9 @@ async function loadJoystick() {
   joyBusy = false;
   joyControls();
 }
-$('#save-map').onclick = async () => {
-  if ($('#save-map').disabled) return;
+async function saveMap() {
+  if (!mapCanSave) return;
+  settingNotice('joystick','Zapisywanie na donglu…');
   const draft = mapDraft();
   joyBusy = true;
   joyControls();
@@ -151,13 +171,13 @@ $('#save-map').onclick = async () => {
     selectors.forEach((select,index)=>select.value=savedMap.map[index]);
     joyBusy = false;
     joyControls();
-    i18n.set($('#map-status'), 'Zapisano na donglu');
+    settingNotice('joystick','Zapisano');
   } catch {
     joyBusy = false;
     joyControls();
-    i18n.set($('#map-status'), 'Nie udało się zapisać ustawień. Odśwież panel.');
+    settingNotice('joystick','Błąd zapisu', saveMap);
   }
-};
+}
 document.addEventListener('dextend-tab-change', loadJoystick);
 $('#aa-profile').addEventListener('change', () => {
   if ($('#aa-profile').value === 'custom') {

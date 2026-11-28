@@ -6,7 +6,7 @@
   const profile = form.querySelector('#aa-profile');
   const dpi = form.querySelector('#aa-dpi');
   const dpiHelp = form.querySelector('#aa-dpi-help');
-  const save = form.querySelector('#aa-save');
+  let canSave = false;
   const reload = form.querySelector('#aa-reload');
   const status = form.querySelector('#aa-status');
   const size = form.querySelector('#aa-size');
@@ -81,8 +81,8 @@
     inputs.forEach((input) => {
       input.disabled = !editable;
     });
-    save.disabled =
-      !editable || !ok || !validDpi(dpi.valueAsNumber) || JSON.stringify(values()) === saved;
+    canSave = editable && ok && validDpi(dpi.valueAsNumber) && JSON.stringify(values()) !== saved;
+    reload.hidden = !!token;
     reload.disabled = busy;
     moves.forEach((button, i) => {
       button.disabled = !editable || !ok || !validGeometry(shifted(v, i));
@@ -106,9 +106,7 @@
       status,
       !validDpi(dpi.valueAsNumber)
         ? 'Wpisz całkowitą wartość DPI od {min} do {max}.'
-        : JSON.stringify(values()) === saved
-          ? 'Brak niezapisanych zmian'
-          : 'Niezapisane zmiany profilu.',
+        : '',
       { min: dpi.min, max: dpi.max },
     );
   }
@@ -119,17 +117,21 @@
       return;
     }
     edited();
+    transfer(true);
   });
   [...inputs, dpi].forEach((input) => input.addEventListener('input', edited));
+  for (const input of [...inputs, dpi]) input.addEventListener('change', () => transfer(true));
   moves.forEach((button, i) =>
     button.addEventListener('click', () => {
       setValues(shifted(geometry(), i));
       edited();
+      transfer(true);
     }),
   );
   async function transfer(write) {
-    if (busy || (write && save.disabled)) return;
+    if (busy || (write && !canSave)) return;
     const v = values();
+    if (write) settingNotice('video', 'Zapisywanie na donglu…');
     busy = true;
     render();
     try {
@@ -146,12 +148,13 @@
       if (write) {
         if (data.saved !== true) throw new Error();
         saved = JSON.stringify(v);
-        i18n.set(
-          status,
+        settingNotice(
+          'video',
           data.reloadRequested
             ? 'Zapisano profil. Zlecono ponowne uruchomienie połączenia Android Auto.'
-            : 'Zapisano profil. Uruchom ponownie dongiel, aby go zastosować.',
+            : 'Zapisano profil. Uruchom ponownie dongiel, aby go zastosować.', undefined, !data.reloadRequested,
         );
+        i18n.set(status, '');
       } else {
         if (
           !Array.isArray(data.geometry) ||
@@ -176,6 +179,7 @@
         i18n.set(status, 'Wczytano profil z dongla.');
       }
     } catch (error) {
+      if (write) settingNotice('video','Błąd zapisu', () => transfer(true));
       i18n.set(status, i18n.errorKey(error));
     } finally {
       busy = false;

@@ -10,7 +10,6 @@ const i18n = (() => {
   };
   const form = document.getElementById('language-form');
   const options = document.getElementById('language-options');
-  const save = document.getElementById('language-save');
   const status = document.getElementById('language-status');
   const api = '/cgi-bin/dextend-phones?view=language';
   const scriptURL = new URL(document.currentScript.src);
@@ -22,7 +21,7 @@ const i18n = (() => {
     if (!Object.hasOwn(names, code)) throw new Error('Unknown language');
     const url = new URL('locales/' + code + '.json', scriptURL);
     url.search = scriptURL.search;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error('Language catalog unavailable');
     return response.json();
   }
@@ -85,7 +84,7 @@ const i18n = (() => {
   }
 
   async function preference(options) {
-    const response = await fetch(api, { cache: 'no-store', ...options });
+    const response = await fetch(api, { cache: 'no-store', signal: AbortSignal.timeout(10000), ...options });
     if (!response.ok) throw new Error('Language preference unavailable');
     return response.json();
   }
@@ -127,38 +126,13 @@ const i18n = (() => {
       options.disabled = false;
       let savedCode = data.language;
       let savedDictionary = messages;
-      let revision = 0;
-      const panel = document.getElementById('language-panel');
-      document.addEventListener('dextend-tab-change', () => {
-        if (!panel.hidden) return;
-        revision++;
-        if (language !== savedCode) useLanguage(savedCode, savedDictionary);
-        form.elements.language.value = savedCode;
-        save.disabled = true;
-      });
-      options.addEventListener('change', async () => {
-        const request = ++revision;
-        const code = form.elements.language.value;
-        save.disabled = true;
-        set(status, '');
+      async function selectLanguage(code) {
+        if (options.disabled) return;
+        options.disabled = true;
+        settingNotice('language', 'Zapisywanie na donglu…');
         try {
-          const dictionary = code === savedCode ? savedDictionary : await catalog(code);
-          if (revision !== request) return;
+          const dictionary = await catalog(code);
           useLanguage(code, dictionary);
-          save.disabled = code === savedCode;
-        } catch {
-          if (revision !== request) return;
-          useLanguage(savedCode, savedDictionary);
-          set(status, 'Nie udało się wczytać języka z adaptera. Odśwież panel.');
-        }
-      });
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (save.disabled) return;
-        const code = form.elements.language.value;
-        options.disabled = save.disabled = true;
-        try {
-          const dictionary = messages;
           const saved = await preference({
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
@@ -167,15 +141,15 @@ const i18n = (() => {
           if (saved.language !== code) throw new Error('Unexpected language');
           savedCode = code;
           savedDictionary = dictionary;
-          useLanguage(code, dictionary);
-          set(status, 'Zapisano język na adapterze. Panel jest już w nowym języku. Plansza Dextend odświeży się sama, gdy jest widoczna lub gdy do niej wrócisz. W innych otwartych kartach przeglądarki odśwież panel.');
+          settingNotice('language', 'Zapisano');
         } catch {
-          set(status, 'Nie udało się zapisać języka. Spróbuj ponownie.');
+          useLanguage(savedCode, savedDictionary);
+          settingNotice('language', 'Błąd zapisu', () => selectLanguage(code));
         } finally {
           options.disabled = false;
-          save.disabled = form.elements.language.value === savedCode;
         }
-      });
+      }
+      options.addEventListener('change', () => selectLanguage(form.elements.language.value));
     } catch {
       if (status) set(status, 'Nie udało się wczytać języka z adaptera. Odśwież panel.');
     }

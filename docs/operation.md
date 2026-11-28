@@ -27,7 +27,7 @@ The Polish labels below can help you find these settings if your panel opens in 
 
 1. Open Smartfony (Phones). After pairing a phone in its Bluetooth settings, choose Odśwież listę (Refresh list).
 2. Under Preferowana platforma (Preferred platform), choose Według listy (List order), CarPlay or Android Auto. The adapter tries phones on the selected platform first.
-3. Use ↑ Wyżej (Move up) and ↓ Niżej (Move down) to set the order within a group. Select Zapisz na donglu (Save to adapter). The new order takes effect the next time the adapter connects, and the current session stays active.
+3. Use ↑ Wyżej (Move up) and ↓ Niżej (Move down) to set the order within a group. Changes save automatically. The new order takes effect the next time the adapter connects, and the current session stays active.
 
 After power returns and Bluetooth starts, the adapter automatically tries the first phone in the list. With an empty list, it waits for a phone to initiate pairing. If a phone is out of range or its negotiation fails, the adapter tries the next phone. After the last phone it returns to the first. When an active session ends, the search starts at the top of the list.
 
@@ -49,7 +49,7 @@ This tab appears when the service network is available with a separate USB Wi-Fi
 
 ### Joystick and language
 
-In **Joystick controls**, select **Custom**, assign actions to gestures and save the layout to the adapter. Keep at least one gesture for **Back** and one for **Select**. Saving **Default** restores the standard layout and retains your saved custom assignments. In **Language**, select the language for the panel and the Dextend waiting screen, then save.
+In **Joystick controls**, select **Custom**, assign actions to gestures. The adapter saves each valid layout automatically. Keep at least one gesture for **Back** and one for **Select**. Choosing **Default** restores the standard layout and retains your saved custom assignments. In **Language**, select the language for the panel and the Dextend waiting screen. The selection saves automatically.
 
 ## Update or remove Dextend
 

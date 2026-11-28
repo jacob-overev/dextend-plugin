@@ -1,10 +1,10 @@
 {
   "pl": [
-    "Ikony zakładek, flagi języków i natychmiastowy podgląd tłumaczenia przed zapisaniem.",
-    "Bliższe etykiety wyboru trybu joysticka, klikalne logo witryny projektu i ekran ładowania updatera."
+    "Automatyczny zapis języka, joysticka, preferencji smartfonów i obrazu AA. Panel pokazuje wynik nad zakładkami.",
+    "Przycisk restartu przy wymaganej zmianie obrazu i czerwone serce prowadzące do strony wsparcia."
   ],
   "en": [
-    "Tab icons, language flags and an instant language preview before saving.",
-    "Closer joystick mode labels, a project website link on the logo and an updater loading screen."
+    "Automatically save language, joystick, smartphone and Android Auto display settings. Save feedback appears above the tabs.",
+    "Restart when required by a display setting and open the support page using the red heart."
   ]
 }

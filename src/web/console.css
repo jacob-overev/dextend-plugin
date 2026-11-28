@@ -1321,3 +1321,10 @@ details > summary:focus-visible,
 #nav-diagnostics { --tab-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M2 12h5l3-8 4 16 3-8h5'/></svg>"); }
 #nav-restore { --tab-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 4v6h6 M4 9a9 9 0 1 1 0 8'/></svg>"); }
 #nav-debug { --tab-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M7 9h10v6a5 5 0 0 1-10 0z M9 9V7a3 3 0 0 1 6 0v2 M3 8l4 3 M17 11l4-3 M2 14h5 M17 14h5 M3 21l5-4 M16 17l5 4'/></svg>"); }
+
+/* Keep the external support link in the same wrapping row as the tabs. */
+.tab-bar > nav { display: contents; }
+.tab-bar .support-link { background:#a52635; color:white; border-color:#dc5661; }
+.tab-bar .support-link::before { content:none; }
+.tab-bar .support-link:hover { background:#bc3242; }
+#save-notices > div { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 12px; }

@@ -714,6 +714,13 @@ int main(int argc, char **argv)
                 close(fd);
                 reload_requested = 1;
             }
+            path(marker, sizeof(marker), "/tmp/dextend-aa-restart-required");
+            if (reload_requested) {
+                unlink(marker);
+            } else {
+                fd = open(marker, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+                if (fd >= 0) close(fd);
+            }
         }
         if (forgetting && !result) {
             /* Reread under the installer lock to preserve the latest priorities. */
