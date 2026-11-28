@@ -295,5 +295,10 @@
   "Dodatek wybrany": "Plugin selected",
   "Niewidoczna w ostatnim skanie": "Not seen in the last scan",
   "Stan dodatku": "Add-on status",
-  "Sprawdzanie…": "Checking…"
+  "Sprawdzanie…": "Checking…",
+  "Otwieranie aktualizatora…": "Opening the updater…",
+  "To trwa dłużej niż zwykle": "This is taking longer than usual",
+  "Pozostań w sieci Wi-Fi adaptera.": "Stay connected to the adapter’s Wi-Fi.",
+  "Sprawdź dostęp do internetu, pozostając w sieci Wi-Fi adaptera.": "Check your internet connection while staying on the adapter’s Wi-Fi.",
+  "Otwórz w nowej karcie": "Open in a new tab"
 }

@@ -295,5 +295,10 @@
   "Dodatek wybrany": "Extension sélectionnée",
   "Niewidoczna w ostatnim skanie": "Absente du dernier scan",
   "Stan dodatku": "État de l’extension",
-  "Sprawdzanie…": "Vérification…"
+  "Sprawdzanie…": "Vérification…",
+  "Otwieranie aktualizatora…": "Ouverture de l’outil de mise à jour…",
+  "To trwa dłużej niż zwykle": "Cela prend plus de temps que prévu",
+  "Pozostań w sieci Wi-Fi adaptera.": "Restez connecté au Wi-Fi de l’adaptateur.",
+  "Sprawdź dostęp do internetu, pozostając w sieci Wi-Fi adaptera.": "Vérifiez votre accès à Internet tout en restant connecté au Wi-Fi de l’adaptateur.",
+  "Otwórz w nowej karcie": "Ouvrir dans un nouvel onglet"
 }

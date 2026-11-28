@@ -295,5 +295,10 @@
   "Dodatek wybrany": "Erweiterung ausgewählt",
   "Niewidoczna w ostatnim skanie": "Beim letzten Scan nicht gefunden",
   "Stan dodatku": "Status der Erweiterung",
-  "Sprawdzanie…": "Wird geprüft…"
+  "Sprawdzanie…": "Wird geprüft…",
+  "Otwieranie aktualizatora…": "Updater wird geöffnet…",
+  "To trwa dłużej niż zwykle": "Das dauert länger als üblich",
+  "Pozostań w sieci Wi-Fi adaptera.": "Bleib mit dem WLAN des Adapters verbunden.",
+  "Sprawdź dostęp do internetu, pozostając w sieci Wi-Fi adaptera.": "Prüfe die Internetverbindung, während du mit dem WLAN des Adapters verbunden bleibst.",
+  "Otwórz w nowej karcie": "In neuem Tab öffnen"
 }

@@ -796,6 +796,22 @@
         "NOTICE"
       ]
     },
+    "src/web/assets/flags.svg": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "origin": "Dextend website/assets/flags.svg"
+    },
+    "src/web/assets/dextend-mark.svg": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "origin": "Dextend website/assets/dextend-mark.svg"
+    },
     "src/web/assets/dextend-logo.svg": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [

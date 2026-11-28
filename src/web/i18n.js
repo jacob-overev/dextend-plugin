@@ -102,7 +102,14 @@ const i18n = (() => {
         const face = document.createElement('span');
         face.className = 'language-option-label';
         face.lang = code;
-        face.textContent = name;
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const flag = document.createElementNS(svgNS, 'svg');
+        flag.setAttribute('class', 'language-flag');
+        flag.setAttribute('aria-hidden', 'true');
+        const symbol = document.createElementNS(svgNS, 'use');
+        symbol.setAttribute('href', new URL('assets/flags.svg#' + code, scriptURL).href);
+        flag.append(symbol);
+        face.append(flag, name);
         const check = document.createElement('span');
         check.className = 'language-check';
         check.setAttribute('aria-hidden', 'true');
@@ -118,9 +125,32 @@ const i18n = (() => {
       if (!form) return;
       const token = data.token;
       options.disabled = false;
-      options.addEventListener('change', () => {
-        save.disabled = form.elements.language.value === language;
+      let savedCode = data.language;
+      let savedDictionary = messages;
+      let revision = 0;
+      const panel = document.getElementById('language-panel');
+      document.addEventListener('dextend-tab-change', () => {
+        if (!panel.hidden) return;
+        revision++;
+        if (language !== savedCode) useLanguage(savedCode, savedDictionary);
+        form.elements.language.value = savedCode;
+        save.disabled = true;
+      });
+      options.addEventListener('change', async () => {
+        const request = ++revision;
+        const code = form.elements.language.value;
+        save.disabled = true;
         set(status, '');
+        try {
+          const dictionary = code === savedCode ? savedDictionary : await catalog(code);
+          if (revision !== request) return;
+          useLanguage(code, dictionary);
+          save.disabled = code === savedCode;
+        } catch {
+          if (revision !== request) return;
+          useLanguage(savedCode, savedDictionary);
+          set(status, 'Nie udało się wczytać języka z adaptera. Odśwież panel.');
+        }
       });
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -128,20 +158,22 @@ const i18n = (() => {
         const code = form.elements.language.value;
         options.disabled = save.disabled = true;
         try {
-          const dictionary = await catalog(code);
+          const dictionary = messages;
           const saved = await preference({
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
             body: JSON.stringify(code),
           });
           if (saved.language !== code) throw new Error('Unexpected language');
+          savedCode = code;
+          savedDictionary = dictionary;
           useLanguage(code, dictionary);
           set(status, 'Zapisano język na adapterze. Panel jest już w nowym języku. Plansza Dextend odświeży się sama, gdy jest widoczna lub gdy do niej wrócisz. W innych otwartych kartach przeglądarki odśwież panel.');
         } catch {
           set(status, 'Nie udało się zapisać języka. Spróbuj ponownie.');
         } finally {
           options.disabled = false;
-          save.disabled = form.elements.language.value === language;
+          save.disabled = form.elements.language.value === savedCode;
         }
       });
     } catch {

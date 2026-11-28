@@ -1,10 +1,10 @@
 {
   "pl": [
-    "Uproszczony panel z zakładkami Smartfony, Obraz AA, joystick, język, aktualizacja, diagnostyka i przywracanie. Stan dodatku jest widoczny nad zakładkami.",
-    "Własne przypisania joysticka zapisują się na adapterze. Debug pokazuje stan i akcje przy każdej sieci serwisowej USB."
+    "Ikony zakładek, flagi języków i natychmiastowy podgląd tłumaczenia przed zapisaniem.",
+    "Bliższe etykiety wyboru trybu joysticka, klikalne logo witryny projektu i ekran ładowania updatera."
   ],
   "en": [
-    "Streamlined tabs for smartphones, Android Auto display, joystick, language, updates, diagnostics and recovery. The add-on status appears above the tabs.",
-    "Custom joystick mappings are saved on the adapter. USB service Wi-Fi status and actions are grouped by network in Debug."
+    "Tab icons, language flags and an instant language preview before saving.",
+    "Closer joystick mode labels, a project website link on the logo and an updater loading screen."
   ]
 }
