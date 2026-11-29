@@ -560,7 +560,12 @@ int main(int argc, char **argv)
     }
     if (strcmp(method, "POST"))
         return error(405, "Niedozwolona metoda.");
-    if (strcmp(env("CONTENT_TYPE"), "application/x-www-form-urlencoded"))
+    const char *content_type = env("CONTENT_TYPE");
+    const char form_type[] = "application/x-www-form-urlencoded";
+    size_t type_len = strcspn(content_type, ";");
+    while (type_len && (content_type[type_len - 1] == ' ' || content_type[type_len - 1] == '\t'))
+        type_len--;
+    if (type_len != sizeof form_type - 1 || strncasecmp(content_type, form_type, type_len))
         return error(415, "Niepoprawny format żądania.");
     const char *length = env("CONTENT_LENGTH");
     long size = 0;

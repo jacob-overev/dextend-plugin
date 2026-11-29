@@ -1377,7 +1377,9 @@ body > .shell {
   stroke-linejoin: round;
 }
 .changes-bar #commit-changes { border-start-end-radius:0; border-end-end-radius:0; }
+.changes-bar #commit-changes:enabled { background:var(--accent); color:white; }
 .changes-bar #discard-changes {
+  width:44px; padding:0;
   background:transparent;
   border-start-start-radius:0;
   border-end-start-radius:0;

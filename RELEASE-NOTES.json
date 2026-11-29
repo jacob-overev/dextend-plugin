@@ -1,10 +1,10 @@
 {
   "pl": [
-    "Dolny pasek ma stałą wysokość i widoczną górną krawędź podczas przewijania. Po lewej są połączone przyciski Zapisz zmiany i Przywróć z ikonami.",
-    "Przycisk ♥ Wesprzyj znajduje się na końcu zakładek."
+    "Naprawiono obsługę polecenia Połącz dla karty TP-Link w zakładce Debug. Panel pokazuje przyczynę błędu zwróconą przez dongiel.",
+    "Zapisz zmiany uaktywnia się po edycji ustawień. Strzałka przywraca zapisane wartości. Panel odświeża skrypty po aktualizacji."
   ],
   "en": [
-    "The fixed-height bottom bar keeps its top border visible while scrolling. Save changes and Revert are grouped on the left with icons.",
-    "The ♥ Support link appears at the end of the tabs."
+    "Fixed the Connect action for the TP-Link adapter in Debug. The panel displays the error returned by the dongle.",
+    "Save changes becomes available after editing settings. The arrow restores the saved values. The panel refreshes its scripts after an update."
   ]
 }

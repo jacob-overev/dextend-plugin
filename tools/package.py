@@ -15,7 +15,7 @@ import lzma
 from pathlib import Path
 import tarfile
 from check_licenses import OWN_LICENSE, validate
-from service_package import render_panel_version
+from service_package import stamp_web_assets
 from build_usb import MAX_RUNTIME, restore_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,7 +97,7 @@ def package(userspace, module, waiting, output, version=None):
     members["licenses/DejaVu-Bitstream-Vera.txt"] = regular(
         ROOT / "licenses/DejaVu-Bitstream-Vera.txt"
     )
-    members["web/index.html"] = render_panel_version(members["web/index.html"], version)
+    stamp_web_assets(members, version)
     members["AOA.sha256"] = (digest(members["yamaha_aoa.ko"]) + "  yamaha_aoa.ko\n").encode()
     manifest = {
         "schema": 1,

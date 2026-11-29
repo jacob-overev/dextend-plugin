@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from check_licenses import OWN_LICENSE, validate
 from package import BINS, package
-from service_package import render_panel_version
+from service_package import render_panel_version, stamp_web_assets
 from test_card_codec import upper_slices
 
 
@@ -27,14 +27,25 @@ class LicensePackagingTests(unittest.TestCase):
     def test_panel_version_is_release_driven_and_safe(self):
         source = (ROOT / "src/web/index.html").read_bytes()
         for version in ("0.22-alpha", "1.200"):
-            rendered = render_panel_version(source, version)
+            rendered = render_panel_version(source, version, "abcd")
             self.assertEqual(rendered.count(b"data-plugin-version>" + version.encode()), 2)
             self.assertNotIn(b"?v=build", rendered)
             self.assertNotIn(b"2026.10.24-rc1", rendered)
         with self.assertRaisesRegex(ValueError, "Invalid panel version"):
-            render_panel_version(source, "<script>")
+            render_panel_version(source, "<script>", "abcd")
         with self.assertRaisesRegex(ValueError, "both panel version fields"):
-            render_panel_version(b"no version fields", "0.22-alpha")
+            render_panel_version(b"no version fields", "0.22-alpha", "abcd")
+
+    def test_same_version_gets_new_asset_urls_after_panel_changes(self):
+        original = {"web/index.html": (ROOT / "src/web/index.html").read_bytes(),
+                    "web/update/index.html": (ROOT / "src/web/update/index.html").read_bytes(),
+                    "web/console.js": b"first"}
+        first = original.copy()
+        second = {**original, "web/console.js": b"second"}
+        for panel in (first, second):
+            stamp_web_assets(panel, "1.24-beta")
+        for page in ("web/index.html", "web/update/index.html"):
+            self.assertNotEqual(first[page], second[page])
 
     def test_all_sources_have_explicit_status(self):
         validate()

@@ -63,7 +63,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def render_panel_version(html, version):
+def render_panel_version(html, version, cache_key):
     """Stamp both panel copies from the release parameter, without an API dependency."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", version):
         raise ValueError("Invalid panel version")
@@ -73,8 +73,20 @@ def render_panel_version(html, version):
     # Keep the readable template on disk and omit indentation before tags in the IMG.
     html = re.sub(rb"(?m)^ +(?=<)", b"", html)
     return html.replace(placeholder, b"data-plugin-version>" + version.encode()).replace(
-        b"?v=build", b"?v=" + version.encode()
+        b"?v=build", b"?v=" + version.encode() + b"-" + cache_key.encode()
     )
+
+
+def stamp_web_assets(files, version):
+    # Locale requests inherit the query string of i18n.js.
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        if name.startswith("web/"):
+            digest.update(name.encode() + b"\0" + hashlib.sha256(files[name]).digest())
+    key = digest.hexdigest()[:16]
+    files["web/index.html"] = render_panel_version(files["web/index.html"], version, key)
+    bridge = "web/update/index.html"
+    files[bridge] = files[bridge].replace(b"?v=build-language", b"?v=" + key.encode())
 
 
 def validate_catalogs(files):
@@ -267,7 +279,7 @@ def package(dependencies, api, output, userspace):
 
     version = (ROOT / "VERSION").read_text().strip()
     files["waiting-version"] = (version + "\n").encode()
-    files["web/index.html"] = render_panel_version(files["web/index.html"], version)
+    stamp_web_assets(files, version)
     files.update({"restore/" + n: data for n, data in restore_inputs(version).items()})
     for n in (
         "musl-COPYRIGHT.txt",

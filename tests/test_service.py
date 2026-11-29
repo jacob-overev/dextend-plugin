@@ -180,7 +180,7 @@ class ServiceTests(unittest.TestCase):
             body = urlencode({"action": action, "key": key})
             return self.call(REQUEST_METHOD="POST", HTTP_HOST="127.0.0.1",
                              SERVER_ADDR="127.0.0.1", REMOTE_ADDR=peer, HTTP_X_DEXTEND_REQUEST="1",
-                             CONTENT_TYPE="application/x-www-form-urlencoded",
+                             CONTENT_TYPE="application/x-www-form-urlencoded;charset=UTF-8",
                              CONTENT_LENGTH=str(len(body)), body=body).stdout
         active = self.run / "session-key"
         self.assertFalse(active.exists())

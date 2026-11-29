@@ -12,6 +12,8 @@
   const list = $('#service-list'),
     manual = manualRow.querySelector('details'),
     events = $('#debug-events');
+  let sshDraft = null;
+  let draftKey = '';
   let previousStage = '',
     current = null,
     last = '',
@@ -35,7 +37,12 @@
       options.body = new URLSearchParams(action);
     }
     const response = await fetch('/cgi-bin/dextend-debug', options);
-    if (!response.ok) throw Error();
+    if (!response.ok) {
+      const detail = await response.json().catch(() => null);
+      const failure = new Error();
+      failure.panelMessage = detail?.error;
+      throw failure;
+    }
     return response.json();
   }
   function decodeSSID(value) {
@@ -77,8 +84,8 @@
       );
       render(current);
       return true;
-    } catch {
-      message(where, 'Operacja nie powiodła się.');
+    } catch (error) {
+      message(where, error.panelMessage || 'Operacja nie powiodła się.');
       return false;
     } finally {
       pending = false;
@@ -257,9 +264,9 @@
     for (const control of list.querySelectorAll('button,input')) control.disabled = !d.ready;
     $('#retry-saved').disabled = !d.ready || !d.networks.trim().includes('\n');
     $('#service-ssh').disabled = !d.ready;
-    $('#service-ssh').checked = d.ssh_enabled;
+    $('#service-ssh').checked = sshDraft ?? d.ssh_enabled;
     $('#service-key').disabled = d.ssh_enabled || !d.ready;
-    if (document.activeElement !== $('#service-key')) $('#service-key').value = d.ssh_key || '';
+    if (sshDraft === null && document.activeElement !== $('#service-key')) $('#service-key').value = d.ssh_key || '';
     t(sshState, d.ssh_enabled ? 'Włączony' : 'Wyłączony');
   }
   let polling = false;
@@ -313,20 +320,31 @@
     }
   };
   $('#debug-ssid').oninput = (e) => e.target.setCustomValidity('');
-  $('#service-ssh').onchange = async (e) => {
-    const on = e.target.checked,
-      key = $('#service-key');
-    if (on && !key.value.trim()) {
-      e.target.checked = false;
-      key.focus();
-      return;
-    }
-    await perform(
-      on ? { action: 'ssh-on', key: key.value.trim() } : { action: 'ssh-off' },
-      sshState,
-      'Zapisano ustawienie SSH.',
-    );
+  const ssh = $('#service-ssh');
+  const key = $('#service-key');
+  ssh.onchange = () => {
+    sshDraft = ssh.checked === !!current.ssh_enabled ? null : ssh.checked;
+    draftKey = key.value.trim();
+    refreshChanges();
+    if (sshDraft && !draftKey) key.focus();
   };
+  key.oninput = () => { draftKey = key.value.trim(); refreshChanges(); };
+  trackDraft('ssh', () => sshDraft !== null,
+    () => current?.ready && !pending && (!sshDraft || !!draftKey),
+    async () => {
+      const enabling = sshDraft;
+      const action = enabling ? { action:'ssh-on', key:draftKey } : { action:'ssh-off' };
+      if (await perform(action, sshState, 'Zapisano ustawienie SSH.') &&
+          !!current.ssh_enabled === enabling) {
+        sshDraft = null;
+        render(current);
+      }
+    },
+    () => {
+      sshDraft = null;
+      key.value = current.ssh_key || '';
+      render(current);
+    });
   refresh();
   setInterval(refresh, 5000);
 })();
