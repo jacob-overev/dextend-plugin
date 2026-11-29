@@ -49,7 +49,7 @@ This tab appears when the service network is available with a separate USB Wi-Fi
 
 ### Joystick and language
 
-In **Joystick controls**, select **Custom**, assign actions to gestures. Choose **Save changes** when the layout is ready. Keep at least one gesture for **Back** and one for **Select**. Choosing **Default** restores the standard layout and retains your saved custom assignments. In **Language**, select the language for the panel and the Dextend waiting screen. The preview updates immediately. **Discard changes** restores the last saved settings across tabs.
+In **Joystick controls**, select **Custom**, assign actions to gestures. Choose **Save changes** when the layout is ready. Keep at least one gesture for **Back** and one for **Select**. Choosing **Default** restores the standard layout and retains your saved custom assignments. In **Language**, select the language for the panel and the Dextend waiting screen. The preview updates immediately. **Revert** restores the last saved settings across tabs.
 
 ## Update or remove Dextend
 

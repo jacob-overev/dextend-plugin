@@ -47,7 +47,7 @@ Zakładka pojawia się, gdy działa usługa sieci serwisowej i jest podłączona
 
 ### Joystick i język
 
-W zakładce **Sterowanie joystickiem** wybierz **Własne**, przypisz akcje do gestów. Wybierz **Zapisz zmiany**, gdy układ będzie gotowy. Zachowaj przynajmniej jeden gest dla akcji **Wróć** i jeden dla **Zatwierdź**. Wybór **Domyślne** przywraca standardowy układ, zachowując zapisane przypisania własne. W zakładce **Język** wybierz język panelu i planszy Dextend. Podgląd zmienia się od razu. **Cofnij zmiany** przywraca ostatnie zapisane ustawienia we wszystkich zakładkach.
+W zakładce **Sterowanie joystickiem** wybierz **Własne**, przypisz akcje do gestów. Wybierz **Zapisz zmiany**, gdy układ będzie gotowy. Zachowaj przynajmniej jeden gest dla akcji **Wróć** i jeden dla **Zatwierdź**. Wybór **Domyślne** przywraca standardowy układ, zachowując zapisane przypisania własne. W zakładce **Język** wybierz język panelu i planszy Dextend. Podgląd zmienia się od razu. Przycisk **Przywróć** przywraca ostatnie zapisane ustawienia we wszystkich zakładkach.
 
 ## Aktualizacja lub usunięcie Dextend
 

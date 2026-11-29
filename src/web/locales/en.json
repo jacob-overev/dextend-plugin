@@ -307,5 +307,9 @@
   "Ponów": "Retry",
   "Uruchom ponownie": "Restart adapter",
   "Zapisz zmiany": "Save changes",
-  "Niezapisane zmiany": "Unsaved changes"
+  "Niezapisane zmiany": "Unsaved changes",
+  "Wesprzyj": "Support",
+  "Zapisz": "Save",
+  "Cofnij": "Undo",
+  "Przywróć": "Revert"
 }

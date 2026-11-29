@@ -1,8 +1,10 @@
 {
   "pl": [
-    "Ekran ładowania aktualizatora używa tej samej czcionki o stałej szerokości co panel konfiguracji dongla."
+    "Dolny pasek ma stałą wysokość i widoczną górną krawędź podczas przewijania. Po lewej są połączone przyciski Zapisz zmiany i Przywróć z ikonami.",
+    "Przycisk ♥ Wesprzyj znajduje się na końcu zakładek."
   ],
   "en": [
-    "The updater loading screen uses the same monospace font family as the adapter settings panel."
+    "The fixed-height bottom bar keeps its top border visible while scrolling. Save changes and Revert are grouped on the left with icons.",
+    "The ♥ Support link appears at the end of the tabs."
   ]
 }

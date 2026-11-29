@@ -52,7 +52,6 @@ function refreshChanges() {
   const pending = [...drafts.values()].filter(entry => entry.dirty());
   $('#commit-changes').disabled = committing || !pending.length || pending.some(entry => !entry.valid());
   $('#discard-changes').disabled = committing || !pending.length;
-  i18n.set($('#changes-status'), committing ? 'Zapisywanie na donglu…' : pending.length ? 'Niezapisane zmiany' : 'Brak niezapisanych zmian');
 }
 function trackDraft(name, dirty, valid, save, discard) {
   drafts.set(name, {dirty, valid, save, discard});
