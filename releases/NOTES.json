@@ -1,10 +1,10 @@
 {
   "pl": [
-    "Naprawiono obsługę polecenia Połącz dla karty TP-Link w zakładce Debug. Panel pokazuje przyczynę błędu zwróconą przez dongiel.",
-    "Zapisz zmiany uaktywnia się po edycji ustawień. Strzałka przywraca zapisane wartości. Panel odświeża skrypty po aktualizacji."
+    "Debug pokazuje połączoną sieć na początku listy. Stan połączenia jest widoczny przy sieci.",
+    "Przycisk Skanuj ponownie pokazuje wskaźnik postępu i blokuje ponowne kliknięcie na czas skanowania."
   ],
   "en": [
-    "Fixed the Connect action for the TP-Link adapter in Debug. The panel displays the error returned by the dongle.",
-    "Save changes becomes available after editing settings. The arrow restores the saved values. The panel refreshes its scripts after an update."
+    "Debug lists the connected network first and shows the connection status next to the network.",
+    "The Scan again button shows a spinner and prevents a second scan while scanning."
   ]
 }

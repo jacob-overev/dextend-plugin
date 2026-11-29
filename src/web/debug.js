@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const radioRow = $('#scan-now').closest('li');
+  const scanButton = $('#scan-now');
   const networkForm = $('#debug-network-form');
   const manualRow = networkForm.closest('li');
   const sshState = $('#ssh-settings summary small');
@@ -30,7 +30,7 @@
     const options = {
       headers: { 'X-Dextend-Request': '1' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(action?.action === 'scan' ? 22000 : 8000),
     };
     if (action) {
       options.method = 'POST';
@@ -85,7 +85,9 @@
       render(current);
       return true;
     } catch (error) {
-      message(where, error.panelMessage || 'Operacja nie powiodła się.');
+      const detail = error.panelMessage || 'Operacja nie powiodła się.';
+      if (where) message(where, detail);
+      else record(detail);
       return false;
     } finally {
       pending = false;
@@ -242,10 +244,9 @@
       }
       for (const old of existing.values())
         if (!old.querySelector('form:not([hidden])')) old.remove();
-      t(
-        radioRow.querySelector('small'),
-        active ? 'Połączono' : d.target ? 'Łączenie…' : 'Brak połączenia',
-      );
+      const connected = list.querySelector('.wifi[data-state="connected"]');
+      const first = list.querySelector('.wifi');
+      if (connected && connected !== first) first.before(connected);
     }
     const stage = JSON.stringify([d.wpa_state, d.ssid, d.target]);
     if (stage !== previousStage) {
@@ -260,8 +261,8 @@
         ? 'Test w RAM: sieci i hasła znikną po ponownym uruchomieniu dongla.'
         : 'Zapamiętane sieci są zapisywane na donglu wyłącznie przy zmianie konfiguracji.',
     );
-    $('#retry-saved').disabled = !d.ready || !d.networks.trim().includes('\n');
     for (const control of list.querySelectorAll('button,input')) control.disabled = !d.ready;
+    scanButton.disabled = !d.ready || scanButton.hasAttribute('aria-busy');
     $('#retry-saved').disabled = !d.ready || !d.networks.trim().includes('\n');
     $('#service-ssh').disabled = !d.ready;
     $('#service-ssh').checked = sshDraft ?? d.ssh_enabled;
@@ -288,16 +289,18 @@
   $('#retry-saved').onclick = () =>
     perform(
       { action: 'reconnect' },
-      radioRow.querySelector('small'),
+      null,
       'Ponowiono wyszukiwanie zapamiętanych sieci.',
     );
-  $('#scan-now').onclick = async () => {
-    const status = radioRow.querySelector('small');
-    if (await perform({ action: 'scan' }, status, 'Skanowanie zakończone')) {
-      t(status, 'Skanowanie zakończone');
-      setTimeout(() => {
-        if (current) t(status, current.ssid ? 'Połączono' : 'Brak połączenia');
-      }, 1500);
+  scanButton.onclick = async () => {
+    if (pending || !current?.ready || scanButton.disabled) return;
+    scanButton.disabled = true;
+    scanButton.setAttribute('aria-busy', 'true');
+    try {
+      await perform({ action: 'scan' }, null, 'Skanowanie zakończone');
+    } finally {
+      scanButton.removeAttribute('aria-busy');
+      scanButton.disabled = !current?.ready;
     }
   };
   networkForm.onsubmit = async (e) => {
@@ -311,7 +314,7 @@
     if (
       await perform(
         { action: 'remember', ssid: name.value, password: $('#debug-password').value },
-        radioRow.querySelector('small'),
+        null,
         'Połączono',
       )
     ) {
