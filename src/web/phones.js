@@ -15,6 +15,7 @@
     saved = '',
     busy = false,
     registryReady = false,
+    registryEmpty = false,
     projectionActive = false,
     pendingForget = null,
     forgetFocus = null;
@@ -98,7 +99,7 @@
     if (!devices.length || !registryReady) {
       const empty = document.createElement('li');
       empty.className = 'muted';
-      i18n.set(empty, registryReady ? 'Nie ma jeszcze sparowanych telefonów.' : 'Rejestr parowań Bluetooth jest niedostępny.');
+      i18n.set(empty, registryReady || registryEmpty ? 'Nie ma jeszcze sparowanych telefonów.' : 'Rejestr parowań Bluetooth jest niedostępny.');
       list.append(empty);
     }
     devices.forEach((device, index) => {
@@ -192,10 +193,11 @@
       devices = data.devices;
       token = data.token;
       registryReady = data.registryReady !== false;
+      registryEmpty = data.registryEmpty === true;
       projectionActive = data.projectionActive === true;
       preference.value = data.preferred;
       saved = JSON.stringify(payload());
-      i18n.set(status, projectionActive ? 'Rozłącz aktywną projekcję.' : registryReady ? 'Ustawienia odczytane z dongla.' : 'Odśwież listę po uruchomieniu Bluetooth.');
+      i18n.set(status, projectionActive ? 'Rozłącz aktywną projekcję.' : registryReady || registryEmpty ? 'Ustawienia odczytane z dongla.' : 'Odśwież listę po uruchomieniu Bluetooth.');
     } catch (error) {
       token = '';
       i18n.set(status, 'Nie udało się odczytać ustawień. {detail}', {

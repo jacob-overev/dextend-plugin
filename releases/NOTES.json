@@ -1,8 +1,10 @@
 {
   "pl": [
-    "Po uruchomieniu adaptera z pustą listą parowań plansza zaprasza do dodania smartfona także wtedy, gdy kontroler nie utworzył jeszcze pliku kluczy Bluetooth."
+    "Po uruchomieniu adaptera z pustą listą parowań plansza zaprasza do dodania smartfona także wtedy, gdy kontroler nie utworzył jeszcze pliku kluczy Bluetooth.",
+    "Zakładka Telefony pokazuje pustą listę po pierwszym uruchomieniu, gdy kontroler ma konfigurację i jeszcze nie utworzył pliku kluczy parowania."
   ],
   "en": [
-    "On startup with no pairings, the adapter prompts you to add a phone even if the Bluetooth controller has not created its key file yet."
+    "On startup with no pairings, the adapter prompts you to add a phone even if the Bluetooth controller has not created its key file yet.",
+    "The Phones tab shows an empty list on first startup when the controller has a configuration but has not created a pairing key file yet."
   ]
 }

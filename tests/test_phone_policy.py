@@ -198,7 +198,9 @@ class PolicyTests(unittest.TestCase):
         keys.with_name("config").write_text("mode discoverable\n")
         self.assertEqual(self.run_cli("--card-candidates"), "")
         self.assertFalse(self.get()["registryReady"])
+        self.assertTrue(self.get()["registryEmpty"])
         os.mkfifo(keys)
+        self.assertFalse(self.get()["registryEmpty"])
         with self.assertRaises(subprocess.CalledProcessError):
             self.run_cli("--card-candidates")
 

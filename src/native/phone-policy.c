@@ -111,14 +111,14 @@ static int lines(const char *file, int kind)
     fclose(f);
     return complete ? 0 : -1;
 }
-static int discover(int card_view)
+static int discover(void)
 {
     char base[512];
     path(base, sizeof(base), "/tmp/bluetooth");
     DIR *d = opendir(base);
     if (!d)
         return -1;
-    int controllers = 0, complete = 1;
+    int controllers = 0, complete = 1, missing_keys = 0;
     struct dirent *e;
     char file[1024];
     for (;;) {
@@ -133,7 +133,8 @@ static int discover(int card_view)
             controllers++;
             snprintf(file, sizeof(file), "%s/%s/linkkeys", base, e->d_name);
             struct stat st;
-            if (card_view && lstat(file, &st) < 0 && errno == ENOENT) {
+            if (lstat(file, &st) < 0 && errno == ENOENT) {
+                missing_keys = 1;
                 /* A freshly initialized OEM controller may only have config. */
                 snprintf(file, sizeof(file), "%s/%s/config", base, e->d_name);
                 FILE *config = read_file(file);
@@ -150,7 +151,9 @@ static int discover(int card_view)
     closedir(d);
     snprintf(file, sizeof(file), "%s/services", base);
     lines(file, 2);
-    return controllers && complete ? 0 : -1;
+    if (!controllers || !complete)
+        return -1;
+    return missing_keys;
 }
 static int token_eq(const char *s, jsmntok_t *t, const char *v)
 {
@@ -309,7 +312,7 @@ static int forget_phone(const char *id)
         } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
             for (unsigned i = 0; i < 10; i++) {
                 count = 0;
-                if (!discover(0) && !find(id, 0)) {
+                if (!discover() && !find(id, 0)) {
                     /* The supervisor can still see the old RFCOMM node after
                      * BlueZ removes the bond. Ignore it until a new bond exists. */
                     snprintf(file, sizeof(file), "%s/tmp/yamaha-sdl/forgotten-%s", root, id);
@@ -604,11 +607,13 @@ int main(int argc, char **argv)
 #endif
     const char *query = getenv("QUERY_STRING");
     int video = argc == 1 && query && !strcmp(query, "view=aa-video");
-    int registry_ready = 0;
+    int registry_ready = 0, registry_empty = 0;
     int language = argc == 1 && query && !strcmp(query, "view=language");
     int joystick = argc == 1 && query && !strcmp(query, "view=joystick");
     if (!video && !language && !joystick) {
-        registry_ready = discover(argc == 2 && !strcmp(argv[1], "--card-candidates")) == 0;
+        int status = discover();
+        registry_ready = status == 0;
+        registry_empty = status == 1 && count == 0;
         load();
         sort();
     }
@@ -627,7 +632,7 @@ int main(int argc, char **argv)
     if (argc == 2 && (!strcmp(argv[1], "--candidates") || !strcmp(argv[1], "--card-candidates"))) {
         for (unsigned i = 0; i < count; i++)
             printf("%s %s\n", phones[i].id, *phones[i].service ? phones[i].service : "AUTO");
-        return !registry_ready && !strcmp(argv[1], "--card-candidates") ? 3 : 0;
+        return !registry_ready && !registry_empty && !strcmp(argv[1], "--card-candidates") ? 3 : 0;
     }
     if (argc == 4 && !strcmp(argv[1], "--choose")) {
         if (!address(argv[2]) || !address(argv[3]))
@@ -798,8 +803,8 @@ int main(int argc, char **argv)
         printf(",\"dpi\":%u,\"defaultDpi\":%u}\n", profile.dpi, defaults.dpi);
         return 0;
     }
-    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"registryReady\":%s,\"projectionActive\":%s,\"devices\":[",
-           preferred, token, registry_ready ? "true" : "false", projection_active() ? "true" : "false");
+    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"registryReady\":%s,\"registryEmpty\":%s,\"projectionActive\":%s,\"devices\":[",
+           preferred, token, registry_ready ? "true" : "false", registry_empty ? "true" : "false", projection_active() ? "true" : "false");
     for (unsigned i = 0; i < count; i++) {
         struct phone *p = phones + i;
         if (i)
