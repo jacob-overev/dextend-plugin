@@ -354,6 +354,26 @@ esac
                 self.assertTrue(calls and max(calls) < 8)
                 self.assertIn(f"22 priority_incoming service={incoming}", events)
 
+    def test_ready_session_defers_radio_work_until_disconnect(self):
+        for phone, profile, link in [(ANDROID, "AAP", AAP), (IPHONE, "IAP2", IAP2)]:
+            with self.subTest(profile=profile):
+                events = self.replay([(phone, profile)], {
+                    9: link, 15: "echo ready >phone-state",
+                    18: "touch radio-eir-check; echo 220 >pairing-until",
+                    66: "rm -f /tmp/rfcomm_*; echo waiting >phone-state",
+                }, 80, timed=True)
+                work = (" eir ", " priority_attempt ", " bluetooth_listen_", " pairing_window_requested")
+                self.assertFalse(any(15 <= int(e.split()[0]) < 66 and any(w in e for w in work)
+                                     for e in events), events)
+                self.assertTrue(any(int(e.split()[0]) >= 66 and " eir " in e for e in events))
+
+    def test_idle_eir_check_needs_no_panel_and_stops_during_projection(self):
+        events = self.replay([], {2: "echo waiting >phone-state", 170: "echo ready >phone-state"},
+                             285, timed=True)
+        checks = [int(e.split()[0]) for e in events if e.endswith("eir 31 idle")]
+        self.assertEqual(len(checks), 1)
+        self.assertTrue(120 <= checks[0] < 170)
+
     def test_panel_window_pauses_dials_and_resumes_saved_priority(self):
         phones = [(IPHONE, "IAP2"), (ANDROID, "AAP")]
         events = self.replay(phones, {3: "echo 124 >pairing-until"}, 37, timed=True)

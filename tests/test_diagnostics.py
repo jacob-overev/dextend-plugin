@@ -49,7 +49,7 @@ class DiagnosticsTests(unittest.TestCase):
             '#!/bin/sh\nif [ -e overwrite ] && [ -e checked ]; then cp short current; rm overwrite; fi\n'
         )
         (root / "hcitool").write_text(
-            '#!/bin/sh\ncase "$3" in\n'
+            '#!/bin/sh\nif [ "$1" = con ]; then echo Connections:; exit 0; fi\ncase "$3" in\n'
             '0051) touch checked; echo "> HCI Event: 0x0e plen 245"; '
             'printf "  01 51 0C 00 "; cat current; echo ;;\n'
             '0052) shift 3; [ "$#" = 241 ] || exit 1; echo "$*" >current; echo write >>writes ;;\n'
@@ -66,6 +66,9 @@ class DiagnosticsTests(unittest.TestCase):
             ("daemon-restart", full, full, True, 1, True),
             ("hci-reset", "03094142", full, False, 1, True),
             ("pairing", "03094142", full, False, 1, True),
+            ("idle", "03094142", full, False, 1, True),
+            ("restart-during-session", "03094142", full, False, 0, True),
+            ("already-connected", "03094142", full, False, 0, True),
             ("invalid-oem", "03094142", "1107aa", False, 0, False),
         ):
             with self.subTest(label=label):
@@ -78,14 +81,22 @@ class DiagnosticsTests(unittest.TestCase):
                 args = ["sh", "restore", "177"]
                 if label == "pairing":
                     args.append("pairing")
+                if label in ("idle", "already-connected"):
+                    args.append("idle")
+                    (root / "phone-state").write_text("waiting" if label == "idle" else "ready")
+                if label == "restart-during-session":
+                    (root / "phone-state").write_text("ready")
                 run = subprocess.run(args, cwd=root, timeout=5,
                                      env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}"})
                 self.assertEqual(run.returncode == 0, success)
                 log = root / "writes"
                 self.assertEqual(len(log.read_text().splitlines()) if log.exists() else 0, writes)
+                if label in ("already-connected", "restart-during-session"):
+                    self.assertFalse((root / "checked").exists())
+                    self.assertTrue((root / "radio-eir-check").exists())
                 if success:
                     self.assertEqual(bytes.fromhex((root / "current").read_text()),
-                                     bytes.fromhex(packet(full)))
+                                     bytes.fromhex(packet(full if writes else initial)))
 
     def test_rotates_and_limits_memory(self):
         self.logs.mkdir()

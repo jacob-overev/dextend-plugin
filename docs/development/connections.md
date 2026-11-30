@@ -68,3 +68,11 @@ In a replay using the candidate ARM bridge and simulated phone and CCU, a delaye
 On the bench, exercise delayed IDR responses, predictive frames arriving without a new IDR, complete silence, loss of visibility, focus yield and a CarPlay-to-AA switch with a pending countdown separately. On a motorcycle, start cold with each phone on its own. Leave navigation open, record the first readable map, then check return from the instrument screen, disconnection and connection of the other platform. Record picture, controls and sound as separate observations.
 
 **Source and tests.** The [phone supervisor](../../src/runtime/supervise-auto.sh) owns ordering and deadlines. The [Wi-Fi handover script](../../src/runtime/iap2-wifi-test-step.sh) handles the iAP2 transition. The [bridge](../../src/native/probe.c) owns SDL, focus, queues and refreshes. Regression coverage includes [phone selection](../../tests/test_priority_cycle.py), [platform switching](../../tests/test_auto_phone.py), [AA frames and focus](../../tests/test_android_auto.py) and [session recovery](../../tests/test_recovery.py).
+
+## Connection activity audit for 1.25-beta build 202611300004
+
+The Dextend supervisor uses the projection source's ready state to suspend phone discovery for both platforms. While waiting it schedules one saved phone at a time, accepts incoming profiles, maintains Bluetooth discovery and checks the factory service UUIDs at most once per 120 seconds during idle listening. An established session defers radio startup, radio name queries, pairing and EIR recovery. A delayed EIR worker rechecks the session before reading or writing. The bridge closes its passive pairing socket and clears the displayed code while projection is ready.
+
+CarPlay keeps the Wi-Fi iAP2 control channel, and wireless projection keeps its transport when a cable is inserted. Android Auto continues handling video focus, input and resume. Both platforms retain receiver health checks, intentional forget and reconfiguration requests, and independent Yamaha display recovery. USB display retries on a power-only bench are possible with a connected phone. Disconnect resumes phone selection and deferred radio work.
+
+The audit covers Dextend source and host regression tests. Internal OEM firmware activity and hardware load were not measured for this build.

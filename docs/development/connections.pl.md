@@ -68,3 +68,18 @@ W próbie z mostem ARM kandydata oraz emulowanym telefonem i CCU opóźniona kla
 Na stanowisku sprawdzaj osobno opóźnioną odpowiedź IDR, klatki zależne płynące bez nowego IDR, całkowitą ciszę, utratę widoczności, oddanie fokusu i przejście z CarPlay do AA z aktywnym odliczaniem. Na motocyklu zacznij od zimnego startu z każdym telefonem osobno. Pozostaw nawigację otwartą, zanotuj pierwszą czytelną mapę, a następnie sprawdź powrót z licznika, rozłączenie telefonu i połączenie drugiej platformy. Obraz, sterowanie i dźwięk zapisz jako osobne obserwacje.
 
 **Źródła i testy.** Kolejność prób i terminy ustala [nadzorca telefonu](../../src/runtime/supervise-auto.sh). Fazę iAP2 obsługuje [skrypt przekazania na Wi-Fi](../../src/runtime/iap2-wifi-test-step.sh). Protokół SDL, fokus, kolejki i odświeżanie realizuje [most](../../src/native/probe.c). Przypadki regresji obejmują [wybór telefonu](../../tests/test_priority_cycle.py), [przełączanie platform](../../tests/test_auto_phone.py), [klatki i fokus AA](../../tests/test_android_auto.py) oraz [odzyskiwanie sesji](../../tests/test_recovery.py).
+
+## Audyt czynności w buildzie 1.25-beta 202611300004
+
+Zakres obejmuje własny most Dextend, nadzór obu odbiorników i sterowanie kontrolerem z poziomu dodatku. Rozróżnienie opiera się na stanie źródła projekcji `phone-state=ready`. Podczas chwilowego braku tego pliku nadzorca zachowuje ostatni aktywny stan do uzyskania rozstrzygającego zdarzenia. Wewnętrzne działania zamkniętego firmware OEM i telefonu pozostają poza zakresem obserwacji kodu.
+
+| Czynność | Oczekiwanie lub negocjacja | Działająca projekcja |
+| --- | --- | --- |
+| Wybór telefonu i profil | Kolejka obsługuje jeden telefon na próbę, respektuje przerwy po błędach, przyjmuje nowe kanały iAP2 lub AAP. | Automatyczne wybieranie i nasłuch nowych telefonów są wstrzymane. Nadzorca obsługuje jawne usunięcie telefonu prowadzącego sesję. |
+| Radio Bluetooth | Dextend uruchamia brakującą usługę, przygotowuje wykrywalność i odczytuje nazwę dla planszy. Po starcie procesu lub resecie kontrolera sprawdza UUID. Przy bezczynności sprawdza je przy okazji nasłuchu najwyżej raz na 120 s. | Automatyczny nadzór odkłada uruchomienie brakującej usługi, odczyt nazwy i kontrolę rozgłaszania. Opóźniony pomocnik sprawdza stan sesji przed odczytem i przed zapisem. Po zakończeniu sesji nadzorca obsługuje odłożone sprawdzenie. |
+| Kod parowania | Most pasywnie nasłuchuje zdarzeń kontrolera, aby wyświetlić żądanie potwierdzenia. | Most zamyka gniazdo obserwatora i usuwa zapamiętany kod. Ponownie otwiera obserwator po utracie gotowości źródła. |
+| CarPlay | Sterowanie przeprowadza negocjację przez Bluetooth i przekazanie do Wi-Fi. | Działają odbiornik, Wi-Fi i kanał sterujący iAP2. Jeżeli ten kanał zaniknie mimo działającego obrazu, Dextend próbuje odzyskać go dla bieżącej sesji. Sprawna sesja bezprzewodowa utrzymuje swój transport także po włożeniu kabla. |
+| Android Auto | Nadzorca dopasowuje profil AAP lub urządzenie USB i uruchamia odbiornik OEM. | Most obsługuje obraz, fokus, sterowanie i powrót z tła. Awaria odbiornika oraz wyraźne żądanie zmiany ustawień obrazu mają osobne ścieżki obsługi. |
+| Połączenie z Yamahą | Niezależny nadzorca zestawia połączenie z CCU. | Trwają przesył danych, obsługa potwierdzeń, sygnały żywotności i kontrola obrazu. Gdy CCU zniknie, Dextend ponawia połączenie z wyświetlaczem, również gdy telefon pozostaje połączony. |
+
+Regresje hosta obejmują gotową sesję obu platform, odroczenie żądania parowania i kontroli EIR, wznowienie nadzoru po rozłączeniu, usuwanie aktywnego telefonu, kontrolę spóźnionego pomocnika oraz zamknięcie pasywnego obserwatora. Audyt obejmuje logikę wykonywania. Pomiar obciążenia i ślad HCI podczas jazdy wymaga próby na sprzęcie.

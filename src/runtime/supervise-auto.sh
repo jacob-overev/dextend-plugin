@@ -6,7 +6,7 @@
 set -eu
 cd /tmp/yamaha-sdl
 . ./debug-log.sh
-child= mode= selected= retry=0 next_listen=0 bt_pid=
+child= mode= selected= retry=0 next_listen=0 bt_pid= pid=
 candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
 handover_due=0 last_woken=
@@ -355,15 +355,7 @@ card_read_radio_name() {
     (umask 077; printf '%s\n' "$label" >card-bluetooth-name.new &&
         mv -f card-bluetooth-name.new card-bluetooth-name)
 }
-allow_carplay pending
-card_name_attempts=0 card_name_due=0
-rm -f card-state card-radio card-wired card-bluetooth-name
-while [ -f /etc/yamaha-sdl/enabled ]; do
-    exec 8>&-
-    sleep 1
-    [ -S /var/run/adb-driver ] || continue
-    read -r uptime rest </proc/uptime
-    now=${uptime%%.*}
+prepare_bluetooth() {
     pid=$(pidof bluetoothDaemon 2>/dev/null || true)
     if [ -z "$pid" ]; then
         rm -f /tmp/bluetoothdaemon_running
@@ -378,6 +370,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         rm -f card-bluetooth-name
     fi
     if [ -n "$pid" ] && [ -f radio-eir-check ]; then
+        idle_eir_due=$((now + 120))
         rm -f radio-eir-check
         sh ./restore-radio-eir.sh "$pid" </dev/null >/dev/null 2>&1 &
     fi
@@ -387,9 +380,8 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         card_name_due=$((now + 3 * card_name_attempts))
         card_read_radio_name &
     fi
-    # Serialize Bluetooth control with explicit forgetting in the panel.
-    exec 8>phone-control.lock
-    flock -n 8 || continue
+}
+discover_phones() {
     if [ -f pairing-until ] && read -r requested <pairing-until; then
         case "$requested" in ''|*[!0-9]*) requested=0 ;; esac
         if [ "$requested" != "$pairing_until" ]; then
@@ -400,7 +392,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
                     sh ./restore-radio-eir.sh "$pid" pairing 8>&- </dev/null >/dev/null 2>&1 &
                 fi
                 # An ACL can already exist during pairing. Enable inquiry scan
-                # without interrupting that link or an active projection.
+                # without interrupting that link.
                 if ! timeout 3 hciconfig hci0 piscan >/dev/null 2>&1; then
                     card_radio_error=102 card_radio_due=0
                     debug 'pairing_scan_failed'
@@ -416,6 +408,11 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             [ ! -e /tmp/rfcomm_IAP2 ] && [ ! -e /tmp/rfcomm_AAP ] &&
             [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
             ! timeout 3 hcitool con 2>/dev/null | grep -q ACL; then
+            if [ "$now" -ge "$idle_eir_due" ] && [ "$negotiating" = 0 ] &&
+                [ "$(cat phone-state 2>/dev/null || :)" = waiting ]; then
+                idle_eir_due=$((now + 120))
+                sh ./restore-radio-eir.sh "$pid" idle 8>&- </dev/null >/dev/null 2>&1 &
+            fi
             debug 'bluetooth_listen_start'
             if timeout 8 ./bluetooth-autoconnect --listen >/dev/null 2>&1; then
                 [ "$card_radio_error" != 103 ] || card_radio_error=0
@@ -426,14 +423,41 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
                 next_listen=$((now + 5))
                 card_radio_error=103 card_radio_due=$next_listen
             fi
-            timeout 3 hciconfig hci0 piscan >/dev/null 2>&1 || true
+            if [ "$(cat phone-state 2>/dev/null || :)" != ready ]; then
+                timeout 3 hciconfig hci0 piscan >/dev/null 2>&1 || true
+            fi
         fi
     fi
     aa_peer=$(rfcomm_peer /tmp/rfcomm_AAP || true)
     cp_peer=$(rfcomm_peer /tmp/rfcomm_IAP2 || true)
     if forgotten_peer "$cp_peer"; then cp_peer=; fi
     if forgotten_peer "$aa_peer"; then aa_peer=; fi
-    usb=$(usb_kind)
+}
+allow_carplay pending
+card_name_attempts=0 card_name_due=0 idle_eir_due=0
+rm -f card-state card-radio card-wired card-bluetooth-name
+while [ -f /etc/yamaha-sdl/enabled ]; do
+    exec 8>&-
+    sleep 1
+    [ -S /var/run/adb-driver ] || continue
+    read -r uptime rest </proc/uptime
+    now=${uptime%%.*}
+    ready=$(cat phone-state 2>/dev/null || true)
+    finding=1
+    if [ "$ready" = ready ] || { [ -z "$ready" ] && [ "$was_ready" = 1 ]; }; then
+        finding=0
+    fi
+    if [ "$finding" = 1 ]; then prepare_bluetooth; fi
+    # Serialize Bluetooth control with explicit forgetting in the panel.
+    exec 8>phone-control.lock
+    flock -n 8 || continue
+    if [ "$finding" = 1 ]; then
+        discover_phones
+    else
+        aa_peer= cp_peer=
+    fi
+    usb=
+    if [ "$finding" = 1 ]; then usb=$(usb_kind); fi
     ready=$(cat phone-state 2>/dev/null || true)
     # Wi-Fi projection can outlive its RFCOMM node. Use the address that
     # actually started the receiver, even if a different phone is now dialled.
@@ -443,7 +467,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             aa-wireless) owner=$selected ;;
             carplay) read -r owner attempt 2>/dev/null <priority-iap2-started || owner= ;;
         esac
-        if forgotten_peer "$owner"; then
+        if forgotten_peer "$owner" && [ -z "$(usb_kind)" ]; then
             select_mode carplay ''
             clear_slot
             card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
@@ -462,7 +486,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     [ -f incoming-pair-until ] && read -r incoming_until <incoming-pair-until || incoming_until=0
     case "$incoming_until" in ''|*[!0-9]*) incoming_until=0 ;; esac
     pairing_busy=0
-    if [ "$incoming_until" -gt "$now" ] && [ "$was_ready" = 0 ] &&
+    if [ "$finding" = 1 ] && [ "$incoming_until" -gt "$now" ] && [ "$was_ready" = 0 ] &&
         [ -z "$usb$cp_peer$aa_peer" ] && [ "$negotiating" = 0 ] &&
         [ "$android_grace" = 0 ] && ! slot_link_present; then
         pairing_busy=1
@@ -472,8 +496,8 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     # A fresh profile link is observable even while directed calls are on hold.
     # A link already present at startup, or still present after failure, is not
     # another incoming request. Keep a new edge only while its link survives.
-    if [ "$cp_peer" != "$last_cp" ] && [ -n "$mode" ]; then incoming_cp=$cp_peer; fi
-    if [ "$aa_peer" != "$last_aa" ] && [ -n "$mode" ]; then incoming_aa=$aa_peer; fi
+    if [ "$was_ready" = 0 ] && [ "$cp_peer" != "$last_cp" ] && [ -n "$mode" ]; then incoming_cp=$cp_peer; fi
+    if [ "$was_ready" = 0 ] && [ "$aa_peer" != "$last_aa" ] && [ -n "$mode" ]; then incoming_aa=$aa_peer; fi
     last_cp=$cp_peer last_aa=$aa_peer
     if [ -z "$mode" ]; then
         select_mode carplay ''
@@ -565,14 +589,14 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             if [ "$mode" != "$usb" ]; then select_mode "$usb" ''; fi
         elif [ -z "$usb" ] && [ -z "$peer" ]; then
             if [ "$mode" = aa-usb ]; then select_mode carplay ''; fi
-            if [ -n "$pid" ] && [ -n "$child" ] && [ "$pairing_busy" = 0 ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
+            if [ "$finding" = 1 ] && [ -n "$pid" ] && [ -n "$child" ] && [ "$pairing_busy" = 0 ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
                 next_slot=$((now + 3))
                 start_slot
             fi
         fi
     fi
     if [ "$(cat phone-selected 2>/dev/null || true)" = "$mode" ] && [ -z "$child" ] &&
-        [ "$now" -ge "$retry" ] && { [ "$mode" != aa-wireless ] || [ "$aa_peer" = "$selected" ]; }; then
+        [ "$now" -ge "$retry" ] && { [ "$mode" != aa-wireless ] || [ "$(rfcomm_peer /tmp/rfcomm_AAP || :)" = "$selected" ]; }; then
         if [ "$mode" = carplay ]; then
             setsid sh ./supervise-phone.sh 8>&- &
         else

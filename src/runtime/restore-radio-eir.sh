@@ -6,6 +6,7 @@
 set -eu
 . ./debug-log.sh
 expected_pid=$1
+reason=${2:-restart}
 factory=$(cat /etc/bluetooth/eir_info 2>/dev/null) || { debug 'RECOVERY BLUETOOTH factory EIR unavailable'; exit 1; }
 
 # Extract the UUIDs at AD field boundaries. Reject truncated fields and bad padding.
@@ -40,9 +41,15 @@ has_required() {
         printf '%s\n' "$present" | grep -Fxq "$uuid" || return 1
     done
 }
+# A delayed check may wake up after the phone has already connected.
+defer_for_projection() {
+    [ "$(cat phone-state 2>/dev/null || :)" = ready ] || return 1
+    touch radio-eir-check
+}
 recover() (
     flock -w 8 9 || return 1
     [ "$(pidof bluetoothDaemon || :)" = "$expected_pid" ] || return 1
+    defer_for_projection && return 0
     packet=$(read_eir) || return 1
     data=$(printf '%s' "$packet" | cut -c3-)
     has_required "$data" && return 0
@@ -51,18 +58,27 @@ recover() (
         for (i=1;i<=480;i+=2) printf "%s ", i<=length(hex) ? substr(hex,i,2) : "00"
     }')
     [ "$(pidof bluetoothDaemon || :)" = "$expected_pid" ] || return 1
+    if [ "$reason" = idle ]; then
+        [ "$(cat phone-state 2>/dev/null || :)" = waiting ] &&
+            [ ! -e /tmp/rfcomm_IAP2 ] && [ ! -e /tmp/rfcomm_AAP ] &&
+            [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] || return 0
+        links=$(timeout 3 hcitool con) || return 1
+        [ "$(printf '%s' "$links" | tr -d '[:space:]')" = Connections: ] || return 0
+    fi
+    defer_for_projection && return 0
     timeout 3 hcitool cmd 03 0052 "$(printf '%s' "$packet" | cut -c1-2)" $bytes >/dev/null || return 1
     packet=$(read_eir) && has_required "$(printf '%s' "$packet" | cut -c3-)" || return 1
     debug 'RECOVERY BLUETOOTH factory EIR restored'
 ) 9>radio-eir.lock
-if [ "${2:-}" = pairing ]; then
-    recover || { debug 'RECOVERY BLUETOOTH pairing EIR verification failed'; exit 1; }
+if [ "$reason" = pairing ] || [ "$reason" = idle ]; then
+    recover || { debug "RECOVERY BLUETOOTH $reason EIR verification failed"; exit 1; }
     exit 0
 fi
 # OEM registration can overwrite a correct initial EIR several seconds after launch.
 settled=0
 for delay in 10 10 5; do
     sleep "$delay"
+    defer_for_projection && exit 0
     [ "$(pidof bluetoothDaemon || :)" = "$expected_pid" ] || exit 0
     if recover; then
         [ "$settled" = 0 ] || exit 0

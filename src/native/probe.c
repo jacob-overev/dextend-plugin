@@ -1775,7 +1775,17 @@ static void refresh_pairing_card(void)
     unsigned before = pairing_revision;
     static uint64_t published;
     uint64_t now = mono_ms();
-    pairing_poll(now);
+    if (carplay_ready) {
+        if (pairing_fd < 0 && !published && !pairing_display.expires)
+            return;
+        if (pairing_fd >= 0)
+            close(pairing_fd);
+        pairing_fd = -1;
+        pairing_acl.known = 0;
+        pairing_clear();
+    } else {
+        pairing_poll(now);
+    }
     if (published != pairing_display.expires) {
         struct timespec boot;
         char value[32] = "0\n";

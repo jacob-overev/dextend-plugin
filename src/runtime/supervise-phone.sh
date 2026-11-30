@@ -21,6 +21,16 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     [ -S "${YAMAHA_CARPLAY_SOCKET:-/tmp/yamaha-sdl/carplay-ipc.sock}" ] || continue
     read -r uptime rest </proc/uptime
     now=${uptime%%.*}
+    # Keep an established wireless receiver on its current transport.
+    if [ "$started" = 0 ] && [ "$(cat phone-mode 2>/dev/null || :)" = wireless ] &&
+        [ "$(cat phone-state 2>/dev/null || :)" = ready ] && [ ! -f phone-restart ] &&
+        pidof AppleCarPlay >/dev/null; then
+        sh ./wireless-step.sh &
+        child=$!
+        wait "$child" || debug 'RECOVERY WIRELESS tick failed'
+        child=
+        continue
+    fi
     state=$(cat /sys/class/android_usb/android0/state 2>/dev/null || true)
     phone=0
     for device in /sys/bus/usb/devices/1-*; do

@@ -145,7 +145,12 @@ static void invalidate_pairing_work(void)
     assert(waitpid(card.pid, &status, 0) == card.pid && WIFSIGNALED(status));
     card.pid = 0;
     clear_tx();
-    close(sockets[0]);
+    carplay_ready = 1;
+    refresh_pairing_card();
+    assert(pairing_fd == -1 && !pairing_display.expires && !*pairing_display.digits);
+    refresh_pairing_card();
+    assert(pairing_fd == -1);
+    carplay_ready = 0;
     close(sockets[1]);
     pairing_fd = link_fd = -1;
     video_guard = live_mode = video_source = 0;

@@ -3,12 +3,14 @@
     "Po uruchomieniu adaptera z pustą listą parowań plansza zaprasza do dodania smartfona także wtedy, gdy kontroler nie utworzył jeszcze pliku kluczy Bluetooth.",
     "Zakładka Telefony pokazuje pustą listę po pierwszym uruchomieniu, gdy kontroler ma konfigurację i jeszcze nie utworzył pliku kluczy parowania.",
     "Usunięcie telefonu z aktywnym bezprzewodowym CarPlay lub Android Auto kończy jego sesję. Usunięcie innego telefonu zachowuje trwające połączenie.",
-    "Adapter zachowuje fabryczny proces Bluetooth i odtwarza identyfikatory wykrywania po awarii lub resecie radia. Sprawdza je również przy ręcznym parowaniu."
+    "Adapter zachowuje fabryczny proces Bluetooth i odtwarza identyfikatory wykrywania po awarii lub resecie radia. Sprawdza je również przy ręcznym parowaniu.",
+    "Podczas oczekiwania adapter automatycznie sprawdza widoczność usług Bluetooth. Po zestawieniu CarPlay lub Android Auto odkłada wyszukiwanie telefonów i naprawę rozgłaszania do zakończenia sesji."
   ],
   "en": [
     "On startup with no pairings, the adapter prompts you to add a phone even if the Bluetooth controller has not created its key file yet.",
     "The Phones tab shows an empty list on first startup when the controller has a configuration but has not created a pairing key file yet.",
     "Forgetting the phone running wireless CarPlay or Android Auto ends its session. Forgetting another phone keeps the current connection active.",
-    "The adapter preserves the factory Bluetooth process and restores discovery identifiers after a process failure or radio reset. It also checks them during manual pairing."
+    "The adapter preserves the factory Bluetooth process and restores discovery identifiers after a process failure or radio reset. It also checks them during manual pairing.",
+    "While waiting for a phone, the adapter automatically checks its Bluetooth service identifiers. During CarPlay or Android Auto it defers phone discovery and advertising recovery until the session ends."
   ]
 }
