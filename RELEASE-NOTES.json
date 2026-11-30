@@ -1,16 +1,24 @@
 {
   "pl": [
-    "Po uruchomieniu adaptera z pustą listą parowań plansza zaprasza do dodania smartfona także wtedy, gdy kontroler nie utworzył jeszcze pliku kluczy Bluetooth.",
-    "Zakładka Telefony pokazuje pustą listę po pierwszym uruchomieniu, gdy kontroler ma konfigurację i jeszcze nie utworzył pliku kluczy parowania.",
-    "Usunięcie telefonu z aktywnym bezprzewodowym CarPlay lub Android Auto kończy jego sesję. Usunięcie innego telefonu zachowuje trwające połączenie.",
-    "Adapter zachowuje fabryczny proces Bluetooth i odtwarza identyfikatory wykrywania po awarii lub resecie radia. Sprawdza je również przy ręcznym parowaniu.",
-    "Podczas oczekiwania adapter automatycznie sprawdza widoczność usług Bluetooth. Po zestawieniu CarPlay lub Android Auto odkłada wyszukiwanie telefonów i naprawę rozgłaszania do zakończenia sesji."
+    "Poprawiono automatyczne łączenie według priorytetu, rozpoznawanie platformy telefonu i ponawianie połączeń Bluetooth.",
+    "Dodanie telefonu otwiera okno parowania. Plansza pokazuje aktualny kod porównawczy. Usunięcie aktywnego telefonu kończy jego sesję bezprzewodową.",
+    "Adapter rozpoznaje pusty rejestr parowań i odzyskuje widoczność Bluetooth po resecie radia. Podczas projekcji odkłada wyszukiwanie i naprawę rozgłaszania.",
+    "Projekcja uwzględnia zgodę licznika, uzgodniony profil SDL i rozmiar pakietów. Adapter odzyskuje wideo po utracie potwierdzeń i ponawia prośbę Android Auto o świeżą klatkę, gdy kolejka ma miejsce.",
+    "Plansza Yamahy pokazuje etap połączenia, terminy ponowienia, kod błędu i dane adaptera z QR. Pasek aktywności odświeża się co pół sekundy.",
+    "Panel i plansza współdzielą jeden z ośmiu języków. Panel umożliwia ustawienie DPI, wymiarów i marginesów Android Auto oraz przypisanie akcji joysticka.",
+    "Przeorganizowano zakładki, zapis ustawień i dolny pasek akcji. Panel podpowiada reinstalację przy wyłączonej projekcji i pokazuje postęp ładowania aktualizatora.",
+    "Debug sieci serwisowej USB pokazuje połączoną sieć na początku listy oraz postęp ponownego skanowania.",
+    "Po aktualizacji sprawdź kolejność telefonów i ustawienia obrazu Android Auto. Instalator może przywrócić ich wartości domyślne. Sparowania Bluetooth pozostają zapisane."
   ],
   "en": [
-    "On startup with no pairings, the adapter prompts you to add a phone even if the Bluetooth controller has not created its key file yet.",
-    "The Phones tab shows an empty list on first startup when the controller has a configuration but has not created a pairing key file yet.",
-    "Forgetting the phone running wireless CarPlay or Android Auto ends its session. Forgetting another phone keeps the current connection active.",
-    "The adapter preserves the factory Bluetooth process and restores discovery identifiers after a process failure or radio reset. It also checks them during manual pairing.",
-    "While waiting for a phone, the adapter automatically checks its Bluetooth service identifiers. During CarPlay or Android Auto it defers phone discovery and advertising recovery until the session ends."
+    "Improved priority-based reconnection, phone platform detection and Bluetooth retries.",
+    "Adding a phone opens a pairing window. The display shows the current comparison code. Forgetting the active phone ends its wireless session.",
+    "The adapter recognizes an empty pairing registry and restores discovery after a radio reset. It defers discovery and advertising recovery during projection.",
+    "Projection respects head unit permission, negotiated SDL capabilities and packet sizes. The adapter recovers video after lost acknowledgements and requests a fresh Android Auto frame when queue space allows.",
+    "The Yamaha screen shows connection progress, retry times, error codes, adapter details and a QR code. Its activity bar updates every half second.",
+    "The panel and motorcycle screen share eight languages. The panel supports Android Auto DPI, dimensions and margins, and configurable joystick actions.",
+    "Reorganized panel tabs, settings persistence and the bottom action bar. The panel provides reinstall guidance when projection is disabled and shows the updater loading screen.",
+    "USB service network debugging lists the connected network first and shows rescan progress.",
+    "Check phone priority and Android Auto video settings after updating. The installer can restore their defaults. Bluetooth pairings are retained."
   ]
 }

@@ -16,6 +16,13 @@
       "license": "license-text",
       "notices": []
     },
+    "docs/development/1.4-beta.pl.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "docs/development/README.md": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
