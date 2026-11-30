@@ -157,7 +157,7 @@
         forgetFocus = forget;
         i18n.set(
           document.querySelector('#phone-forget-description'),
-          'Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym telefonem.',
+          'Usunąć sparowanie z {name}? Aktywna sesja bezprzewodowa tego telefonu zostanie zakończona.',
           { name: device.name },
         );
         dialog.showModal();

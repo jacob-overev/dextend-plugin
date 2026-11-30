@@ -49,6 +49,7 @@ class PriorityCycle(unittest.TestCase):
             shutil.copy(ROOT / "src/runtime/supervise-auto.sh", work)
             shutil.copy(self.policy, work)
             script(work / "debug-log.sh", 'debug() { echo "$*" >>/tmp/events; echo "$(cat /tmp/tick) $*" >>/tmp/timed; }')
+            script(work / "restore-radio-eir.sh", 'echo "$(cat /tmp/tick) eir $*" >>/tmp/timed')
             script(work / "bluetooth-autoconnect", 'echo "bt $*" >>/tmp/events')
             script(work / "receiver-native", 'echo $$ >/tmp/aa-pid; exec /bin/sleep 300')
             script(work / "supervise-phone.sh", "exec /bin/sleep 300")
@@ -360,6 +361,7 @@ esac
         self.assertTrue(calls and int(calls[0].split()[0]) >= 24)
         self.assertIn("candidate=1 total=2 service=IAP2", calls[0])
         self.assertIn("3 bluetooth_listen_accepted", events)
+        self.assertEqual(sum(e.endswith("eir 31 pairing") for e in events), 1)
 
     def test_panel_window_accepts_a_new_iphone_while_android_is_saved(self):
         events = self.replay([(ANDROID, "AAP")], {
@@ -379,6 +381,24 @@ esac
                              ("priority_attempt" in line or "priority_incoming" in line)
                              for line in events))
         self.assertIn("75 priority_incoming service=IAP2", events)
+
+    def test_forget_disconnects_only_the_active_wireless_phone(self):
+        for active, other, profile, other_profile, link in (
+            (IPHONE, ANDROID, "IAP2", "AAP", IAP2),
+            (ANDROID, IPHONE, "AAP", "IAP2", AAP),
+        ):
+            with self.subTest(profile=profile):
+                keys = "/tmp/bluetooth/02:00:00:00:AA:01/linkkeys"
+                events = self.replay([(active, profile), (other, other_profile)], {
+                    9: link,
+                    11: "cp priority-carplay priority-iap2-started; echo ready >phone-state",
+                    13: f"rm -f /tmp/rfcomm_*; echo '{active} fixture' >{keys}; touch forgotten-{other}",
+                    19: f": >{keys}; touch forgotten-{active}",
+                }, 35, timed=True)
+                self.assertEqual([e for e in events if "active_phone_forgotten" in e],
+                                 ["20 priority_restart reason=active_phone_forgotten"])
+                self.assertFalse(any(13 <= int(e.split()[0]) < 19 and "AUTO_SELECT" in e
+                                     for e in events))
 
     def test_quiet_period_after_each_failure(self):
         events = self.replay([(IPHONE, "IAP2")], {}, 222, timed=True)

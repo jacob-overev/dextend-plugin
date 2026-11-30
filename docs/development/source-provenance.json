@@ -195,7 +195,7 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "7b7ceeb4024f9916d243ae262a59ebc50334ab9dae5ef1779fbf4ffda81509af"
+      "current_sha256": "59398c7ebe7a87c62eb4f34aeb3c9c75fdf3bcbc929b74f709ff12e625c1045a"
     },
     {
       "path": "packaging/native-boot.sh.in",

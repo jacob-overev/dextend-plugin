@@ -16,12 +16,14 @@ if ./phone-policy --init; then debug AUTO_RADIO_POLICY_READY; else
     debug "AUTO_RADIO_POLICY_FAILED rc=$rc"
     exit "$rc"
 fi
-# Parent OEM daemon was started with HiCar mode. Its replacement inherits
-# AndroidWorkMode=1 without rewriting either persistent factory config.
-killall -KILL bluetoothDaemon 2>/dev/null || true
-rm -f /tmp/bluetoothdaemon_running
-bluetoothDaemon -n >/dev/null 2>&1 </dev/null &
-debug 'STAGE AUTO_RADIO_STARTED android_mode=1 carplay_available=1'
+# Restarting the initialized daemon can drop the factory discovery UUIDs.
+if pidof bluetoothDaemon >/dev/null; then
+    debug 'STAGE AUTO_RADIO_STARTED daemon=preserved'
+else
+    rm -f /tmp/bluetoothdaemon_running
+    bluetoothDaemon -n >/dev/null 2>&1 </dev/null &
+    debug 'STAGE AUTO_RADIO_STARTED daemon=launched'
+fi
 # The independent service publishes phone-policy when the OEM web server is
 # ready. Its later startup must not abort the native receiver.
 exit 0

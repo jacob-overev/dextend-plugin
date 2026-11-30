@@ -38,7 +38,7 @@
   "Usuń": "Rimuovi",
   "Usuń sparowanie": "Dimenticare l'accoppiamento",
   "Usuń sparowanie: {name}": "Dimenticare l'accoppiamento: {name}",
-  "Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym telefonem.": "Dimenticare l'accoppiamento con {name}? Questo può porre fine alla connessione attiva a questo telefono.",
+  "Usunąć sparowanie z {name}? Aktywna sesja bezprzewodowa tego telefonu zostanie zakończona.": "Dissociare {name}? La sessione wireless di questo telefono verrà chiusa se è attiva.",
   "Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.": "Accoppiamento rimosso. Dimentica Dextend nelle impostazioni Bluetooth del vecchio telefono. Su iPhone, anche rimuoverlo sotto Impostazioni → Generale → CarPlay.",
   "Bluetooth jest zajęty. Spróbuj ponownie.": "Bluetooth è occupato, per favore riprovate.",
   "Nie udało się potwierdzić usunięcia telefonu. Odśwież listę.": "Non poteva confermare che il telefono è stato rimosso.",

@@ -148,6 +148,7 @@ recover_pending_page() {
         else
             debug 'RECOVERY BLUETOOTH pending page reset failed'
         fi
+        touch radio-eir-check
         rm -f wireless-page
     ) 9>phone-control.lock
 }

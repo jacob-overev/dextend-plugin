@@ -141,6 +141,7 @@ usb_kind() {
 # Select the active projection path from USB state and saved preferences.
 select_mode() {
     stop_receiver
+    rm -f priority-iap2-started
     mode=$1
     selected=$2
     rm -f phone-selected phone-state phone-restart phone-trigger iap2-wifi-request iap2-wifi-active \
@@ -371,9 +372,14 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         next_listen=0
     elif [ "$pid" != "$bt_pid" ]; then
         bt_pid=$pid
+        touch radio-eir-check
         next_listen=0
         card_name_attempts=0 card_name_due=0
         rm -f card-bluetooth-name
+    fi
+    if [ -n "$pid" ] && [ -f radio-eir-check ]; then
+        rm -f radio-eir-check
+        sh ./restore-radio-eir.sh "$pid" </dev/null >/dev/null 2>&1 &
     fi
     if [ -n "${DEXTEND_CARD_DIR:-}" ] && [ -n "$pid" ] && [ "$card_name_attempts" -lt 5 ] &&
         [ "$now" -ge "$card_name_due" ] && [ ! -f card-bluetooth-name ]; then
@@ -390,6 +396,9 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             pairing_until=$requested
             if [ "$now" -lt "$pairing_until" ]; then
                 next_listen=0
+                if [ -n "$pid" ]; then
+                    sh ./restore-radio-eir.sh "$pid" pairing 8>&- </dev/null >/dev/null 2>&1 &
+                fi
                 # An ACL can already exist during pairing. Enable inquiry scan
                 # without interrupting that link or an active projection.
                 if ! timeout 3 hciconfig hci0 piscan >/dev/null 2>&1; then
@@ -426,6 +435,23 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     if forgotten_peer "$aa_peer"; then aa_peer=; fi
     usb=$(usb_kind)
     ready=$(cat phone-state 2>/dev/null || true)
+    # Wi-Fi projection can outlive its RFCOMM node. Use the address that
+    # actually started the receiver, even if a different phone is now dialled.
+    if [ -z "$usb" ] && { [ "$ready" = ready ] || [ "$was_ready" = 1 ]; }; then
+        owner=
+        case "$mode" in
+            aa-wireless) owner=$selected ;;
+            carplay) read -r owner attempt 2>/dev/null <priority-iap2-started || owner= ;;
+        esac
+        if forgotten_peer "$owner"; then
+            select_mode carplay ''
+            clear_slot
+            card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
+            was_ready=0 ready= candidate=0 last_peer= incoming_cp= incoming_aa=
+            next_slot=$now
+            debug 'priority_restart reason=active_phone_forgotten'
+        fi
+    fi
     if [ "$ready" != ready ] && forgotten_peer "$peer"; then
         if [ "$mode" = aa-wireless ]; then select_mode carplay ''; fi
         card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE

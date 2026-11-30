@@ -649,6 +649,13 @@
         "NOTICE"
       ]
     },
+    "src/runtime/restore-radio-eir.sh": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/runtime/start-aa-trial.sh": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [

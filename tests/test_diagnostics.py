@@ -37,6 +37,56 @@ class DiagnosticsTests(unittest.TestCase):
             ["sh", str(self.script), *args], input=data, capture_output=True, text=True, timeout=10
         )
 
+    def test_radio_eir_recovers_after_oem_registration(self):
+        import os
+
+        root = self.base
+        script = (ROOT / "src/runtime/restore-radio-eir.sh").read_text()
+        (root / "restore").write_text(script.replace("/etc/bluetooth/eir_info", "factory"))
+        (root / "debug-log.sh").write_text('debug() { echo "$*" >>events; }\n')
+        (root / "pidof").write_text("#!/bin/sh\necho 177\n")
+        (root / "sleep").write_text(
+            '#!/bin/sh\nif [ -e overwrite ] && [ -e checked ]; then cp short current; rm overwrite; fi\n'
+        )
+        (root / "hcitool").write_text(
+            '#!/bin/sh\ncase "$3" in\n'
+            '0051) touch checked; echo "> HCI Event: 0x0e plen 245"; '
+            'printf "  01 51 0C 00 "; cat current; echo ;;\n'
+            '0052) shift 3; [ "$#" = 241 ] || exit 1; echo "$*" >current; echo write >>writes ;;\n'
+            '*) exit 1 ;; esac\n'
+        )
+        for name in ("sleep", "pidof", "hcitool"):
+            (root / name).chmod(0o755)
+        full = "030941421106" + "ab" * 16 + "1107" + "cd" * 16
+        def packet(data):
+            return "01 " + bytes.fromhex(data).ljust(240, b"\0").hex(" ")
+        (root / "short").write_text(packet("03094142"))
+        for label, initial, factory, overwrite, writes, success in (
+            ("healthy", full, full, False, 0, True),
+            ("daemon-restart", full, full, True, 1, True),
+            ("hci-reset", "03094142", full, False, 1, True),
+            ("pairing", "03094142", full, False, 1, True),
+            ("invalid-oem", "03094142", "1107aa", False, 0, False),
+        ):
+            with self.subTest(label=label):
+                for name in ("overwrite", "writes", "checked"):
+                    (root / name).unlink(missing_ok=True)
+                if overwrite:
+                    (root / "overwrite").touch()
+                (root / "factory").write_text(factory)
+                (root / "current").write_text(packet(initial))
+                args = ["sh", "restore", "177"]
+                if label == "pairing":
+                    args.append("pairing")
+                run = subprocess.run(args, cwd=root, timeout=5,
+                                     env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}"})
+                self.assertEqual(run.returncode == 0, success)
+                log = root / "writes"
+                self.assertEqual(len(log.read_text().splitlines()) if log.exists() else 0, writes)
+                if success:
+                    self.assertEqual(bytes.fromhex((root / "current").read_text()),
+                                     bytes.fromhex(packet(full)))
+
     def test_rotates_and_limits_memory(self):
         self.logs.mkdir()
         (self.logs / "events").write_text("old event\n" * 3300)
@@ -222,19 +272,25 @@ esac
             .replace("/tmp/bluetoothdaemon_running", str(self.root / "bluetoothdaemon_running"))
             .replace("/tmp/boa", str(self.root / "absent-boa"))
         )
-        run = subprocess.run(
-            ["sh", "-c", source],
-            env={
-                **os.environ,
-                "YAMAHA_PHONE_AUTO": "1",
-                "PATH": str(fake) + ":" + os.environ["PATH"],
-            },
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertIn("AUTO_RADIO_STARTED", run.stdout)
+        pidof = fake / "pidof"
+        pidof.write_text('#!/bin/sh\ntest "$1" = bluetoothDaemon && test -f alive\n')
+        pidof.chmod(0o700)
+        marker = self.root / "bluetoothdaemon_running"
+        for alive in (True, False):
+            with self.subTest(alive=alive):
+                if alive:
+                    (runtime / "alive").touch()
+                else:
+                    (runtime / "alive").unlink()
+                marker.touch()
+                run = subprocess.run(
+                    ["sh", "-c", source],
+                    env={**os.environ, "YAMAHA_PHONE_AUTO": "1",
+                         "PATH": str(fake) + ":" + os.environ["PATH"]},
+                    capture_output=True, text=True, timeout=5, check=True,
+                )
+                self.assertIn("daemon=" + ("preserved" if alive else "launched"), run.stdout)
+                self.assertEqual(marker.exists(), alive)
         self.assertFalse((self.root / "absent-boa").exists())
 
     def test_healthy_native_keeps_factory_paused(self):
