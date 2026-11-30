@@ -192,6 +192,16 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue((self.root / f"tmp/yamaha-sdl/forgotten-{B}").exists())
         self.assertNotIn(B, self.run_cli("--candidates"))
 
+    def test_card_on_controller_with_only_config(self):
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        keys.unlink()
+        keys.with_name("config").write_text("mode discoverable\n")
+        self.assertEqual(self.run_cli("--card-candidates"), "")
+        self.assertFalse(self.get()["registryReady"])
+        os.mkfifo(keys)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_cli("--card-candidates")
+
     def test_unreadable_registry_is_distinct_from_an_empty_list(self):
         keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
         keys.write_text("")

@@ -111,7 +111,7 @@ static int lines(const char *file, int kind)
     fclose(f);
     return complete ? 0 : -1;
 }
-static int discover(void)
+static int discover(int card_view)
 {
     char base[512];
     path(base, sizeof(base), "/tmp/bluetooth");
@@ -132,7 +132,16 @@ static int discover(void)
         if (address(e->d_name)) {
             controllers++;
             snprintf(file, sizeof(file), "%s/%s/linkkeys", base, e->d_name);
-            if (lines(file, 0))
+            struct stat st;
+            if (card_view && lstat(file, &st) < 0 && errno == ENOENT) {
+                /* A freshly initialized OEM controller may only have config. */
+                snprintf(file, sizeof(file), "%s/%s/config", base, e->d_name);
+                FILE *config = read_file(file);
+                if (config)
+                    fclose(config);
+                else
+                    complete = 0;
+            } else if (lines(file, 0))
                 complete = 0;
             snprintf(file, sizeof(file), "%s/%s/names", base, e->d_name);
             lines(file, 1);
@@ -300,7 +309,7 @@ static int forget_phone(const char *id)
         } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
             for (unsigned i = 0; i < 10; i++) {
                 count = 0;
-                if (!discover() && !find(id, 0)) {
+                if (!discover(0) && !find(id, 0)) {
                     /* The supervisor can still see the old RFCOMM node after
                      * BlueZ removes the bond. Ignore it until a new bond exists. */
                     snprintf(file, sizeof(file), "%s/tmp/yamaha-sdl/forgotten-%s", root, id);
@@ -599,7 +608,7 @@ int main(int argc, char **argv)
     int language = argc == 1 && query && !strcmp(query, "view=language");
     int joystick = argc == 1 && query && !strcmp(query, "view=joystick");
     if (!video && !language && !joystick) {
-        registry_ready = discover() == 0;
+        registry_ready = discover(argc == 2 && !strcmp(argv[1], "--card-candidates")) == 0;
         load();
         sort();
     }

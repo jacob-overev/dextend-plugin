@@ -1,10 +1,8 @@
 {
   "pl": [
-    "Debug pokazuje połączoną sieć na początku listy. Stan połączenia jest widoczny przy sieci.",
-    "Przycisk Skanuj ponownie pokazuje wskaźnik postępu i blokuje ponowne kliknięcie na czas skanowania."
+    "Po uruchomieniu adaptera z pustą listą parowań plansza zaprasza do dodania smartfona także wtedy, gdy kontroler nie utworzył jeszcze pliku kluczy Bluetooth."
   ],
   "en": [
-    "Debug lists the connected network first and shows the connection status next to the network.",
-    "The Scan again button shows a spinner and prevents a second scan while scanning."
+    "On startup with no pairings, the adapter prompts you to add a phone even if the Bluetooth controller has not created its key file yet."
   ]
 }
