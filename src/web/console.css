@@ -1367,19 +1367,16 @@ body > .shell {
 .tab-bar .support-link::before { content:none; }
 .support-link svg { width:19px; height:19px; fill:currentColor; }
 
-#scan-now[aria-busy="true"]::before {
-  content: "";
-  display: inline-block;
-  width: .8em;
-  height: .8em;
-  margin-inline-end: .45em;
-  border: 2px solid currentColor;
-  border-inline-end-color: transparent;
-  border-radius: 50%;
-  vertical-align: -.1em;
-  animation: debug-scan-spin .8s linear infinite;
+#scan-now {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }
+#scan-now svg { width: 24px; height: 24px; }
+#scan-now[aria-busy="true"] svg { animation: debug-scan-spin .8s linear infinite; }
 @keyframes debug-scan-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
-  #scan-now[aria-busy="true"]::before { animation: none; }
+  #scan-now[aria-busy="true"] svg { animation: none; }
 }

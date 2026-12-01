@@ -43,9 +43,9 @@ To remove an old phone, choose **Remove** next to it and confirm. On the old iPh
 
 This tab appears when the service network is available with a separate USB Wi-Fi adapter. The adapter’s built-in Wi-Fi handles regular pairing and projection.
 
-1. Choose **Scan again**, then **Connect** beside the network. Enter its WPA2 password and choose **Remember and connect**. Use **Add network manually** to enter an SSID.
+1. Select the sync icon beside **USB Wi-Fi** to refresh the list, then **Connect** beside the network. Enter its WPA2 password and choose **Remember and connect**. Use **Add network manually** to enter an SSID.
 2. The row shows the connection state and the IP address once assigned. **Disconnect** keeps the saved profile. **Forget** removes it.
-3. **Retry connection** resumes attempts with the saved networks. Expand the service details for storage information and connection events.
+3. Expand the service details for storage information and connection events.
 
 ### Joystick and language
 

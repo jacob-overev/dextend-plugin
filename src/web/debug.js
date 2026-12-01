@@ -263,7 +263,6 @@
     );
     for (const control of list.querySelectorAll('button,input')) control.disabled = !d.ready;
     scanButton.disabled = !d.ready || scanButton.hasAttribute('aria-busy');
-    $('#retry-saved').disabled = !d.ready || !d.networks.trim().includes('\n');
     $('#service-ssh').disabled = !d.ready;
     $('#service-ssh').checked = sshDraft ?? d.ssh_enabled;
     $('#service-key').disabled = d.ssh_enabled || !d.ready;
@@ -286,12 +285,6 @@
       polling = false;
     }
   }
-  $('#retry-saved').onclick = () =>
-    perform(
-      { action: 'reconnect' },
-      null,
-      'Ponowiono wyszukiwanie zapamiętanych sieci.',
-    );
   scanButton.onclick = async () => {
     if (pending || !current?.ready || scanButton.disabled) return;
     scanButton.disabled = true;

@@ -41,9 +41,9 @@ Aby usunąć stary telefon, wybierz przy nim **Usuń** i potwierdź. Na starym i
 
 Zakładka pojawia się, gdy działa usługa sieci serwisowej i jest podłączona osobna karta Wi-Fi USB. Do zwykłego parowania i projekcji wystarczy wbudowane Wi-Fi pośrednika.
 
-1. Wybierz **Skanuj ponownie**, a w wierszu sieci **Połącz**. Wpisz hasło WPA2 i wybierz **Zapamiętaj i połącz**. Sieć spoza wyników możesz dodać przez **Dodaj sieć ręcznie**.
+1. Dotknij ikony dwóch strzałek obok **Wi-Fi USB**, aby odświeżyć listę, a w wierszu sieci **Połącz**. Wpisz hasło WPA2 i wybierz **Zapamiętaj i połącz**. Sieć spoza wyników możesz dodać przez **Dodaj sieć ręcznie**.
 2. Przy nazwie sieci zobaczysz stan połączenia, a po połączeniu także adres IP, jeśli adapter już go uzyskał. **Rozłącz** zachowuje profil. **Zapomnij** go usuwa.
-3. **Ponów połączenie** wznawia próby z zapamiętanymi sieciami. W szczegółach sprawdzisz tryb zapisu i zdarzenia.
+3. W szczegółach sprawdzisz tryb zapisu i zdarzenia.
 
 ### Joystick i język
 
