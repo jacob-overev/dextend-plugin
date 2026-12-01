@@ -1378,7 +1378,7 @@ body > .shell {
   height: 44px;
   padding: 0;
 }
-#scan-now svg { width: 24px; height: 24px; }
+#scan-now svg { width: 19px; height: 19px; }
 #scan-now[aria-busy="true"] svg { animation: debug-scan-spin .8s linear infinite; }
 @keyframes debug-scan-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
