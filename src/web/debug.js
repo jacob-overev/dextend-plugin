@@ -93,6 +93,19 @@
       pending = false;
     }
   }
+  function closeNetworkPassword() {
+    const form = list.querySelector('.inline-password:not([hidden])');
+    if (!form) return;
+    form.hidden = true;
+    form.reset();
+    const toggle = form.closest('.wifi').querySelector('[aria-expanded]');
+    toggle.setAttribute('aria-expanded', 'false');
+    t(toggle, 'Połącz');
+  }
+  manual.ontoggle = () => {
+    if (manual.open) closeNetworkPassword();
+    else $('#debug-password').value = '';
+  };
   function networkRow(name, id, seen, active, data) {
     const row = block(
       '<li class="service-row wifi"><div class="line"><strong></strong><div class="actions"></div></div><small role="status"></small></li>',
@@ -157,9 +170,14 @@
       t(form.querySelector('span'), 'Hasło');
       t(form.querySelector('button'), 'Zapamiętaj i połącz');
       const open = button('Połącz', () => {
-        form.hidden = !form.hidden;
-        open.setAttribute('aria-expanded', !form.hidden);
-        if (!form.hidden) form.querySelector('input').focus();
+        const opening = form.hidden;
+        closeNetworkPassword();
+        if (!opening) return;
+        manual.open = false;
+        form.hidden = false;
+        open.setAttribute('aria-expanded', 'true');
+        t(open, 'Anuluj');
+        form.querySelector('input').focus();
       });
       open.setAttribute('aria-expanded', 'false');
       actions.append(open);
