@@ -1322,7 +1322,7 @@ body {
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) calc(60px + var(--bar-inset));
+  grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
 }
 body > .shell {
@@ -1332,20 +1332,24 @@ body > .shell {
   min-height: 0;
 }
 .changes-bar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  /* Match the updater footer's content width and responsive gutters. */
+  padding-inline: max(clamp(1rem, 4vw, 3rem), calc((100% - 76rem) / 2));
+  padding-block: .5rem calc(.5rem + var(--bar-inset));
+  background: var(--panel);
+  box-shadow: 0 -1px var(--line);
 }
 .changes-bar button {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 0 8px var(--bar-inset);
-  border: 0;
-  border-radius: 0;
-  font: 600 13px/1.2 system-ui, sans-serif;
+  gap: .5rem;
+  min-height: 44px;
+  padding-inline: .75rem;
+  font: 600 13px/1.3 system-ui, sans-serif;
 }
 .changes-bar button svg {
   width: 18px;
@@ -1357,7 +1361,7 @@ body > .shell {
   stroke-linejoin: round;
 }
 #commit-changes:enabled { background: var(--accent); color: white; }
-.changes-bar button + button { border-inline-start: 1px solid var(--line); }
+#discard-changes { width: 44px; padding: 0; flex: none; }
 .changes-bar button:disabled { opacity: 1; color: var(--muted); background: var(--panel); }
 .changes-bar button:focus-visible { outline-color: var(--text); outline-offset: -3px; }
 .tab-bar .support-link {
