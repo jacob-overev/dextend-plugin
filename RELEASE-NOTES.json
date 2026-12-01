@@ -11,7 +11,7 @@
     "Po aktualizacji sprawdź kolejność telefonów i ustawienia obrazu Android Auto. Instalator może przywrócić ich wartości domyślne. Sparowania Bluetooth pozostają zapisane.",
     "Podczas aktualizacji panel adaptera prosi przeglądarkę o ostrzeżenie przed opuszczeniem strony i ogranicza gest odświeżania. Po zakończeniu aktualizacji przywraca zwykłą nawigację.",
     "Dolna belka ustawień ma przycisk Zapisz zmiany po lewej i strzałkę cofania po prawej, w układzie aktualizatora.",
-    "W zakładce Debug lista sieci Wi-Fi USB ma jeden przycisk odświeżania. Dwie strzałki obracają się podczas skanowania."
+    "W zakładce Debug lista sieci Wi-Fi USB ma jeden przycisk odświeżania. Dwie cienkie, zaokrąglone strzałki obracają się podczas skanowania."
   ],
   "en": [
     "Improved priority-based reconnection, phone platform detection and Bluetooth retries.",
@@ -25,6 +25,6 @@
     "Check phone priority and Android Auto video settings after updating. The installer can restore their defaults. Bluetooth pairings are retained.",
     "During an update, the adapter panel requests a browser warning before leaving the page and limits pull-to-refresh. Normal navigation resumes when the update ends.",
     "The settings bar follows the updater layout, with Save changes on the left and an undo arrow on the right.",
-    "The Debug tab has a single refresh button for USB Wi-Fi networks. Its two arrows spin during a scan."
+    "The Debug tab has a single refresh button for USB Wi-Fi networks. Its two thin, rounded arrows spin during a scan."
   ]
 }
