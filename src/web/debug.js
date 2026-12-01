@@ -82,7 +82,7 @@
       record(
         current.target && ['connect', 'remember'].includes(action.action) ? 'Łączenie…' : success,
       );
-      render(current);
+      render(current, action.action === 'scan');
       return true;
     } catch (error) {
       const detail = error.panelMessage || 'Operacja nie powiodła się.';
@@ -170,6 +170,7 @@
       t(form.querySelector('span'), 'Hasło');
       t(form.querySelector('button'), 'Zapamiętaj i połącz');
       const open = button('Połącz', () => {
+        if (scanButton.hasAttribute('aria-busy')) return;
         const opening = form.hidden;
         closeNetworkPassword();
         if (!opening) return;
@@ -199,7 +200,7 @@
       );
     return row;
   }
-  function render(d) {
+  function render(d, rebuildNetworks = false) {
     window.dextendDebugVisibility(d.present);
     if (!d.present) return;
     d.scan = d.scan || '';
@@ -220,7 +221,8 @@
       d.wpa_state,
       d.target,
     ]);
-    if (last !== fingerprint) {
+    if (rebuildNetworks || last !== fingerprint) {
+      if (rebuildNetworks) list.querySelectorAll('.wifi').forEach(row => row.remove());
       const scan = new Map(),
         saved = new Map();
       for (const line of d.scan.split('\n').slice(1)) {
@@ -288,28 +290,35 @@
     t(sshState, d.ssh_enabled ? 'Włączony' : 'Wyłączony');
   }
   let polling = false;
+  let scanGeneration = 0;
   async function refresh() {
     if (pending || polling || document.hidden) return;
     polling = true;
+    const generation = scanGeneration;
     try {
       const response = await request();
-      if (!pending) {
+      if (!pending && generation === scanGeneration) {
         current = response;
         render(current);
       }
     } catch {
-      window.dextendDebugVisibility(false);
+      if (!pending && generation === scanGeneration) window.dextendDebugVisibility(false);
     } finally {
       polling = false;
     }
   }
   scanButton.onclick = async () => {
     if (pending || !current?.ready || scanButton.disabled) return;
+    scanGeneration++;
+    closeNetworkPassword();
+    manual.open = false;
+    manual.inert = true;
     scanButton.disabled = true;
     scanButton.setAttribute('aria-busy', 'true');
     try {
       await perform({ action: 'scan' }, null, 'Skanowanie zakończone');
     } finally {
+      manual.inert = false;
       scanButton.removeAttribute('aria-busy');
       scanButton.disabled = !current?.ready;
     }
