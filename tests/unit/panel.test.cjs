@@ -223,3 +223,34 @@ test('AA saves a DPI-only change, validates its range and keeps it across geomet
   await settle();
   assert.equal(dpi.valueAsNumber, 161);
 });
+
+test('the adapter page guards navigation only while its updater frame reports an active update', () => {
+  const page = readFileSync(join(__dirname, '../../src/web/update/index.html'), 'utf8');
+  const updater = 'https://updater.getdextend.com';
+  const frame = Object.assign(new Element(), {contentWindow: {}});
+  const window = new EventTarget();
+  const document = new Element();
+  const classes = new Set();
+  document.documentElement = {classList: {toggle(name, on) { on ? classes.add(name) : classes.delete(name); }}};
+  document.querySelector = selector => selector === 'iframe' ? frame : new Element();
+  document.getElementById = () => new Element();
+  vm.runInNewContext(page.match(/<script>([\s\S]*?)<\/script>/)[1], {
+    window, document, URL, URLSearchParams, location: new URL('http://adapter.test/update/'),
+    requestAnimationFrame() {}, setTimeout() {},
+  });
+  function message(active, origin = updater, source = frame.contentWindow) {
+    window.dispatchEvent(Object.assign(new Event('message'), {
+      origin, source, data: {type: 'dextend-update-active', active},
+    }));
+  }
+  function check(guarded) {
+    assert.equal(classes.has('update-in-progress'), guarded);
+    assert.equal(window.dispatchEvent(new Event('beforeunload', {cancelable: true})), !guarded);
+  }
+  check(false);
+  message(true, 'http://adapter.test'); check(false);
+  message(true, updater, {}); check(false);
+  message('true'); check(false);
+  message(true); check(true);
+  message(true); message(false); check(false);
+});

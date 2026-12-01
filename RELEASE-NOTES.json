@@ -8,7 +8,8 @@
     "Panel i plansza współdzielą jeden z ośmiu języków. Panel umożliwia ustawienie DPI, wymiarów i marginesów Android Auto oraz przypisanie akcji joysticka.",
     "Przeorganizowano zakładki, zapis ustawień i dolny pasek akcji. Panel podpowiada reinstalację przy wyłączonej projekcji i pokazuje postęp ładowania aktualizatora.",
     "Debug sieci serwisowej USB pokazuje połączoną sieć na początku listy oraz postęp ponownego skanowania.",
-    "Po aktualizacji sprawdź kolejność telefonów i ustawienia obrazu Android Auto. Instalator może przywrócić ich wartości domyślne. Sparowania Bluetooth pozostają zapisane."
+    "Po aktualizacji sprawdź kolejność telefonów i ustawienia obrazu Android Auto. Instalator może przywrócić ich wartości domyślne. Sparowania Bluetooth pozostają zapisane.",
+    "Podczas aktualizacji panel adaptera prosi przeglądarkę o ostrzeżenie przed opuszczeniem strony i ogranicza gest odświeżania. Po zakończeniu aktualizacji przywraca zwykłą nawigację."
   ],
   "en": [
     "Improved priority-based reconnection, phone platform detection and Bluetooth retries.",
@@ -19,6 +20,7 @@
     "The panel and motorcycle screen share eight languages. The panel supports Android Auto DPI, dimensions and margins, and configurable joystick actions.",
     "Reorganized panel tabs, settings persistence and the bottom action bar. The panel provides reinstall guidance when projection is disabled and shows the updater loading screen.",
     "USB service network debugging lists the connected network first and shows rescan progress.",
-    "Check phone priority and Android Auto video settings after updating. The installer can restore their defaults. Bluetooth pairings are retained."
+    "Check phone priority and Android Auto video settings after updating. The installer can restore their defaults. Bluetooth pairings are retained.",
+    "During an update, the adapter panel requests a browser warning before leaving the page and limits pull-to-refresh. Normal navigation resumes when the update ends."
   ]
 }

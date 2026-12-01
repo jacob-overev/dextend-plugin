@@ -18,6 +18,7 @@
     #notice[hidden], .delayed-only, .delayed .waiting-only { display: none; }
     .delayed .delayed-only { display: block; }
     #notice:not([hidden]) + iframe { visibility: hidden; }
+    html.update-in-progress, .update-in-progress body { overscroll-behavior-y: contain; }
     iframe { border: 0; }
     .content { margin: auto; width: min(100%, 25rem); }
     .dial {
@@ -87,14 +88,20 @@
     api.search = '';
     api.hash = '';
     const paths = /^\/v1\/(info|status|log|begin|install|reboot|cancel|chunk\?offset=[0-9]{1,7})$/;
+    function warnBeforeLeaving(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
     window.addEventListener('message', async (e) => {
-      if (
-        e.origin !== site ||
-        e.source !== frame.contentWindow ||
-        !e.data ||
-        e.data.type !== 'dextend-request'
-      )
+      if (e.origin !== site || e.source !== frame.contentWindow || !e.data) return;
+      if (e.data.type === 'dextend-update-active') {
+        if (typeof e.data.active !== 'boolean') return;
+        document.documentElement.classList.toggle('update-in-progress', e.data.active);
+        if (e.data.active) window.addEventListener('beforeunload', warnBeforeLeaving);
+        else window.removeEventListener('beforeunload', warnBeforeLeaving);
         return;
+      }
+      if (e.data.type !== 'dextend-request') return;
       const { id, path, method, token, body } = e.data;
       if (
         !Number.isSafeInteger(id) ||
