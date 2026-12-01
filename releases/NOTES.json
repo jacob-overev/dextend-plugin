@@ -10,7 +10,7 @@
     "Debug sieci serwisowej USB pokazuje połączoną sieć na początku listy oraz postęp ponownego skanowania.",
     "Po aktualizacji sprawdź kolejność telefonów i ustawienia obrazu Android Auto. Instalator może przywrócić ich wartości domyślne. Sparowania Bluetooth pozostają zapisane.",
     "Podczas aktualizacji panel adaptera prosi przeglądarkę o ostrzeżenie przed opuszczeniem strony i ogranicza gest odświeżania. Po zakończeniu aktualizacji przywraca zwykłą nawigację.",
-    "Dolna belka ustawień ma dwie równe, klikalne połowy: Zapisz zmiany i Cofnij.",
+    "Dolna belka ustawień ma przycisk Zapisz zmiany po lewej i strzałkę cofania po prawej, w układzie aktualizatora.",
     "W zakładce Debug lista sieci Wi-Fi USB ma jeden przycisk odświeżania. Dwie strzałki obracają się podczas skanowania."
   ],
   "en": [
@@ -24,7 +24,7 @@
     "USB service network debugging lists the connected network first and shows rescan progress.",
     "Check phone priority and Android Auto video settings after updating. The installer can restore their defaults. Bluetooth pairings are retained.",
     "During an update, the adapter panel requests a browser warning before leaving the page and limits pull-to-refresh. Normal navigation resumes when the update ends.",
-    "The settings bar has two equal tap targets for Save changes and Undo.",
+    "The settings bar follows the updater layout, with Save changes on the left and an undo arrow on the right.",
     "The Debug tab has a single refresh button for USB Wi-Fi networks. Its two arrows spin during a scan."
   ]
 }
