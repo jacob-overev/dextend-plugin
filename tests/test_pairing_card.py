@@ -39,11 +39,19 @@ def session(root, version):
 
         def next_row(code):
             nonlocal ordinal
-            stream = receive(rig, version)
-            ordinal += 1
-            if version == 4:
-                os.write(rig.master, frame(4, 0, 11, 254, 1, struct.pack(">I", ordinal)))
-            assert comparison_row(stream) == expected[code], (version, ordinal, code)
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                stream = receive(rig, version)
+                ordinal += 1
+                if version == 4:
+                    os.write(rig.master, frame(4, 0, 11, 254, 1, struct.pack(">I", ordinal)))
+                pixels = comparison_row(stream)
+                if pixels == expected[code]:
+                    return
+                # During the one-second qualification only a neutral frame is valid.
+                assert code and pixels == expected[""], (version, ordinal, code)
+            raise AssertionError((version, ordinal, code))
+
 
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as radio:
             def event(kind, payload):
