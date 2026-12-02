@@ -28,7 +28,7 @@ Przy połączeniu bezprzewodowym nadzorca rozpatruje zapisane telefony według u
 
 Podane czasy liczą się od różnych zdarzeń. Przykładowo termin negocjacji zaczyna biec po otwarciu odpowiedniej ścieżki, a opóźnienie odświeżenia dopiero po przyjęciu obrazu do wysłania. Ustawienia konkretnego wyświetlacza i sprawdzony profil LYWW20 opisano osobno. [Geometria Android Auto](android-auto.pl.md)
 
-Przy połączeniu przewodowym nadzorca rozpoznaje telefon po USB i wybiera CarPlay albo AA przez USB. Etapy otwierania profilu Bluetooth i przejścia na Wi-Fi dotyczą połączenia bezprzewodowego. Przewodowy CarPlay również korzysta ze wspólnego mostu SDL, ale próg ciszy 2 + 2 s dotyczy wyłącznie bezprzewodowego iPhone’a.
+Przy połączeniu przewodowym nadzorca rozpoznaje telefon po USB i wybiera CarPlay albo AA przez USB. Etapy otwierania profilu Bluetooth i przejścia na Wi-Fi dotyczą połączenia bezprzewodowego. Przewodowy CarPlay również korzysta ze wspólnego mostu SDL, ale próg ciszy 10 s dotyczy wyłącznie bezprzewodowego iPhone’a.
 
 ## Jak plansza ustępuje obrazowi telefonu
 
@@ -43,7 +43,7 @@ Przy połączeniu przewodowym nadzorca rozpoznaje telefon po USB i wybiera CarPl
 | --- | --- | --- |
 | Pierwsza klatka telefonu | Dodatkowe odświeżenie po synchronizacji. | Jedna dodatkowa próba na połączenie. Wymaga zarejestrowanej sesji, widocznej nawigacji, otwartej usługi wideo, zsynchronizowanego źródła i aktywnego fokusu obrazu AA. |
 | Dalsze klatki płyną, lecz telefon pomija dodatkową prośbę o IDR | Most nadal przekazuje klatki. Ponawia prośbę co około 2 s, a po około 10 s może zażądać restartu odbiornika z przyczyną `keyframe_timeout`. Kolejne takie żądanie podlega ograniczeniu 30 s. | Most przekazuje dalsze klatki. Brak odpowiedzi na tę jedną prośbę kończy próbę bez ponawiania i bez restartu z tego powodu. Obowiązkowa synchronizacja na początku lub przy wznowieniu ma własny mechanizm odzyskiwania. |
-| Przestają przychodzić **wszystkie** klatki | Przy gotowym bezprzewodowym iPhonie po ok. 2 s ciszy most wysyła sondę. Dowolna prawidłowa klatka ją anuluje. Po kolejnych ok. 2 s ciszy most żąda restartu odbiornika (`wireless_video_unresponsive`). | Brak takiego odliczania. Android może celowo wstrzymać obraz. Przy faktycznym zawieszeniu strumienia z nadal otwartym IPC stan może pozostać `ready`. Zakończenie procesu odbiornika jest osobnym sygnałem dla nadzorcy. |
+| Przestają przychodzić **wszystkie** klatki | Przy gotowym bezprzewodowym iPhonie po ok. 2 s ciszy most wysyła sondę. Dowolna prawidłowa klatka ją anuluje. Po 10 s ciszy od ostatniej klatki most żąda restartu odbiornika (`wireless_video_unresponsive`). | Brak takiego odliczania. Android może celowo wstrzymać obraz. Przy faktycznym zawieszeniu strumienia z nadal otwartym IPC stan może pozostać `ready`. Zakończenie procesu odbiornika jest osobnym sygnałem dla nadzorcy. |
 | Wyjście do licznika i powrót do nawigacji | Sonda ciszy działa również w tle. Po powrocie most prosi o świeży IDR i po odzyskaniu synchronizacji jeszcze raz odświeża obraz. | Wyjście anuluje oczekującą prośbę startową. Powrót przy aktywnym fokusie pozwala pobrać świeży IDR. Dodatkowa prośba startowa nie odnawia się przy każdym powrocie. |
 | Telefon oddaje obraz lub użytkownik zmienia platformę | Przy przejściu na AA most usuwa stan sondy poprzedniego telefonu. | Jawne oddanie fokusu (komenda 3) hamuje automatyczne odświeżanie. Komenda 12 może również przywrócić projekcję, dlatego po świadomym wyjściu istotne jest działanie użytkownika, np. HOME. Nowa sesja AA ma własny stan pierwszego obrazu. |
 
