@@ -297,7 +297,9 @@ def package(dependencies, api, output, userspace):
     files["SHA256SUMS"] = "".join(f"{sha(v)}  {n}\n" for n, v in sorted(files.items())).encode()
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as t:
-        for n, v in sorted(files.items()):
+        # Keep shared ARM code within the decoder's one-MiB dictionary.
+        for n in sorted(files, key=lambda name: (not files[name].startswith(b"\x7fELF"), name)):
+            v = files[n]
             e = tarfile.TarInfo(n)
             e.size = len(v)
             e.mode = (
