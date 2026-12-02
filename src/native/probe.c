@@ -1955,8 +1955,8 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
                 source_sequence_path = NULL;
             }
         }
-        if (marked("capture-source") && !source_snapshot_path)
-            source_snapshot_path = usb_logging ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
+        if (!usb_logging && !diagnostics_off && !source_snapshot_path && marked("capture-source"))
+            source_snapshot_path = getenv("YAMAHA_SOURCE_SNAPSHOT");
         /* Optional diagnostic filter: transition IDRs are often tiny/blank.
          * This is only a size heuristic, never a video forwarding rule. */
         if (source_snapshot_path && marked("capture-source") &&
@@ -2886,7 +2886,7 @@ int main(int argc, char **argv)
     device_path = argv[1];
     runtime_dir = getenv("YAMAHA_RUNTIME");
     card_assets = getenv("DEXTEND_CARD_DIR");
-    source_snapshot_path = usb_logging ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
+    source_snapshot_path = (usb_logging || diagnostics_off) ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
     const char *handover = getenv("YAMAHA_BT_HANDOVER_TEST");
     bt_handover_test = handover && !strcmp(handover, "1");
     event("INFO", "BT_HANDOVER_TEST enabled=%d", bt_handover_test);

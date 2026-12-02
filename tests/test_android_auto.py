@@ -318,7 +318,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 peer.sendall(packet(9, struct.pack("<II", len(data), 1) + data))
 
             send_video(encoded)
-            wait_for(lambda: snapshot.exists() and snapshot.stat().st_size > 0)
+            wait_for(lambda: "SOURCE_SEQUENCE started" in rig.log.read_text())
             initial = snapshot.read_bytes()
             predicted = b"\0\0\0\1\x41predicted"
             for _ in range(100):
