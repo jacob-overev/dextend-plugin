@@ -312,7 +312,8 @@ static int forget_phone(const char *id)
         } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
             for (unsigned i = 0; i < 10; i++) {
                 count = 0;
-                if (!discover() && !find(id, 0)) {
+                int registry = discover();
+                if ((registry == 0 || (registry == 1 && count == 0)) && !find(id, 0)) {
                     /* The supervisor can still see the old RFCOMM node after
                      * BlueZ removes the bond. Ignore it until a new bond exists. */
                     snprintf(file, sizeof(file), "%s/tmp/yamaha-sdl/forgotten-%s", root, id);

@@ -474,9 +474,16 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         owner=
         case "$mode" in
             aa-wireless) owner=$selected ;;
-            carplay) read -r owner attempt 2>/dev/null <priority-iap2-started || owner= ;;
+            carplay)
+                read -r owner attempt 2>/dev/null <priority-iap2-started || owner=
+                if [ -z "$owner" ]; then
+                    owner=$wireless_owner
+                    if [ -z "$owner" ] && [ "$negotiating" = 1 ]; then owner=$peer; fi
+                fi ;;
         esac
-        if forgotten_peer "$owner" && [ -z "$(usb_kind)" ]; then
+        transport=$(cat phone-mode 2>/dev/null || :)
+        if forgotten_peer "$owner" && { [ "$mode" = aa-wireless ] ||
+            [ "$transport" = wireless ] || { [ "$transport" != wired ] && [ -z "$(usb_kind)" ]; }; }; then
             select_mode carplay ''
             clear_slot
             card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
@@ -542,7 +549,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         if [ "$was_ready" = 0 ] && [ -n "$peer" ]; then rm -f "priority-retry-$peer"; fi
         if [ -n "$usb" ]; then wireless_owner=
         elif [ -n "${owner:-}" ]; then wireless_owner=$owner
-        elif [ -n "$peer" ]; then wireless_owner=$peer; fi
+        elif [ "$negotiating" = 1 ] && [ -n "$peer" ]; then wireless_owner=$peer; fi
         directed_peer=
         was_ready=1
         incoming_cp= incoming_aa=
