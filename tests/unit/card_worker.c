@@ -76,6 +76,21 @@ static void pairing_deadlines_and_disconnects(void)
     uint8_t local[] = {1, 0x2b, 4, 9, 1, 2, 3, 4, 5, 6, 1, 0, 5};
     uint8_t ask[] = {4, 51, 10, 1, 2, 3, 4, 5, 6, 42, 0, 0, 0};
     uint8_t disconnect[] = {4, 5, 4, 0, 7, 0, 19};
+    const uint8_t failed[] = {4, HCI_PAIR_COMPLETE, 7, 5, 1, 2, 3, 4, 5, 6};
+    unsigned initial = pairing_revision;
+    for (unsigned i = 0; i < 10; i++) {
+        unsigned start = 100 + 840 * i;
+        pairing_event(begin, sizeof begin, start);
+        pairing_event(remote, sizeof remote, start + 1);
+        pairing_event(local, sizeof local, start + 2);
+        pairing_event(ask, sizeof ask, start + 3);
+        pairing_publish(start + 490);
+        pairing_event(failed, sizeof failed, start + 500);
+        pairing_publish(start + 1004);
+        assert(!*pairing_display.digits && pairing_revision == initial);
+        ask[9]++;
+    }
+    ask[9] = 42;
     pairing_event(link, sizeof link, 100);
     pairing_event(begin, sizeof begin, 101);
     pairing_event(remote, sizeof remote, 102);
@@ -84,6 +99,9 @@ static void pairing_deadlines_and_disconnects(void)
     assert(!*pairing_display.digits);
     pairing_event(ask, sizeof ask, 105);
     pairing_event(disconnect, sizeof disconnect, 106);
+    pairing_publish(1104);
+    assert(!*pairing_display.digits);
+    pairing_publish(1105);
     assert(!strcmp(pairing_display.digits, "000042"));
     unsigned revision = pairing_revision;
     pairing_event(ask, sizeof ask, 60105);
@@ -92,9 +110,10 @@ static void pairing_deadlines_and_disconnects(void)
     pairing_event(begin, sizeof begin, 60107);
     pairing_event(local, sizeof local, 60108);
     pairing_event(ask, sizeof ask, 60109);
+    pairing_publish(61109);
     assert(!strcmp(pairing_display.digits, "000042"));
     disconnect[4] = 8;
-    pairing_event(disconnect, sizeof disconnect, 60110);
+    pairing_event(disconnect, sizeof disconnect, 61110);
     assert(!*pairing_display.digits);
 }
 
@@ -137,6 +156,8 @@ static void invalidate_pairing_work(void)
     assert(send(sockets[1], local, sizeof local, 0) == sizeof local);
     assert(send(sockets[1], compare, sizeof compare, 0) == sizeof compare);
     refresh_pairing_card();
+    assert(!*pairing_display.digits && pairing_display.show_after);
+    pairing_poll(pairing_display.show_after);
     assert(!strcmp(pairing_display.digits, "000042"));
     assert(!card.result && !card.size && !card.next && !waiting_last);
     assert(tx_head == partial && partial->next == phone && tx_tail == phone);

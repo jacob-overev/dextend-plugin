@@ -8,6 +8,8 @@ struct pairing_attempt {
     uint8_t peer[6];
     int request, local, remote, mitm;
     uint64_t expires;
+    uint64_t show_after;
+    uint32_t candidate;
     char digits[7];
 };
 static struct pairing_attempt pairing_display;
@@ -24,6 +26,18 @@ static void pairing_clear(void)
     if (*pairing_display.digits)
         ++pairing_revision;
     memset(&pairing_display, 0, sizeof pairing_display);
+}
+
+/* Short failed handshakes can repeat continuously after a phone disconnects.
+   Publish only a still-live request after draining queued controller events. */
+static void pairing_publish(uint64_t now)
+{
+    struct pairing_attempt *a = &pairing_display;
+    if (a->show_after && now >= a->show_after && now < a->expires) {
+        snprintf(a->digits, sizeof a->digits, "%06u", (unsigned)a->candidate);
+        a->show_after = 0;
+        ++pairing_revision;
+    }
 }
 
 static int comparison_capable(const uint8_t *cap)
@@ -68,7 +82,7 @@ static void pairing_event(const uint8_t *p, size_t n, uint64_t now)
     if ((p[1] == HCI_IO_REQUEST && p[2] == 6) || (p[1] == HCI_IO_RESPONSE && p[2] == 9)) {
         /* Either capability event can come first. A repeated half starts a new attempt,
            even for the same address, and invalidates any outstanding comparison. */
-        if (!a->expires || memcmp(a->peer, p + 3, 6) || *a->digits ||
+        if (!a->expires || memcmp(a->peer, p + 3, 6) || *a->digits || a->show_after ||
             (p[1] == HCI_IO_REQUEST ? a->request : a->remote)) {
             pairing_clear();
             memcpy(a->peer, p + 3, 6);
@@ -88,9 +102,15 @@ static void pairing_event(const uint8_t *p, size_t n, uint64_t now)
             pairing_clear();
             return;
         }
-        snprintf(a->digits, sizeof a->digits, "%06u", (unsigned)value);
+        if ((a->show_after || *a->digits) && value == a->candidate)
+            return;
+        if (*a->digits) {
+            a->digits[0] = 0;
+            ++pairing_revision;
+        }
+        a->candidate = value;
+        a->show_after = now + 1000;
         a->expires = now + 60000;
-        ++pairing_revision;
     } else if (p[1] == HCI_DISCONNECT && p[2] == 4 && !p[3]) {
         int matches = pairing_acl.known && pairing_acl.handle == (p[4] | p[5] << 8);
         if (matches || !pairing_acl.known || memcmp(a->peer, pairing_acl.peer, 6))
@@ -128,7 +148,11 @@ static void pairing_poll(uint64_t now)
     for (int i = 0; i < 64; ++i) {
         uint8_t header[3], packet[18];
         ssize_t n = recv(pairing_fd, header, sizeof header, MSG_PEEK);
-        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return;
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            pairing_publish(now);
+            return;
+        }
+        if (n < 0 && errno == EINTR) return;
         if (n <= 0) goto lost;
         /* Linux's HCI event mask cannot filter outgoing command opcodes. Peek only
            at the type and opcode; discard unrelated datagrams without reading payloads. */
