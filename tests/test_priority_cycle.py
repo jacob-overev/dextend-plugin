@@ -456,7 +456,7 @@ esac
         events = self.replay([(IPHONE, "IAP2")], {
             31: IAP2, 33: "echo ready >phone-state",
             38: "rm /tmp/rfcomm_IAP2; echo waiting >phone-state",
-        }, 54, timed=True)
+        }, 170, timed=True)
         self.assertIn("30 priority_backoff service=IAP2 failures=2 seconds=10", events)
         self.assertIn("31 priority_incoming service=IAP2", events)
         self.assertIn("31 priority_negotiating candidate=incoming service=IAP2", events)

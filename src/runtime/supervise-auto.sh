@@ -289,7 +289,7 @@ retry_delay() {
 # Cooldowns apply only to scheduled calls. Incoming RFCOMM bypasses the queue.
 defer_phone() {
     [ -n "$1" ] || return 0
-    printf '6 %s AUTO\n' "$((now + $2))" >priority-retry.new
+    printf '%s %s AUTO\n' "$3" "$((now + $2))" >priority-retry.new
     mv -f priority-retry.new "priority-retry-$1"
 }
 delay_retry() {
@@ -499,7 +499,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         read -r refused handle <outgoing-auth-failed && [ "$refused" = "$directed_peer" ] &&
         [ "$refused" != "$cp_peer" ] && [ "$refused" != "$aa_peer" ] &&
         [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ]; then
-        defer_phone "$refused" 300
+        defer_phone "$refused" 300 6
         live_handle=$(peer_acl_handle "$refused") || live_handle=
         if [ -n "$handle" ] && [ "$live_handle" = "$handle" ]; then
             timeout 3 hcitool dc "$refused" >/dev/null 2>&1 || debug 'priority_release_failed'
@@ -551,7 +551,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     else
         if [ "$was_ready" = 1 ]; then
             card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
-            defer_phone "$wireless_owner" 120
+            defer_phone "$wireless_owner" 120 0
             wireless_owner=
             clear_slot
             candidate=0 last_peer=
