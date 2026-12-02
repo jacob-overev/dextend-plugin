@@ -201,6 +201,15 @@ publish_panel() {
     fi
 }
 while regular /etc/yamaha-sdl/enabled && regular "$s/format"; do
+    # In normal operation only recover the panel or updater if either disappears.
+    if ! regular "$r/diagnostics.sh" && regular "$r/heartbeat" &&
+        regular /tmp/boa/www/dextend/index.html && regular /tmp/boa/cgi-bin/dextend-phones &&
+        regular /tmp/boa/cgi-bin/dextend-restore && regular /tmp/dextend-updater/http.pid &&
+        read -r http_pid </tmp/dextend-updater/http.pid &&
+        [ /tmp/dextend-updater/updater-http -ef "/proc/$http_pid/exe" ]; then
+        sleep 3
+        continue
+    fi
     if regular "$r/diagnostics.sh" && ! running recovery && regular "$r/recovery.sh"; then
         sh "$r/recovery.sh" "$$" "$(cat "$r/manager.start")" >/dev/null 2>&1 &
         track recovery $!
