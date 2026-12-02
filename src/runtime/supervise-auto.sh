@@ -491,20 +491,8 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
                     if [ -z "$owner" ] && [ "$negotiating" = 1 ]; then owner=$peer; fi
                 fi ;;
         esac
-        transport=$(cat phone-mode 2>/dev/null || :)
-        if { forgotten_peer "$owner" || { [ "$registry_changed" = 1 ] && [ "$card_count" = 0 ] &&
-            [ -z "$owner" ] && [ "$transport" = wireless ]; }; } && { [ "$mode" = aa-wireless ] ||
-            [ "$transport" = wireless ] || { [ "$transport" != wired ] && [ -z "$(usb_kind)" ]; }; }; then
-            select_mode carplay ''
-            clear_slot
-            card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
-            wireless_owner=
-            was_ready=0 ready= candidate=0 last_peer= incoming_cp= incoming_aa=
-            next_slot=$now
-            debug 'priority_restart reason=active_phone_forgotten'
-        fi
     fi
-    if [ "$ready" != ready ] && forgotten_peer "$peer"; then
+    if [ "$was_ready" = 0 ] && [ "$ready" != ready ] && forgotten_peer "$peer"; then
         if [ "$mode" = aa-wireless ]; then select_mode carplay ''; fi
         card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
         clear_slot

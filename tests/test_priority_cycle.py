@@ -438,7 +438,7 @@ esac
                              for line in events))
         self.assertIn("75 priority_incoming service=IAP2", events)
 
-    def test_forget_disconnects_only_the_active_wireless_phone(self):
+    def test_forget_keeps_the_active_wireless_session_until_manual_disconnect(self):
         for active, other, profile, other_profile, link in (
             (IPHONE, ANDROID, "IAP2", "AAP", IAP2),
             (ANDROID, IPHONE, "AAP", "IAP2", AAP),
@@ -450,13 +450,14 @@ esac
                     11: "cp priority-carplay priority-iap2-started; echo ready >phone-state",
                     13: f"rm -f /tmp/rfcomm_*; echo '{active} fixture' >{keys}; touch forgotten-{other}",
                     19: f": >{keys}; touch forgotten-{active}",
+                    23: "rm -f phone-state", 24: "echo ready >phone-state",
+                    28: "echo waiting >phone-state",
                 }, 35, timed=True)
-                self.assertEqual([e for e in events if "active_phone_forgotten" in e],
-                                 ["20 priority_restart reason=active_phone_forgotten"])
-                self.assertFalse(any(13 <= int(e.split()[0]) < 19 and "AUTO_SELECT" in e
-                                     for e in events))
+                self.assertFalse(any(13 <= int(e.split()[0]) < 28 and "AUTO_SELECT" in e for e in events))
+                self.assertTrue(any("priority_restart reason=session_ended" in e for e in events))
+                self.assertFalse(any(int(e.split()[0]) >= 19 and "priority_attempt" in e for e in events))
 
-    def test_forget_updates_card_count_during_projection_and_ends_handover(self):
+    def test_forget_updates_card_count_during_projection_and_after_manual_disconnect(self):
         for active, other, profile, other_profile, link in [
             (IPHONE, ANDROID, "IAP2", "AAP", IAP2),
             (ANDROID, IPHONE, "AAP", "IAP2", AAP),
@@ -469,12 +470,14 @@ esac
                     15: f"rm -f /tmp/rfcomm_* priority-iap2-started; echo '{active} fixture' >{keys}; "
                         f"touch forgotten-{other} phone-list-changed",
                     22: f": >{keys}; touch forgotten-{active} phone-list-changed",
+                    29: "echo waiting >phone-state",
                 }, 35, cards=True)
                 self.assertTrue(any(" image " in row and row.split()[5] == "1" for row in cards))
                 after = [row for row in cards if int(row.split()[0]) >= 122]
                 self.assertTrue(after)
                 self.assertTrue(all(row.split()[5] == "0" for row in after), after)
-                self.assertEqual(after[0].split()[1], "empty")
+                self.assertEqual(after[0].split()[1], "image")
+                self.assertEqual(after[-1].split()[1], "empty")
 
     def test_quiet_period_after_each_failure(self):
         events = self.replay([(IPHONE, "IAP2")], {}, 222, timed=True)
