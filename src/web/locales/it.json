@@ -1,4 +1,6 @@
 {
+  "Tryb debugowania": "Modalità debug",
+  "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Attiva i log, la registrazione su chiavetta USB e l’adattatore di servizio TP-Link. Riavvia il dongle per applicare la modifica.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Collegare al Wi-Fi dell'adattatore per abilitare SSH.",
   "Dostęp serwisowy SSH": "Accesso al servizio SSH",
   "Włączenie pozwala właścicielowi wybranego klucza zalogować się jako root. Dostęp wygasa po restarcie adaptera.": "Attivare SSH consente al titolare del segno chiave selezionato come root. L'accesso termina quando l'adattatore si riavvia.",

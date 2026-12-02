@@ -296,60 +296,66 @@
                 </p>
               </div>
             </div>
-            <p class="muted" data-i18n="">
-              Raport obejmuje bieżący stan instalacji, start dodatku oraz połączenie serwisowe. Logi
-              są przechowywane wyłącznie w ograniczonym buforze RAM i znikają po restarcie. Hasła i
-              klucze nie są zbierane.
-            </p>
-            <div class="actions">
-              <button
-                id="diagnostics-download"
-                type="button"
-                disabled=""
-                data-i18n=""
-                class="primary"
-              >
-                Pobierz raport
-              </button>
-              <button id="diagnostics-refresh" type="button" data-i18n="">Odśwież raport</button
-              ><button id="diagnostics-copy" class="copy-all" type="button" disabled="">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect x="8" y="8" width="12" height="13" rx="2"></rect>
-                  <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg
-                ><span data-i18n="">Kopiuj wszystko do schowka</span>
-              </button>
+            <div class="card">
+              <label for="debug-mode"><input id="debug-mode" type="checkbox" disabled aria-describedby="debug-mode-help" /> <span data-i18n="">Tryb debugowania</span></label>
+              <p id="debug-mode-help" class="muted" data-i18n="">Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.</p>
             </div>
-            <p id="diagnostics-status" role="status" aria-live="polite"></p>
-
-            <details class="fold" id="report">
-              <summary data-i18n="">Raport diagnostyczny</summary>
-              <div class="inside">
-                <textarea
-                  id="diagnostics-output"
-                  readonly=""
-                  spellcheck="false"
-                  dir="ltr"
-                ></textarea>
-              </div>
-            </details>
-            <details>
-              <summary data-i18n="">Logi na pamięci USB</summary>
-              <p data-i18n="">
-                Podłączenie nośnika z tym katalogiem włącza diagnostykę; minimum 8 MiB wolnego.
+            <div id="debug-report-tools" hidden>
+              <p class="muted" data-i18n="">
+                Raport obejmuje bieżący stan instalacji, start dodatku oraz połączenie serwisowe. Logi
+                są przechowywane wyłącznie w ograniczonym buforze RAM i znikają po restarcie. Hasła i
+                klucze nie są zbierane.
               </p>
-              <code>dongle-logs</code>
-            </details>
+              <div class="actions">
+                <button
+                  id="diagnostics-download"
+                  type="button"
+                  disabled=""
+                  data-i18n=""
+                  class="primary"
+                >
+                  Pobierz raport
+                </button>
+                <button id="diagnostics-refresh" type="button" data-i18n="">Odśwież raport</button
+                ><button id="diagnostics-copy" class="copy-all" type="button" disabled="">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="8" y="8" width="12" height="13" rx="2"></rect>
+                    <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg
+                  ><span data-i18n="">Kopiuj wszystko do schowka</span>
+                </button>
+              </div>
+              <p id="diagnostics-status" role="status" aria-live="polite"></p>
+
+              <details class="fold" id="report">
+                <summary data-i18n="">Raport diagnostyczny</summary>
+                <div class="inside">
+                  <textarea
+                    id="diagnostics-output"
+                    readonly=""
+                    spellcheck="false"
+                    dir="ltr"
+                  ></textarea>
+                </div>
+              </details>
+              <details>
+                <summary data-i18n="">Logi na pamięci USB</summary>
+                <p data-i18n="">
+                  Podłączenie nośnika z tym katalogiem włącza diagnostykę; minimum 8 MiB wolnego.
+                </p>
+                <code>dongle-logs</code>
+              </details>
+            </div>
           </section>
           <section
             id="restore-panel"

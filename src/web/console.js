@@ -94,7 +94,7 @@ function settingNotice(section, message, retry, persistent = false) {
   const row = document.createElement('div');
   row.id = 'notice-' + section;
   const area = document.createElement('strong');
-  i18n.set(area, {language:'Język', joystick:'Sterowanie joystickiem', phones:'Telefony', video:'Obraz AA'}[section]);
+  i18n.set(area, {diagnostics:'Diagnostyka', language:'Język', joystick:'Sterowanie joystickiem', phones:'Telefony', video:'Obraz AA'}[section]);
   const text = document.createElement('span');
   i18n.set(text, message);
   row.append(area, text);

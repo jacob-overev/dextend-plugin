@@ -15,6 +15,26 @@
   api.port = '8765';
   const restart = document.querySelector('#settings-restart');
   let restartingBoot = '', boot = '', token = '';
+  const mode = document.querySelector('#debug-mode');
+  const tools = document.querySelector('#debug-report-tools');
+  let saved = false, draft = null, saving = false;
+  mode.onchange = () => {
+    draft = mode.checked === saved ? null : mode.checked;
+    refreshChanges();
+  };
+  trackDraft('diagnostics', () => draft !== null, () => !!token && !saving, async () => {
+    saving = true;
+    try {
+      const url = new URL(draft ? '/v1/debug-on' : '/v1/debug-off', api);
+      const response = await fetch(url, {method:'POST', headers:{'X-Dextend-Token':token}, signal:AbortSignal.timeout(5000)});
+      if (!response.ok) throw Error();
+      saved = draft;
+      draft = null;
+      await checkSelection();
+    } catch {
+      settingNotice('diagnostics', 'Nie udało się połączyć z adapterem.');
+    } finally { saving = false; refreshChanges(); }
+  }, () => { draft = null; mode.checked = saved; });
   restart.onclick = async () => {
     restart.disabled = true;
     try {
@@ -40,6 +60,15 @@
         }
         boot = info.boot;
         token = info.token;
+        saved = info.debugSaved === true;
+        mode.disabled = typeof info.debugSaved !== 'boolean';
+        mode.checked = draft ?? saved;
+        const active = info.debugActive === true;
+        if (tools.hidden === active) {
+          tools.hidden = !active;
+          document.dispatchEvent(new CustomEvent('dextend-debug-mode', {detail:active}));
+          if (active) load();
+        }
         restart.hidden = !info.settingsRestart;
         restart.disabled = !!restartingBoot || info.state !== 'idle';
 
@@ -65,7 +94,7 @@
 
   let busy = false;
   async function load() {
-    if (busy || panel.hidden || document.hidden) return;
+    if (busy || tools.hidden || panel.hidden || document.hidden) return;
     busy = true;
     refresh.disabled = true;
     if (!output.value) i18n.set(status, 'Pobieranie raportu…');

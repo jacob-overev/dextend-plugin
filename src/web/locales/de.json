@@ -1,4 +1,6 @@
 {
+  "Tryb debugowania": "Debug-Modus",
+  "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Aktiviert Protokolle, die Aufzeichnung auf USB-Stick und den TP-Link-Serviceadapter. Die Änderung erfordert einen Neustart des Dongles.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Verbinden Sie sich mit dem Wi-Fi des Adapters, um SSH zu aktivieren.",
   "Dostęp serwisowy SSH": "Zugang zum SSH-Dienst",
   "Włączenie pozwala właścicielowi wybranego klucza zalogować się jako root. Dostęp wygasa po restarcie adaptera.": "Durch Aktivieren von SSH kann der Halter des ausgewählten Schlüsselzeichens als root eingeschaltet werden. Access endet, wenn der Adapter neu startet.",

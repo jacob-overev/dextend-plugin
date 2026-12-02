@@ -289,10 +289,11 @@
     if (sshDraft === null && document.activeElement !== $('#service-key')) $('#service-key').value = d.ssh_key || '';
     t(sshState, d.ssh_enabled ? 'Włączony' : 'Wyłączony');
   }
+  let enabled = false;
   let polling = false;
   let scanGeneration = 0;
   async function refresh() {
-    if (pending || polling || document.hidden) return;
+    if (!enabled || pending || polling || document.hidden) return;
     polling = true;
     const generation = scanGeneration;
     try {
@@ -368,6 +369,13 @@
       key.value = current.ssh_key || '';
       render(current);
     });
-  refresh();
+  document.addEventListener('dextend-debug-mode', event => {
+    enabled = event.detail;
+    if (enabled) refresh();
+    else {
+      scanGeneration++;
+      window.dextendDebugVisibility(false);
+    }
+  });
   setInterval(refresh, 5000);
 })();

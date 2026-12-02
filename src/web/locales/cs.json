@@ -1,4 +1,6 @@
 {
+  "Tryb debugowania": "Režim ladění",
+  "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Zapne protokoly, záznam na USB disk a servisní adaptér TP-Link. Změna vyžaduje restart donglu.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Připojte se k adaptéru Wi-Fi, aby bylo možné SSH.",
   "Dostęp serwisowy SSH": "Přístup k službám SSH",
   "Włączenie pozwala właścicielowi wybranego klucza zalogować się jako root. Dostęp wygasa po restarcie adaptera.": "Povolení SSH umožňuje držiteli zvoleného klíčového znaku jako root. Přístup končí, když se adaptér restartuje.",
