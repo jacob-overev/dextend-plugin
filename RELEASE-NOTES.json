@@ -1,7 +1,7 @@
 {
   "pl": [
     "Poprawiono automatyczne łączenie według priorytetu, rozpoznawanie platformy telefonu i ponawianie połączeń Bluetooth.",
-    "Dodanie telefonu otwiera okno parowania. Plansza pokazuje aktualny kod porównawczy. Usunięcie aktywnego telefonu kończy jego sesję bezprzewodową.",
+    "Dodanie telefonu otwiera okno parowania. Plansza pokazuje aktualny kod porównawczy.",
     "Adapter rozpoznaje pusty rejestr parowań i odzyskuje widoczność Bluetooth po resecie radia. Podczas projekcji odkłada wyszukiwanie i naprawę rozgłaszania.",
     "Projekcja uwzględnia zgodę licznika, uzgodniony profil SDL i rozmiar pakietów. Adapter odzyskuje wideo po utracie potwierdzeń i ponawia prośbę Android Auto o świeżą klatkę, gdy kolejka ma miejsce.",
     "Plansza Yamahy pokazuje etap połączenia, terminy ponowienia, kod błędu i dane adaptera z QR. Pasek aktywności odświeża się co pół sekundy.",
@@ -15,11 +15,11 @@
     "Wi-Fi USB ma mniejszą ikonę odświeżania. Możesz otworzyć hasło jednej sieci i zamknąć je przyciskiem Anuluj. Skan zamyka formularz i odświeża całą listę.",
     "Plansza pokazuje kod Bluetooth po sekundzie trwania żądania potwierdzenia. Krótkie, odrzucane próby po rozłączeniu telefonu nie powodują migania kolejnych kodów.",
     "Po zakończeniu bezprzewodowej sesji telefon ma 15 sekund na samodzielny powrót. Gdy uwierzytelnienie inicjowane przez adapter zostanie odrzucone, adapter zwalnia to połączenie i odkłada kolejną próbę o 30 sekund. W tym czasie telefon może sam zainicjować połączenie.",
-    "Po odpowiedzi Bluetooth telefon ma dodatkowe 10 sekund na otwarcie kanału CarPlay lub Android Auto. Usunięcie aktywnego telefonu kończy jego sesję bezprzewodową, a plansza odświeża liczbę zapisanych urządzeń po każdym usunięciu."
+    "Po odpowiedzi Bluetooth telefon ma dodatkowe 10 sekund na otwarcie kanału CarPlay lub Android Auto. Plansza odświeża liczbę zapisanych urządzeń po każdym usunięciu. Usunięcie sparowania wyłącza automatyczne ponowienia dla tego telefonu. Aktywną sesję możesz zakończyć ręcznie na smartfonie."
   ],
   "en": [
     "Improved priority-based reconnection, phone platform detection and Bluetooth retries.",
-    "Adding a phone opens a pairing window. The display shows the current comparison code. Forgetting the active phone ends its wireless session.",
+    "Adding a phone opens a pairing window. The display shows the current comparison code.",
     "The adapter recognizes an empty pairing registry and restores discovery after a radio reset. It defers discovery and advertising recovery during projection.",
     "Projection respects head unit permission, negotiated SDL capabilities and packet sizes. The adapter recovers video after lost acknowledgements and requests a fresh Android Auto frame when queue space allows.",
     "The Yamaha screen shows connection progress, retry times, error codes, adapter details and a QR code. Its activity bar updates every half second.",
@@ -33,6 +33,6 @@
     "USB Wi-Fi has a smaller refresh icon. Open one network password field at a time and use Cancel to close it. Scanning closes the form and refreshes the entire list.",
     "The screen shows a Bluetooth pairing code after the confirmation request has remained active for one second. Short failed attempts after a phone disconnects no longer flash successive codes.",
     "After a wireless session ends, the phone has 15 seconds to reconnect on its own. If an adapter-initiated connection fails authentication, the adapter releases that link and waits 30 seconds before calling that phone again. The phone can still initiate a connection during this interval.",
-    "After a Bluetooth response, the phone has ten extra seconds to open its CarPlay or Android Auto channel. Forgetting the active phone ends its wireless session, and the screen refreshes the saved phone count after each removal."
+    "After a Bluetooth response, the phone has ten extra seconds to open its CarPlay or Android Auto channel. The screen refreshes the saved phone count after each removal. Forgetting a phone stops automatic reconnection for that phone. You can end the active session manually on the phone."
   ]
 }
