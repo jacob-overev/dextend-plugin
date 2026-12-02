@@ -714,6 +714,9 @@ header > .badge {
 .restore-dialog .actions {
   justify-content: end;
 }
+#phone-forget-dialog .actions {
+  margin-block-start: 16px;
+}
 .restore-dialog button,
 .restore-panel button {
   min-height: 44px;
