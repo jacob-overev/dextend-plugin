@@ -190,6 +190,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual([d["id"] for d in self.get()["devices"]], [A, C])
         self.assertEqual((self.root / "tmp/called").read_text(), B)
         self.assertTrue((self.root / f"tmp/yamaha-sdl/forgotten-{B}").exists())
+        self.assertTrue((self.root / "tmp/yamaha-sdl/phone-list-changed").exists())
         self.assertNotIn(B, self.run_cli("--candidates"))
 
     def test_card_on_controller_with_only_config(self):

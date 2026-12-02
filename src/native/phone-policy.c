@@ -319,6 +319,11 @@ static int forget_phone(const char *id)
                     snprintf(file, sizeof(file), "%s/tmp/yamaha-sdl/forgotten-%s", root, id);
                     int fd = open(file, O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600);
                     result = fd < 0 ? -1 : close(fd);
+                    if (!result) {
+                        path(file, sizeof(file), "/tmp/yamaha-sdl/phone-list-changed");
+                        fd = open(file, O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600);
+                        result = fd < 0 ? -1 : close(fd);
+                    }
                     break;
                 }
                 usleep(100000);

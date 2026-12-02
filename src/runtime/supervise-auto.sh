@@ -460,6 +460,18 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     # Serialize Bluetooth control with explicit forgetting in the panel.
     exec 8>phone-control.lock
     flock -n 8 || continue
+    registry_changed=0
+    if [ -f phone-list-changed ]; then
+        if ./phone-policy --card-candidates >phone-candidates.new; then
+            card_count=$(wc -l <phone-candidates.new)
+            card_registry=1
+            card_name= card_index=0 card_error=0 card_silent=0
+            rm -f phone-list-changed
+        else
+            card_count=-1 card_registry=2
+        fi
+        registry_changed=1
+    fi
     if [ "$finding" = 1 ]; then
         discover_phones
     else
@@ -482,7 +494,8 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
                 fi ;;
         esac
         transport=$(cat phone-mode 2>/dev/null || :)
-        if forgotten_peer "$owner" && { [ "$mode" = aa-wireless ] ||
+        if { forgotten_peer "$owner" || { [ "$registry_changed" = 1 ] && [ "$card_count" = 0 ] &&
+            [ -z "$owner" ] && [ "$transport" = wireless ]; }; } && { [ "$mode" = aa-wireless ] ||
             [ "$transport" = wireless ] || { [ "$transport" != wired ] && [ -z "$(usb_kind)" ]; }; }; then
             select_mode carplay ''
             clear_slot
@@ -680,6 +693,6 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     # Release the shared open-file lock explicitly, including when an ash
     # applet keeps a duplicate descriptor while launching the receiver.
     flock -u 8
-    if [ "$was_ready" = 0 ] || [ "${card_was_ready:-0}" != 1 ]; then publish_card; fi
+    if [ "$was_ready" = 0 ] || [ "${card_was_ready:-0}" != 1 ] || [ "$registry_changed" = 1 ]; then publish_card; fi
     card_was_ready=$was_ready
 done

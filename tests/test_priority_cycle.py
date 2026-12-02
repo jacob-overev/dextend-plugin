@@ -456,6 +456,26 @@ esac
                 self.assertFalse(any(13 <= int(e.split()[0]) < 19 and "AUTO_SELECT" in e
                                      for e in events))
 
+    def test_forget_updates_card_count_during_projection_and_ends_handover(self):
+        for active, other, profile, other_profile, link in [
+            (IPHONE, ANDROID, "IAP2", "AAP", IAP2),
+            (ANDROID, IPHONE, "AAP", "IAP2", AAP),
+        ]:
+            with self.subTest(profile=profile):
+                keys = "/tmp/bluetooth/02:00:00:00:AA:01/linkkeys"
+                cards = self.replay([(active, profile), (other, other_profile)], {
+                    9: link,
+                    12: "echo wireless >phone-mode; echo ready >phone-state",
+                    15: f"rm -f /tmp/rfcomm_* priority-iap2-started; echo '{active} fixture' >{keys}; "
+                        f"touch forgotten-{other} phone-list-changed",
+                    22: f": >{keys}; touch forgotten-{active} phone-list-changed",
+                }, 35, cards=True)
+                self.assertTrue(any(" image " in row and row.split()[5] == "1" for row in cards))
+                after = [row for row in cards if int(row.split()[0]) >= 122]
+                self.assertTrue(after)
+                self.assertTrue(all(row.split()[5] == "0" for row in after), after)
+                self.assertEqual(after[0].split()[1], "empty")
+
     def test_quiet_period_after_each_failure(self):
         events = self.replay([(IPHONE, "IAP2")], {}, 222, timed=True)
         calls = [int(line.split()[0]) for line in events if " priority_attempt " in line]
