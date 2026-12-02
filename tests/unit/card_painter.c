@@ -76,6 +76,14 @@ static void test_status_messages(void)
     describe_status(&s, &r, 131, "waiting");
     assert(!strcmp(s.title, "Brak nowych informacji") && !*s.platform && !*s.position);
 
+    strcpy(r.state, "image");
+    for (unsigned age = 5; age <= 3600; age += 3595) {
+        describe_status(&s, &r, r.beat + age, "waiting");
+        assert(!strcmp(s.title, "Połącz smartfon") && !*s.hint && !*s.position);
+        describe_status(&s, &r, r.beat + age, "image");
+        assert(!strcmp(s.phase, "Czekam na obraz ze smartfona."));
+    }
+
     strcpy(r.state, "unrecognized");
     describe_status(&s, &r, 100, "waiting");
     assert(!strcmp(s.title, "Stan połączenia nieznany") && !*s.platform);

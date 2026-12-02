@@ -326,6 +326,10 @@ static void describe_status(struct card_text *s, const struct report *r, unsigne
                 s->phase = tr("Czekam na obraz ze smartfona.");
             }
         }
+    } else if (!strcmp(focus, "waiting") && !strcmp(state, "image")) {
+        /* The bridge has returned to waiting before the phone queue has published its next decision. */
+        s->title = tr("Połącz smartfon");
+        s->phase = tr("W ustawieniach Bluetooth wybierz swój adapter.");
     } else if (!fresh && !missing) {
         s->title = tr("Brak nowych informacji");
         snprintf(s->countdown, sizeof s->countdown, tr("Ostatnia wiadomość z adaptera %u s temu."),
