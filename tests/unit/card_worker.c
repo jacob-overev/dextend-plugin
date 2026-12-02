@@ -117,6 +117,32 @@ static void pairing_deadlines_and_disconnects(void)
     assert(!*pairing_display.digits);
 }
 
+static void outgoing_authentication_failure(void)
+{
+    uint8_t create[] = {1, 5, 4, 13, 1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0};
+    uint8_t link[] = {4, 3, 11, 0, 8, 0, 1, 2, 3, 4, 5, 6, 1, 0};
+    uint8_t auth[] = {4, 6, 3, 5, 8, 0};
+    unlink("outgoing-auth-failed");
+    pairing_event(link, sizeof link, 100);
+    pairing_event(auth, sizeof auth, 110);
+    assert(access("outgoing-auth-failed", F_OK) < 0);
+    pairing_event(create, sizeof create, 200);
+    pairing_event(link, sizeof link, 210);
+    auth[4] = 9;
+    pairing_event(auth, sizeof auth, 220);
+    assert(access("outgoing-auth-failed", F_OK) < 0);
+    auth[4] = 8;
+    pairing_event(auth, sizeof auth, 230);
+    char value[64];
+    FILE *f = fopen("outgoing-auth-failed", "r");
+    assert(f && fgets(value, sizeof value, f) && !fclose(f));
+    assert(!strcmp(value, "06:05:04:03:02:01 8\n"));
+    pairing_event(link, sizeof link, 240);
+    pairing_event(auth, sizeof auth, 250);
+    struct stat st;
+    assert(!stat("outgoing-auth-failed", &st) && !st.st_size);
+}
+
 static void invalidate_pairing_work(void)
 {
     int sockets[2];
@@ -209,6 +235,7 @@ int main(void)
     runtime_dir = ".";
     worker_lifecycle(base, n);
     pairing_deadlines_and_disconnects();
+    outgoing_authentication_failure();
     invalidate_pairing_work();
     free(base);
     free(copy);

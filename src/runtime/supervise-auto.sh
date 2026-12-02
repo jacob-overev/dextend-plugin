@@ -9,7 +9,7 @@ cd /tmp/yamaha-sdl
 child= mode= selected= retry=0 next_listen=0 bt_pid= pid=
 candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
-wireless_owner=
+wireless_owner= directed_peer= directed_until=0
 handover_due=0 last_woken=
 acl_before=skip android_grace=0 pairing_until=0
 # Only the owner of the phone queue publishes its decisions. All files live in RAM.
@@ -230,6 +230,8 @@ start_slot() {
     if [ "$profile" = AAP ]; then
         acl_before=$(peer_acl_handle) || acl_before=skip
     fi
+    rm -f outgoing-auth-failed
+    directed_peer=$peer directed_until=$deadline
     if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$profile" >/dev/null 2>&1; then
         debug "bluetooth_connect_accepted service=$service"
     else
@@ -257,7 +259,7 @@ begin_slot() {
 }
 peer_acl_handle() {
     links=$(timeout 3 hcitool con 2>/dev/null) || return 1
-    printf '%s\n' "$links" | awk -v peer="$peer" '$2=="ACL" && toupper($3)==peer {
+    printf '%s\n' "$links" | awk -v peer="${1:-$peer}" '$2=="ACL" && toupper($3)==peer {
         print ($4=="handle" && $5 ~ /^[0-9]+$/) ? $5 : "present"; exit
     }'
 }
@@ -490,6 +492,22 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         clear_slot
         next_slot=$now
     fi
+    # The OEM stack can retry authentication on one ACL hundreds of times
+    # after a single Connect. Release only our outstanding, rejected call.
+    if [ -n "$directed_peer" ] && [ -z "$usb" ] && [ "$ready" != ready ] &&
+        [ "$now" -le "$directed_until" ] && [ -f outgoing-auth-failed ] &&
+        read -r refused handle <outgoing-auth-failed && [ "$refused" = "$directed_peer" ] &&
+        [ "$refused" != "$cp_peer" ] && [ "$refused" != "$aa_peer" ] &&
+        [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ]; then
+        defer_phone "$refused" 300
+        live_handle=$(peer_acl_handle "$refused") || live_handle=
+        if [ -n "$handle" ] && [ "$live_handle" = "$handle" ]; then
+            timeout 3 hcitool dc "$refused" >/dev/null 2>&1 || debug 'priority_release_failed'
+        fi
+        [ "$peer" != "$refused" ] || clear_slot
+        directed_peer=
+        debug 'priority_auth_refused cooldown=300'
+    fi
     incoming_until=0
     [ -f incoming-pair-until ] && read -r incoming_until <incoming-pair-until || incoming_until=0
     case "$incoming_until" in ''|*[!0-9]*) incoming_until=0 ;; esac
@@ -525,6 +543,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         if [ -n "$usb" ]; then wireless_owner=
         elif [ -n "${owner:-}" ]; then wireless_owner=$owner
         elif [ -n "$peer" ]; then wireless_owner=$peer; fi
+        directed_peer=
         was_ready=1
         incoming_cp= incoming_aa=
     elif [ -z "$ready" ] && [ "$was_ready" = 1 ] && [ "$exited" = 0 ]; then
@@ -558,6 +577,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         if [ -z "$usb" ] && [ "$mode" = carplay ] && [ "$negotiating" = 0 ] &&
             [ "$android_grace" = 0 ] && [ -n "$incoming_cp$incoming_aa" ] &&
             ! slot_link_present; then
+            directed_peer=
             choice=carplay
             if [ -z "$incoming_cp" ]; then choice=aa-wireless
             elif [ -n "$incoming_aa" ]; then choice=$(./phone-policy --choose "$incoming_aa" "$incoming_cp"); fi

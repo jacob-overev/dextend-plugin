@@ -1781,7 +1781,7 @@ static void refresh_pairing_card(void)
         if (pairing_fd >= 0)
             close(pairing_fd);
         pairing_fd = -1;
-        pairing_acl.known = 0;
+        pairing_acl.known = dialing = 0;
         pairing_clear();
     } else {
         pairing_poll(now);

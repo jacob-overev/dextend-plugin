@@ -1,7 +1,7 @@
 /* Dextend | Developed by Overev. Passive observation of BR/EDR pairing on hci0. */
 enum {
     HCI_CONNECT_COMPLETE = 3, HCI_CONNECT_REQUEST = 4, HCI_DISCONNECT = 5,
-    HCI_HARDWARE_ERROR = 16, HCI_LINK_KEY_REQUEST = 23, HCI_IO_REQUEST = 49, HCI_IO_RESPONSE = 50,
+    HCI_AUTH_COMPLETE = 6, HCI_HARDWARE_ERROR = 16, HCI_LINK_KEY_REQUEST = 23, HCI_IO_REQUEST = 49, HCI_IO_RESPONSE = 50,
     HCI_COMPARE = 51, HCI_PAIR_COMPLETE = 54
 };
 struct pairing_attempt {
@@ -18,8 +18,10 @@ static int pairing_fd = -1;
 static struct {
     uint8_t peer[6];
     uint16_t handle;
-    int known;
+    int known, outgoing, reported;
 } pairing_acl;
+static uint8_t dialing_peer[6];
+static int dialing;
 
 static void pairing_clear(void)
 {
@@ -54,6 +56,10 @@ static void pairing_event(const uint8_t *p, size_t n, uint64_t now)
     /* Outgoing ACL setup or authentication can precede every incoming pairing event. */
     if (n >= 4 && p[0] == 1 && p[2] == 4 &&
         ((p[1] == 5 && p[3] == 13 && n == 17) || (p[1] == 0x11 && p[3] == 2 && n == 6))) {
+        if (p[1] == 5) {
+            memcpy(dialing_peer, p + 4, 6);
+            dialing = 1;
+        }
         pairing_clear();
         return;
     }
@@ -72,12 +78,35 @@ static void pairing_event(const uint8_t *p, size_t n, uint64_t now)
         (p[1] == HCI_CONNECT_COMPLETE && p[2] == 11 && p[12] == 1) ||
         (p[1] == HCI_LINK_KEY_REQUEST && p[2] == 6)) {
         pairing_clear();
+        /* A fresh connection can reuse the same ACL handle before the next
+           supervisor tick. Invalidate the old failure before handling it. */
+        if (pairing_acl.reported && (p[1] == HCI_CONNECT_REQUEST || p[1] == HCI_CONNECT_COMPLETE)) {
+            marker("outgoing-auth-failed", "");
+            pairing_acl.reported = 0;
+            pairing_acl.outgoing = 0;
+        }
+        if (p[1] == HCI_CONNECT_REQUEST && !memcmp(dialing_peer, p + 3, 6))
+            dialing = 0;
         if (p[1] == HCI_CONNECT_COMPLETE && !p[3]) {
+            pairing_acl.outgoing = dialing && !memcmp(dialing_peer, p + 6, 6);
+            pairing_acl.reported = 0;
             memcpy(pairing_acl.peer, p + 6, 6);
             pairing_acl.handle = (uint16_t)(p[4] | p[5] << 8);
             pairing_acl.known = 1;
         }
+        if (p[1] == HCI_CONNECT_COMPLETE && !memcmp(dialing_peer, p + 6, 6))
+            dialing = 0;
         return;
+    }
+    if (p[1] == HCI_AUTH_COMPLETE && p[2] == 3 &&
+        (p[3] == 0x05 || p[3] == 0x17) && pairing_acl.known && pairing_acl.outgoing &&
+        !pairing_acl.reported && pairing_acl.handle == (p[4] | p[5] << 8)) {
+        const uint8_t *b = pairing_acl.peer;
+        char value[48];
+        snprintf(value, sizeof value, "%02X:%02X:%02X:%02X:%02X:%02X %u\n",
+                 b[5], b[4], b[3], b[2], b[1], b[0], (unsigned)pairing_acl.handle);
+        marker("outgoing-auth-failed", value);
+        pairing_acl.reported = 1;
     }
     if ((p[1] == HCI_IO_REQUEST && p[2] == 6) || (p[1] == HCI_IO_RESPONSE && p[2] == 9)) {
         /* Either capability event can come first. A repeated half starts a new attempt,
@@ -121,7 +150,7 @@ static void pairing_event(const uint8_t *p, size_t n, uint64_t now)
         pairing_clear();
     } else if (p[1] == HCI_HARDWARE_ERROR) {
         pairing_clear();
-        pairing_acl.known = 0;
+        pairing_acl.known = dialing = 0;
     }
 }
 
@@ -136,7 +165,7 @@ static void pairing_poll(uint64_t now)
         struct { unsigned short family, device, channel; } addr = {AF_BLUETOOTH, 0, 0};
         struct { uint32_t type, events[2]; uint16_t opcode; } filter = {
             (1u << 1) | (1u << 4), {(1u << HCI_CONNECT_COMPLETE) | (1u << HCI_CONNECT_REQUEST) | (1u << HCI_DISCONNECT) |
-            (1u << HCI_HARDWARE_ERROR) | (1u << HCI_LINK_KEY_REQUEST),
+            (1u << HCI_AUTH_COMPLETE) | (1u << HCI_HARDWARE_ERROR) | (1u << HCI_LINK_KEY_REQUEST),
             (1u << (HCI_IO_REQUEST-32)) | (1u << (HCI_IO_RESPONSE-32)) |
             (1u << (HCI_COMPARE-32)) | (1u << (HCI_PAIR_COMPLETE-32))}, 0};
         pairing_fd = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_NONBLOCK | SOCK_CLOEXEC, 1);
@@ -168,7 +197,7 @@ static void pairing_poll(uint64_t now)
 lost:
     close(pairing_fd);
     pairing_fd = -1;
-    pairing_acl.known = 0;
+    pairing_acl.known = dialing = 0;
     retry = now + 5000;
     pairing_clear();
 }

@@ -378,6 +378,18 @@ esac
                 self.assertFalse(any(int(e.split()[0]) >= 25 and " priority_attempt " in e for e in events))
                 self.assertIn(f"50 priority_incoming service={profile}", events)
 
+    def test_refused_outgoing_acl_is_released_once_and_phone_can_call_back(self):
+        for handle, drops in [(8, 1), (9, 0)]:
+            with self.subTest(handle=handle):
+                events = self.replay([(IPHONE, "IAP2")], {
+                    9: f'echo "< ACL {IPHONE} handle {handle}" >/tmp/acl; echo "{IPHONE} 8" >outgoing-auth-failed',
+                    16: "rm -f /tmp/acl", 29: IAP2,
+                }, 35)
+                self.assertEqual(events.count(f"dc {IPHONE}"), drops)
+                self.assertEqual(events.count(f"bt --connect {IPHONE} AUTO"), 1)
+                self.assertIn("priority_auth_refused cooldown=300", events)
+                self.assertIn("priority_incoming service=IAP2", events)
+
     def test_idle_eir_check_needs_no_panel_and_stops_during_projection(self):
         events = self.replay([], {2: "echo waiting >phone-state", 170: "echo ready >phone-state"},
                              285, timed=True)
