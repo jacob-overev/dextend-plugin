@@ -39,6 +39,8 @@ Aby usunąć stary telefon, wybierz przy nim **Usuń** i potwierdź. Na starym i
 
 ### Debug → Wi-Fi USB
 
+Przed próbą otwórz **Diagnostyka**, zaznacz **Tryb debugowania**, wybierz **Zapisz zmiany** i uruchom dongle ponownie. W ten sam sposób możesz później wyłączyć zbieranie logów i kartę serwisową.
+
 Zakładka pojawia się, gdy działa usługa sieci serwisowej i jest podłączona osobna karta Wi-Fi USB. Do zwykłego parowania i projekcji wystarczy wbudowane Wi-Fi pośrednika.
 
 1. Dotknij ikony dwóch strzałek obok **Wi-Fi USB**, aby odświeżyć listę, a w wierszu sieci **Połącz**. Wpisz hasło WPA2 i wybierz **Zapamiętaj i połącz**. Sieć spoza wyników możesz dodać przez **Dodaj sieć ręcznie**.
