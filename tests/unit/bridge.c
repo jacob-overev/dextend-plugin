@@ -387,9 +387,9 @@ static void test_wireless_watchdog_clock_boundaries(void)
     assert(!source_probe_at);
     wireless_source_tick(3000);
     assert(source_probe_at == 3000 && carplay_ready);
-    wireless_source_tick(4999);
+    wireless_source_tick(10999);
     assert(carplay_ready && !marked("phone-restart"));
-    wireless_source_tick(5000);
+    wireless_source_tick(11000);
     assert(!source_probe_at && !carplay_ready && marked("phone-restart"));
     unmark("phone-restart");
 }

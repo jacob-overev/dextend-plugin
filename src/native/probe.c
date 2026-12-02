@@ -2553,7 +2553,7 @@ static void wireless_source_tick(uint64_t now)
                 event("STAGE", "WIRELESS_VIDEO_PROBE silent_ms=%llu",
                       (unsigned long long)(now - source_video_at));
                 request_keyframe();
-            } else if (now - source_probe_at >= 2000) {
+            } else if (now - source_video_at >= 10000) {
                 recovery_snapshot("source_timeout");
                 phone_ready_since = 0;
                 clear_source_video();

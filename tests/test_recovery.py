@@ -663,10 +663,11 @@ def recover_waiting_card(version, minor=0):
             r.source.sendall(video(IDR))
             r.assert_video(IDR)
             wait_for(lambda: "WIRELESS_VIDEO_PROBE" in r.text())
+            time.sleep(3)  # Resume after five seconds, past the previous recovery threshold.
             r.source.sendall(video(P))
             r.assert_video(P)
             assert "RECOVERY_source_timeout" not in r.text()
-            r.until(lambda h, p: h[1:3] == bytes([11, 4]), timeout=8)
+            r.until(lambda h, p: h[1:3] == bytes([11, 4]), timeout=13)
             os.write(r.master, frame(version, 0, 11, 5, 1))
             r.video_start(version=version)
             r.assert_next_picture(Path(os.environ["YAMAHA_WAITING_FRAME"]).read_bytes(), version)
