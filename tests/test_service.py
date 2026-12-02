@@ -652,6 +652,7 @@ class HotplugTests(unittest.TestCase):
             ]:
                 p.mkdir(parents=True)
             (store / "format").write_text("dextend-service-v1\n".replace("\\n", "\n"))
+            (r / "diagnostics.sh").write_text('#!/bin/sh\nif [ "$1" = stream ]; then cat >/dev/null; fi\n')
             (r / "web/index.html").write_text("existing panel")
             (r / "restore/transaction.sh").write_text("restore")
             (r / "restore-cgi.sh").write_text("restore CGI")
