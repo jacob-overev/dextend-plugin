@@ -373,10 +373,10 @@ esac
                 events = self.replay([(phone, profile)], {
                     9: link, 15: "echo ready >phone-state",
                     25: "rm -f /tmp/rfcomm_*; echo waiting >phone-state",
-                    50: link,
-                }, 55, timed=True)
+                    32: link,
+                }, 38, timed=True)
                 self.assertFalse(any(int(e.split()[0]) >= 25 and " priority_attempt " in e for e in events))
-                self.assertIn(f"50 priority_incoming service={profile}", events)
+                self.assertIn(f"32 priority_incoming service={profile}", events)
 
     def test_refused_outgoing_acl_is_released_once_and_phone_can_call_back(self):
         for handle, drops in [(8, 1), (9, 0)]:
@@ -387,8 +387,21 @@ esac
                 }, 35)
                 self.assertEqual(events.count(f"dc {IPHONE}"), drops)
                 self.assertEqual(events.count(f"bt --connect {IPHONE} AUTO"), 1)
-                self.assertIn("priority_auth_refused cooldown=300", events)
+                self.assertIn("priority_auth_refused cooldown=30", events)
                 self.assertIn("priority_incoming service=IAP2", events)
+
+    def test_automatic_retry_after_session_end_and_authentication_refusal(self):
+        for steps, start, delay in [
+            ({9: IAP2, 15: "echo ready >phone-state",
+              25: "rm -f /tmp/rfcomm_*; echo waiting >phone-state"}, 25, 15),
+            ({9: f'echo "< ACL {IPHONE} handle 8" >/tmp/acl; echo "{IPHONE} 8" >outgoing-auth-failed',
+              16: "rm -f /tmp/acl"}, 9, 30),
+        ]:
+            with self.subTest(delay=delay):
+                events = self.replay([(IPHONE, "IAP2")], steps, start + delay + 4, timed=True)
+                retries = [int(e.split()[0]) for e in events if " priority_attempt " in e
+                           and int(e.split()[0]) >= start]
+                self.assertEqual(retries, [start + delay])
 
     def test_idle_eir_check_needs_no_panel_and_stops_during_projection(self):
         events = self.replay([], {2: "echo waiting >phone-state", 170: "echo ready >phone-state"},
@@ -456,7 +469,7 @@ esac
         events = self.replay([(IPHONE, "IAP2")], {
             31: IAP2, 33: "echo ready >phone-state",
             38: "rm /tmp/rfcomm_IAP2; echo waiting >phone-state",
-        }, 170, timed=True)
+        }, 65, timed=True)
         self.assertIn("30 priority_backoff service=IAP2 failures=2 seconds=10", events)
         self.assertIn("31 priority_incoming service=IAP2", events)
         self.assertIn("31 priority_negotiating candidate=incoming service=IAP2", events)

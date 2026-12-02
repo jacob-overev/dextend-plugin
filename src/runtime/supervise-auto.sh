@@ -499,14 +499,14 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         read -r refused handle <outgoing-auth-failed && [ "$refused" = "$directed_peer" ] &&
         [ "$refused" != "$cp_peer" ] && [ "$refused" != "$aa_peer" ] &&
         [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ]; then
-        defer_phone "$refused" 300 6
+        defer_phone "$refused" 30 6
         live_handle=$(peer_acl_handle "$refused") || live_handle=
         if [ -n "$handle" ] && [ "$live_handle" = "$handle" ]; then
             timeout 3 hcitool dc "$refused" >/dev/null 2>&1 || debug 'priority_release_failed'
         fi
         [ "$peer" != "$refused" ] || clear_slot
         directed_peer=
-        debug 'priority_auth_refused cooldown=300'
+        debug 'priority_auth_refused cooldown=30'
     fi
     incoming_until=0
     [ -f incoming-pair-until ] && read -r incoming_until <incoming-pair-until || incoming_until=0
@@ -551,7 +551,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     else
         if [ "$was_ready" = 1 ]; then
             card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
-            defer_phone "$wireless_owner" 120 0
+            defer_phone "$wireless_owner" 15 0
             wireless_owner=
             clear_slot
             candidate=0 last_peer=
