@@ -13,7 +13,8 @@
     "Dolna belka ustawień ma przycisk Zapisz zmiany po lewej i strzałkę cofania po prawej, w układzie aktualizatora.",
     "W zakładce Debug lista sieci Wi-Fi USB ma jeden przycisk odświeżania. Dwie cienkie, zaokrąglone strzałki obracają się podczas skanowania.",
     "Wi-Fi USB ma mniejszą ikonę odświeżania. Możesz otworzyć hasło jednej sieci i zamknąć je przyciskiem Anuluj. Skan zamyka formularz i odświeża całą listę.",
-    "Plansza pokazuje kod Bluetooth po sekundzie trwania żądania potwierdzenia. Krótkie, odrzucane próby po rozłączeniu telefonu nie powodują migania kolejnych kodów."
+    "Plansza pokazuje kod Bluetooth po sekundzie trwania żądania potwierdzenia. Krótkie, odrzucane próby po rozłączeniu telefonu nie powodują migania kolejnych kodów.",
+    "Po zakończeniu bezprzewodowej sesji telefon ma dwie minuty na samodzielny powrót. Gdy uwierzytelnienie inicjowane przez adapter zostanie odrzucone, adapter zwalnia to połączenie i odkłada kolejną próbę o pięć minut. W tym czasie telefon może sam zainicjować połączenie."
   ],
   "en": [
     "Improved priority-based reconnection, phone platform detection and Bluetooth retries.",
@@ -29,6 +30,7 @@
     "The settings bar follows the updater layout, with Save changes on the left and an undo arrow on the right.",
     "The Debug tab has a single refresh button for USB Wi-Fi networks. Its two thin, rounded arrows spin during a scan.",
     "USB Wi-Fi has a smaller refresh icon. Open one network password field at a time and use Cancel to close it. Scanning closes the form and refreshes the entire list.",
-    "The screen shows a Bluetooth pairing code after the confirmation request has remained active for one second. Short failed attempts after a phone disconnects no longer flash successive codes."
+    "The screen shows a Bluetooth pairing code after the confirmation request has remained active for one second. Short failed attempts after a phone disconnects no longer flash successive codes.",
+    "After a wireless session ends, the phone has two minutes to reconnect on its own. If an adapter-initiated connection fails authentication, the adapter releases that link and waits five minutes before calling that phone again. The phone can still initiate a connection during this interval."
   ]
 }
