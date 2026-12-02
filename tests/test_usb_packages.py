@@ -1021,6 +1021,7 @@ exec /usr/bin/busybox {command} "$@"
             n: b"#!/bin/sh\nexit 0\n"
             for n in ("debug-api", "dropbearmulti", "wpa_supplicant", "service-key", "updater-http")
         }
+        files["diagnostics.sh"] = b"#!/bin/sh\nexit 0\n"
         files["service.sh"] = (
             b"#!/bin/sh\necho tick > /tmp/dextend-service/heartbeat\necho manager >> /tmp/service-starts\n"
         )
