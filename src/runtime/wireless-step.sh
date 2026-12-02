@@ -249,8 +249,7 @@ if ! pidof AppleCarPlay >/dev/null; then
     rm -f phone-state wireless-attempt iap2-wifi-request iap2-wifi-active iap2-wifi-retry iap2-wifi-failures
     attempt=0
     (
-        run_receiver carplay /usr/sbin/AppleCarPlay --width 640 --height 360 --fps "$fps" --wireless "$@" 2>&1 |
-            debug_receiver carplay
+        receiver_output carplay run_receiver carplay /usr/sbin/AppleCarPlay --width 640 --height 360 --fps "$fps" --wireless "$@"
     ) </dev/null &
     echo "$now" >wireless-receiver-at
     debug "STAGE WIRELESS_RECEIVER_STARTED fps=$fps"
@@ -274,8 +273,7 @@ if [ ! -f iap2-wifi-active ] && [ ! -f iap2-wifi-request ] && [ -e /tmp/rfcomm_I
     fi
     if [ "$attempt" = 0 ]; then echo "$now" >wireless-attempt; fi
     (
-        run_receiver iap2 /usr/sbin/ARMiPhoneIAP2 640 360 "$fps" 1 2>&1 |
-            debug_receiver iap2
+        receiver_output iap2 run_receiver iap2 /usr/sbin/ARMiPhoneIAP2 640 360 "$fps" 1
     ) </dev/null &
     debug "STAGE WIRELESS_IAP2_STARTED fps=$fps"
 fi

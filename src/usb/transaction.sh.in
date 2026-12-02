@@ -396,7 +396,7 @@ if exists "$service"; then
         [ "$(cat "$service/format")" = dextend-service-v1 ] || reject UNKNOWN_SERVICE_STATE
     for x in "$service"/* "$service"/.[!.]* "$service"/..?*; do
         exists "$x" || continue
-        case "${x##*/}" in format | network.conf | network.conf.* | hostkey | hostkey.new | hostkey.new.pub | authorized_keys | authorized_keys.new | borrowed.before | borrowed.after | borrowed.kind | borrowed.key)
+        case "${x##*/}" in format | debug-enabled | network.conf | network.conf.* | hostkey | hostkey.new | hostkey.new.pub | authorized_keys | authorized_keys.new | borrowed.before | borrowed.after | borrowed.kind | borrowed.key)
             regular "$x" && [ "$(wc -c <"$x")" -le 65536 ] || reject UNKNOWN_SERVICE_FILE
             ;;
         *) reject UNKNOWN_SERVICE_FILE ;;

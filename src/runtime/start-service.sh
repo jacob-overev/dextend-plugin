@@ -24,6 +24,11 @@ tar -xf "$work/service.tar" -C "$work/unpacked"
 (cd "$work/unpacked" && sha256sum -c SHA256SUMS >/dev/null)
 [ ! -L "$s" ] && [ -f "$s/format" ] && [ ! -L "$s/format" ] && [ "$(cat "$s/format")" = dextend-service-v1 ] || exit 1
 chmod 700 "$work/unpacked"/*.sh "$work/unpacked/debug-api" "$work/unpacked/dropbearmulti" "$work/unpacked/wpa_supplicant" "$work/unpacked/service-key" "$work/unpacked/updater-http"
+# Snapshot the saved mode before publishing either runtime. The presence of
+# this optional collector also gates early boot diagnostics.
+if [ ! -f "$s/debug-enabled" ] || [ -L "$s/debug-enabled" ]; then
+    rm "$work/unpacked/diagnostics.sh"
+fi
 mv "$work/unpacked" "$r"
 sh "$r/diagnostics.sh" event service unpacked || true
 sh "$r/service.sh" watch >/dev/null 2>&1 </dev/null &

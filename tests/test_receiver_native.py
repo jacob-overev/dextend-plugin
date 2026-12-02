@@ -276,7 +276,7 @@ class WirelessLifecycleTests(unittest.TestCase):
             script = script.replace("/sys/class/tty/", str(root / "tty") + "/")
             (root / "step.sh").write_text(script)
             (root / "debug-log.sh").write_text(
-                "debug() { :; }; debug_receiver() { cat >/dev/null; }\n"
+                (runtime / "debug-log.sh").read_text()
             )
             (root / "iap2-wifi-test-step.sh").write_text("exit 0\n")
             (root / "old-iap2").touch()

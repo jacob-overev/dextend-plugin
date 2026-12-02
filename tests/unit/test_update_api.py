@@ -30,6 +30,20 @@ class UpdateStateTests(HostCase):
         self.assertFalse((self.work / "api-lock").exists())
         return json.loads(body)
 
+    def test_debug_preference_is_independent_of_the_current_boot(self):
+        store = self.root / "etc/yamaha-sdl/service"
+        store.mkdir(parents=True)
+        (store / "format").write_text("dextend-service-v1")
+        self.state.write_text("idle")
+        self.request("/v1/debug-on", 200)
+        self.assertTrue((store / "debug-enabled").is_file())
+        self.assertFalse((self.root / "tmp/dextend-service/diagnostics.sh").exists())
+        self.request("/v1/debug-off", 200)
+        self.assertFalse((store / "debug-enabled").exists())
+        self.request("/v1/settings-reboot", 409)
+        self.state.write_text("receiving")
+        self.request("/v1/debug-on", 409)
+
     def test_cancel_discards_only_an_uncommitted_transfer(self):
         manifest = self.work / "manifest"
         for state in self.states:

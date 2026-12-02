@@ -32,7 +32,7 @@
 #define MAX_FRAME (1024U * 1024U)
 static volatile sig_atomic_t stopped;
 static FILE *log_file;
-static int usb_logging;
+static int usb_logging, diagnostics_off;
 static unsigned ipc_diagnostic_count;
 static const char *log_path;
 static FILE *trace_file;
@@ -89,7 +89,7 @@ static void marker(const char *name, const char *value)
 static void projection_event(const char *stage)
 {
     char path[4096];
-    if (!runtime_dir || snprintf(path, sizeof(path), "%s/projection-events", runtime_dir) >=
+    if (diagnostics_off || !runtime_dir || snprintf(path, sizeof(path), "%s/projection-events", runtime_dir) >=
                             (int)sizeof(path))
         return;
     int fd = open(path, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_CREAT, 0600);
@@ -154,6 +154,7 @@ static void put32(unsigned char *p, uint32_t x)
 }
 static void event(const char *level, const char *fmt, ...)
 {
+    if (diagnostics_off) return;
     if (usb_logging) {
         /* Only the recorder creates the parent directory. Each write uses
          * the current session, including after an unplug and reinsert. */
@@ -1216,7 +1217,7 @@ static int wireless_video_watchdog;
 static int ipc_diagnostics;
 static int ipc_logging_enabled(void)
 {
-    return usb_logging ? marked("usb-debug") : ipc_diagnostics && ipc_diagnostic_count < 512;
+    return !diagnostics_off && (usb_logging ? marked("usb-debug") : ipc_diagnostics && ipc_diagnostic_count < 512);
 }
 static int bt_handover_test;
 static int iap2_wifi_router_test;
@@ -2860,6 +2861,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s DEVICE IDR.h264|--live LOGFILE SECONDS [TRACEFILE]\n", argv[0]);
         return 2;
     }
+    const char *debug = getenv("DEXTEND_DEBUG");
+    diagnostics_off = debug && !strcmp(debug, "0");
     log_path = strcmp(argv[3], "-") == 0 ? NULL : argv[3];
     const char *usb = getenv("YAMAHA_USB_DEBUG_LOGGING");
     usb_logging = log_path && usb && !strcmp(usb, "1");
@@ -3031,7 +3034,7 @@ int main(int argc, char **argv)
                 break;
         }
         if (live) {
-            video_stats();
+            if (!diagnostics_off) video_stats();
             subscribe_buttons();
         }
         if (live && live_pending()) {

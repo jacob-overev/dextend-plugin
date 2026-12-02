@@ -37,6 +37,13 @@ token=$(cat "$w/token")
 [ "${#token}" = 64 ] || reply '503 Service Unavailable' '{"error":"not_ready"}'
 case "$token" in *[!0-9a-f]*) reply '503 Service Unavailable' '{"error":"not_ready"}' ;; esac
 state=$(cat "$w/state")
+debug_store=/etc/yamaha-sdl/service
+debug_saved=false
+debug_active=false
+[ ! -f "$debug_store/debug-enabled" ] || [ -L "$debug_store/debug-enabled" ] || debug_saved=true
+[ ! -f /tmp/dextend-service/diagnostics.sh ] || debug_active=true
+settings_restart=false
+if [ "$debug_saved" != "$debug_active" ] || [ -f /tmp/dextend-aa-restart-required ]; then settings_restart=true; fi
 info() {
     version=unknown
     sequence=0
@@ -58,8 +65,6 @@ info() {
     fi
     case "$version" in '' | *[!A-Za-z0-9._-]*) version=unknown ;; esac
     case "$sequence" in '' | *[!0-9]*) sequence=0 ;; esac
-    settings_restart=false
-    [ ! -f /tmp/dextend-aa-restart-required ] || settings_restart=true
     boot=$(cat /proc/sys/kernel/random/boot_id)
     received=0
     [ ! -f "$w/image.img" ] || received=$(wc -c <"$w/image.img" | tr -d ' ')
@@ -71,7 +76,7 @@ info() {
     case "$install_detail" in *[!A-Z0-9_]*) install_detail=UNKNOWN ;; esac
     compatible=false
     if [ "$(cat /etc/box_product_type 2>/dev/null)" = A15W ]; then compatible=true; fi
-    reply '200 OK' "{\"product\":\"Dextend\",\"protocol\":1,\"diagnostics\":1,\"stage\":\"$stage\",\"install_detail\":\"$install_detail\",\"version\":\"$version\",\"sequence\":\"$sequence\",\"settingsRestart\":$settings_restart,\"selection\":\"$selection\",\"confirmed\":$confirmed,\"compatible\":$compatible,\"boot\":\"$boot\",\"state\":\"$state\",\"detail\":\"$detail\",\"received\":$received,\"token\":\"$token\"}"
+    reply '200 OK' "{\"product\":\"Dextend\",\"protocol\":1,\"diagnostics\":1,\"stage\":\"$stage\",\"install_detail\":\"$install_detail\",\"version\":\"$version\",\"sequence\":\"$sequence\",\"settingsRestart\":$settings_restart,\"debugSaved\":$debug_saved,\"debugActive\":$debug_active,\"selection\":\"$selection\",\"confirmed\":$confirmed,\"compatible\":$compatible,\"boot\":\"$boot\",\"state\":\"$state\",\"detail\":\"$detail\",\"received\":$received,\"token\":\"$token\"}"
 }
 if [ "$REQUEST_METHOD" = GET ]; then
     case "$uri" in
@@ -136,8 +141,18 @@ case "$uri" in
         setsid sh "$w/updater-worker.sh" </dev/null >"$w/worker.log" 2>&1 &
         reply '202 Accepted' '{"state":"checking"}'
         ;;
+    /v1/debug-on | /v1/debug-off)
+        [ "$CONTENT_LENGTH" = 0 ] && [ "$state" = idle ] || reply '409 Conflict' '{"error":"state"}'
+        [ ! -L /etc/yamaha-sdl ] && [ ! -L "$debug_store" ] && [ ! -L "$debug_store/format" ] && [ -f "$debug_store/format" ] && [ "$(cat "$debug_store/format")" = dextend-service-v1 ] &&
+            [ ! -L "$debug_store/debug-enabled" ] || reply '409 Conflict' '{"error":"store"}'
+        case "$uri" in
+            /v1/debug-on) : >"$debug_store/debug-enabled" ;;
+            /v1/debug-off) rm -f "$debug_store/debug-enabled" ;;
+        esac
+        reply '200 OK' '{"saved":true}'
+        ;;
     /v1/settings-reboot)
-        [ "$CONTENT_LENGTH" = 0 ] && [ "$state" = idle ] && [ -f /tmp/dextend-aa-restart-required ] || reply '409 Conflict' '{"error":"state"}'
+        [ "$CONTENT_LENGTH" = 0 ] && [ "$state" = idle ] && [ "$settings_restart" = true ] || reply '409 Conflict' '{"error":"state"}'
         mkdir /tmp/dextend-usb-lock 2>/dev/null || reply '409 Conflict' '{"error":"busy"}'
         setsid sh -c 'sleep 2; sync; reboot; rmdir /tmp/dextend-usb-lock' </dev/null >/dev/null 2>&1 &
         reply '202 Accepted' '{"state":"restarting"}'

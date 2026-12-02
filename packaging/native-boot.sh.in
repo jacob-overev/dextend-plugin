@@ -146,7 +146,9 @@ if [ -z "$root" ]; then
     # The independent service owns the USB recorder and survives native failure.
     # A dangling link is intentional until the user inserts an opted-in drive.
     ln -s /tmp/dextend-service/usb-debug "$runtime/usb-debug"
-    export YAMAHA_RUNTIME="$runtime"
+    DEXTEND_DEBUG=0
+    [ ! -f /tmp/dextend-service/diagnostics.sh ] || DEXTEND_DEBUG=1
+    export DEXTEND_DEBUG YAMAHA_RUNTIME="$runtime"
     . "$runtime/debug-log.sh"
     logging=1
 fi

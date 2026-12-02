@@ -500,7 +500,8 @@ int main(int argc, char **argv)
     umask(077);
     atexit(cleanup);
     alarm(15);
-    int has_device = present();
+    int enabled = !access(ROOT "/diagnostics.sh", F_OK);
+    int has_device = enabled && present();
     if (argc == 2) {
         if (!strcmp(argv[1], "--oem-ready"))
             return oem_ready() ? 0 : 1;
@@ -580,6 +581,7 @@ int main(int argc, char **argv)
     }
     if (!trusted())
         return error(403, "Otwórz panel przez adres IP dongla w tej samej sieci.");
+    if (!enabled) return error(403, "Diagnostyka jest wyłączona.");
     const char *method = env("REQUEST_METHOD");
     if (!strcmp(method, "GET")) {
         if (!strcmp(env("QUERY_STRING"), "diagnostics=1")) {

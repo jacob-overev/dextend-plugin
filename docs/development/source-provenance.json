@@ -9,7 +9,7 @@
       "path": "src/native/probe.c",
       "origin": "dongle-sdl/probe.c",
       "import_sha256": "891714b02cacc3d6c2e6188990e5f9b86eb799392c742f2c0a275b6ee1a4218e",
-      "current_sha256": "d737c00466f41823e5a4d7e6faca1dda3ea3775a8b11d50a29b75719046cb515"
+      "current_sha256": "b2c0ad75524fd85f6644b51b6b36aa343c3f9ab75743009e2b35edd04aaefbf9"
     },
     {
       "path": "src/native/iphone-usb-role.c",
@@ -87,7 +87,7 @@
       "path": "tests/test_receiver_native.py",
       "origin": "dongle-sdl/commercial/test_receiver_native.py",
       "import_sha256": "9d904feaf0872930caa64f7af6de3833cb46832630aad26f95f8fcb8bda44a01",
-      "current_sha256": "de8377a41d2045dc759d9f30fec3e8688d16e5c3c1b1fb7c62bb08c98b2d2694"
+      "current_sha256": "47fffb4d298a2a1e84c857b362a712a5cbbbb19a3a354bc66611bd26f8086f1f"
     },
     {
       "path": "tools/build-musl.sh",
@@ -129,7 +129,7 @@
       "path": "src/runtime/iap2-wifi-test-step.sh",
       "origin": "verified-native-rc2-runtime:iap2-wifi-test-step.sh",
       "import_sha256": "915c015b655bbc4a89352f88dba8615810c49872b0103ef52deb9fb204df562c",
-      "current_sha256": "455d9d5594edfd071d877496624a4293efd6986a22b1d1167c26844e236fd110"
+      "current_sha256": "847ec119f9be1fdc0a2712e9066d95a8d9c7e7365dd0bef90f9f0666f303250f"
     },
     {
       "path": "src/runtime/prepare-aoa-independent.sh",
@@ -153,7 +153,7 @@
       "path": "src/runtime/start-live-carplay.sh",
       "origin": "verified-native-rc2-runtime:start-live-carplay.sh",
       "import_sha256": "05445fe3b3773382060324e8094a39e4e6a1fed1774d6a9553353e5d6c4e35b8",
-      "current_sha256": "4480c4ee740a24d78455caa05d7dd5a6eefff1e80b26846ebc957d2d52c927db"
+      "current_sha256": "c47a4abf7f4b28622e49c9c5bfba1dabf7e73d4010717a3a145bebd5fea20fef"
     },
     {
       "path": "src/runtime/supervise-ccu.sh",
@@ -195,13 +195,13 @@
       "path": "src/runtime/wireless-step.sh",
       "origin": "verified-native-rc2-runtime:wireless-step.sh",
       "import_sha256": "40043291f56e6471f046576e0ae539c44efbdd01f8d8f3c7b01a29da7f7eadc3",
-      "current_sha256": "59398c7ebe7a87c62eb4f34aeb3c9c75fdf3bcbc929b74f709ff12e625c1045a"
+      "current_sha256": "dd39477eb6fd38f9f8405ba54fed53a9a12924c27f5fa42db0c3f725a8d56a5e"
     },
     {
       "path": "packaging/native-boot.sh.in",
       "origin": "native-clean-rc2 generated native-boot.sh (digest placeholders only)",
       "import_sha256": "82c8306faec4f28bc4cb3707842b55899d3bba27aecb6180d594c205395ec749",
-      "current_sha256": "c2b4ef603f539296528a2f4d880fa19b3aadc147eb8cc9346c3bfe1ac3b91b48"
+      "current_sha256": "ef11ab1b64ec6136bb025b0e24fcf3b4699e617a836cf59f525e209a8d4e756e"
     },
     {
       "path": "packaging/custom_init.sh.in",

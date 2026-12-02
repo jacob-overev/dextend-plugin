@@ -28,6 +28,7 @@ class ServiceTests(unittest.TestCase):
         self.store = self.base / "store"
         for p in (self.sys, self.run, self.store):
             p.mkdir()
+        (self.run / "diagnostics.sh").touch()
         self.api = self.base / "api"
         subprocess.run(
             [
@@ -121,6 +122,15 @@ class ServiceTests(unittest.TestCase):
         )
         self.assertIn("403", r.stdout)
         self.assertNotIn("fixture", r.stdout)
+
+    def test_disabled_debug_rejects_report_and_radio(self):
+        (self.run / "diagnostics.sh").unlink()
+        self.device()
+        self.assertNotEqual(self.call("--device").returncode, 0)
+        response = self.call(REQUEST_METHOD="GET", QUERY_STRING="diagnostics=1",
+                             HTTP_HOST="127.0.0.1", SERVER_ADDR="127.0.0.1",
+                             HTTP_X_DEXTEND_REQUEST="1")
+        self.assertIn("403", response.stdout)
 
     def test_no_card(self):
         self.assertEqual(self.call("--device").returncode, 1)
@@ -829,6 +839,10 @@ echo ssh >> "{self.b}/events"
 exec sleep 60
 ''',
         )
+        if self._testMethodName == "test_disabled_mode_only_serves_panel":
+            (self.r / "diagnostics.sh").unlink()
+            (self.b / "card").touch()
+            (self.b / "oem-ready").touch()
         self.process = subprocess.Popen(
             ["sh", str(self.r / "service.sh"), "watch"],
             stdout=subprocess.DEVNULL,
@@ -863,6 +877,14 @@ exec sleep 60
         self.assertFalse((self.b / "volatile-keys").exists())
         for name in ("watcher", "manager", "recorder", "ssh", "wpa", "dhcp"):
             self.assertFalse((self.r / (name + ".pid")).exists(), name + " left after stop")
+
+    def test_disabled_mode_only_serves_panel(self):
+        self.wait_for(lambda: (self.r / "panel-ready").exists())
+        self.assertTrue((self.boa / "www/dextend/index.html").is_file())
+        for name in ("recorder.pid", "wpa.pid", "dhcp.pid", "ssh.pid", "recovery.pid"):
+            self.assertFalse((self.r / name).exists())
+        self.assertFalse((self.store / "hostkey").exists())
+        self.assertFalse((self.sys / "module/ath9k_htc").exists())
 
     def test_panel_survives_key_failure_and_waits_for_oem_radio(self):
         (self.b / "key-fails").touch()
