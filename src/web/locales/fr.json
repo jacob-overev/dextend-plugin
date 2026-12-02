@@ -38,7 +38,7 @@
   "Usuń": "Supprimer",
   "Usuń sparowanie": "Oubliez l'appariement",
   "Usuń sparowanie: {name}": "Oubliez l'appariement : {name}",
-  "Usunąć sparowanie z {name}? Aktywna sesja bezprzewodowa tego telefonu zostanie zakończona.": "Oublier {name} ? Toute session sans fil active avec ce téléphone sera interrompue.",
+  "Usunąć sparowanie z {name}? Dextend przestanie automatycznie łączyć się z tym telefonem. Aktywna sesja będzie trwała, dopóki nie rozłączysz jej na smartfonie.": "Supprimer le jumelage avec {name} ? Dextend ne se reconnectera plus automatiquement à ce téléphone. La session en cours reste active jusqu’à ce que vous y mettiez fin sur le téléphone.",
   "Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.": "L'appariement est supprimé. Oubliez Dextend dans les paramètres Bluetooth de l'ancien téléphone. Sur l'iPhone, supprimez-le également sous Paramètres → Général → CarPlay.",
   "Bluetooth jest zajęty. Spróbuj ponownie.": "Bluetooth est occupé. Veuillez réessayer.",
   "Nie udało się potwierdzić usunięcia telefonu. Odśwież listę.": "Impossible de confirmer que le téléphone a été supprimé.",

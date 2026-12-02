@@ -38,7 +38,7 @@
   "Usuń": "Usuń",
   "Usuń sparowanie": "Usuń sparowanie",
   "Usuń sparowanie: {name}": "Usuń sparowanie: {name}",
-  "Usunąć sparowanie z {name}? Aktywna sesja bezprzewodowa tego telefonu zostanie zakończona.": "Usunąć sparowanie z {name}? Aktywna sesja bezprzewodowa tego telefonu zostanie zakończona.",
+  "Usunąć sparowanie z {name}? Dextend przestanie automatycznie łączyć się z tym telefonem. Aktywna sesja będzie trwała, dopóki nie rozłączysz jej na smartfonie.": "Usunąć sparowanie z {name}? Dextend przestanie automatycznie łączyć się z tym telefonem. Aktywna sesja będzie trwała, dopóki nie rozłączysz jej na smartfonie.",
   "Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.": "Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego smartfonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.",
   "Bluetooth jest zajęty. Spróbuj ponownie.": "Bluetooth jest zajęty. Spróbuj ponownie.",
   "Nie udało się potwierdzić usunięcia telefonu. Odśwież listę.": "Nie udało się potwierdzić usunięcia smartfonu. Odśwież listę.",

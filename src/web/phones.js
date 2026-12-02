@@ -157,7 +157,7 @@
         forgetFocus = forget;
         i18n.set(
           document.querySelector('#phone-forget-description'),
-          'Usunąć sparowanie z {name}? Aktywna sesja bezprzewodowa tego telefonu zostanie zakończona.',
+          'Usunąć sparowanie z {name}? Dextend przestanie automatycznie łączyć się z tym telefonem. Aktywna sesja będzie trwała, dopóki nie rozłączysz jej na smartfonie.',
           { name: device.name },
         );
         dialog.showModal();
