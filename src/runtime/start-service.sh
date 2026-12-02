@@ -30,7 +30,7 @@ if [ ! -f "$s/debug-enabled" ] || [ -L "$s/debug-enabled" ]; then
     rm "$work/unpacked/diagnostics.sh"
 fi
 mv "$work/unpacked" "$r"
-sh "$r/diagnostics.sh" event service unpacked || true
+[ ! -f "$r/diagnostics.sh" ] || sh "$r/diagnostics.sh" event service unpacked || true
 sh "$r/service.sh" watch >/dev/null 2>&1 </dev/null &
 sh "$r/start-updater.sh" >/dev/null 2>&1 || true
 # Readiness means a live supervisor, not a promise of a Wi-Fi lease without setup.
