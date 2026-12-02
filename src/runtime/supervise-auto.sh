@@ -9,6 +9,7 @@ cd /tmp/yamaha-sdl
 child= mode= selected= retry=0 next_listen=0 bt_pid= pid=
 candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_slot=0
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
+wireless_owner=
 handover_due=0 last_woken=
 acl_before=skip android_grace=0 pairing_until=0
 # Only the owner of the phone queue publishes its decisions. All files live in RAM.
@@ -283,6 +284,12 @@ retry_delay() {
         1) echo 5 ;; 2) echo 10 ;; 3) echo 15 ;; 4|5) echo 20 ;; *) echo 30 ;;
     esac
 }
+# Cooldowns apply only to scheduled calls. Incoming RFCOMM bypasses the queue.
+defer_phone() {
+    [ -n "$1" ] || return 0
+    printf '6 %s AUTO\n' "$((now + $2))" >priority-retry.new
+    mv -f priority-retry.new "priority-retry-$1"
+}
 delay_retry() {
     failures=0
     if [ -f "priority-retry-$peer" ]; then read -r failures unused <"priority-retry-$peer" || failures=0; fi
@@ -471,6 +478,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             select_mode carplay ''
             clear_slot
             card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
+            wireless_owner=
             was_ready=0 ready= candidate=0 last_peer= incoming_cp= incoming_aa=
             next_slot=$now
             debug 'priority_restart reason=active_phone_forgotten'
@@ -514,6 +522,9 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     fi
     if [ "$ready" = ready ] && [ "$exited" = 0 ]; then
         if [ "$was_ready" = 0 ] && [ -n "$peer" ]; then rm -f "priority-retry-$peer"; fi
+        if [ -n "$usb" ]; then wireless_owner=
+        elif [ -n "${owner:-}" ]; then wireless_owner=$owner
+        elif [ -n "$peer" ]; then wireless_owner=$peer; fi
         was_ready=1
         incoming_cp= incoming_aa=
     elif [ -z "$ready" ] && [ "$was_ready" = 1 ] && [ "$exited" = 0 ]; then
@@ -521,6 +532,8 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     else
         if [ "$was_ready" = 1 ]; then
             card_error=0 card_silent=0 card_name= card_index=0 card_profile=NONE
+            defer_phone "$wireless_owner" 120
+            wireless_owner=
             clear_slot
             candidate=0 last_peer=
             next_slot=$now

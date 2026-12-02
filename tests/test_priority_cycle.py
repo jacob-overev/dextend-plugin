@@ -367,6 +367,17 @@ esac
                                      for e in events), events)
                 self.assertTrue(any(int(e.split()[0]) >= 66 and " eir " in e for e in events))
 
+    def test_disconnected_phone_can_call_back_during_cooldown(self):
+        for phone, profile, link in [(ANDROID, "AAP", AAP), (IPHONE, "IAP2", IAP2)]:
+            with self.subTest(profile=profile):
+                events = self.replay([(phone, profile)], {
+                    9: link, 15: "echo ready >phone-state",
+                    25: "rm -f /tmp/rfcomm_*; echo waiting >phone-state",
+                    50: link,
+                }, 55, timed=True)
+                self.assertFalse(any(int(e.split()[0]) >= 25 and " priority_attempt " in e for e in events))
+                self.assertIn(f"50 priority_incoming service={profile}", events)
+
     def test_idle_eir_check_needs_no_panel_and_stops_during_projection(self):
         events = self.replay([], {2: "echo waiting >phone-state", 170: "echo ready >phone-state"},
                              285, timed=True)
@@ -489,7 +500,7 @@ esac
             34: "echo ready >phone-state", 60: "echo waiting >phone-state",
         }, 66)
         turns = [line.split()[-1] for line in events if line.startswith("priority_attempt ")]
-        self.assertEqual(turns, ["service=IAP2", "service=AAP", "service=IAP2", "service=IAP2"])
+        self.assertEqual(turns, ["service=IAP2", "service=AAP", "service=IAP2", "service=AAP"])
         self.assertIn("auto_receiver_exit platform=aa-wireless exit=141", events)
         self.assertIn("priority_restart reason=session_ended", events)
 
@@ -591,7 +602,7 @@ esac
                                          "bluetooth_listen", "AUTO_SELECT", "auto_receiver_start"])
                                      for e in events))
                 self.assertTrue(any("priority_restart reason=session_ended" in e for e in events))
-                self.assertTrue(any(int(e.split()[0]) >= 80 and "priority_attempt candidate=1" in e
+                self.assertTrue(any(int(e.split()[0]) >= 80 and "priority_attempt candidate=2" in e
                                     for e in events))
 
     def test_dpi_only_change_renegotiates_active_android_once_and_keeps_carplay(self):
