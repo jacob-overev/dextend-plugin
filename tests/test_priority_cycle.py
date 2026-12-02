@@ -590,13 +590,22 @@ esac
                     self.assertIn("16 priority_incoming service=AAP", events)
                     self.assertTrue(any("AUTO_SELECT platform=aa-wireless" in e for e in events))
 
+    def test_iphone_profile_can_open_in_the_second_half_of_the_grace_period(self):
+        events = self.replay([(IPHONE, "IAP2")], {
+            13: f"echo '> ACL {IPHONE} handle 2' >/tmp/acl",
+            23: IAP2, 26: "echo ready >phone-state",
+        }, 32, timed=True)
+        self.assertIn("15 priority_waiting_for_profile candidate=1 seconds=10", events)
+        self.assertIn("23 priority_negotiating candidate=1 service=IAP2", events)
+        self.assertFalse(any("priority_finished" in e for e in events))
+
     def test_android_profile_after_ten_seconds_keeps_its_original_turn(self):
         phones = [(ANDROID, "AAP"), (IPHONE, "IAP2")]
         events = self.replay(phones, {
             14: f"echo '> ACL {ANDROID} handle 0' >/tmp/acl",
             15: IAP2, 16: AAP, 54: "echo ready >phone-state",
         }, 90, preference="android-auto", timed=True)
-        self.assertIn("15 priority_waiting_for_android_profile candidate=1 seconds=5", events)
+        self.assertIn("15 priority_waiting_for_profile candidate=1 seconds=10", events)
         self.assertTrue(any("priority_negotiating candidate=1 service=AAP" in e for e in events))
         self.assertEqual(sum("priority_attempt" in e for e in events), 1)
         self.assertFalse(any("priority_finished" in e or "priority_incoming" in e for e in events))
@@ -608,10 +617,10 @@ esac
             with self.subTest(incoming=incoming):
                 events = self.replay(phones, {**steps, **({17: IAP2} if incoming else {})},
                                      28, preference="android-auto", timed=True)
-                self.assertEqual(sum("priority_waiting_for_android_profile" in e for e in events), 1)
-                self.assertIn("20 priority_finished candidate=1 service=AAP reason=timeout", events)
-                expected = ("21 priority_incoming service=IAP2" if incoming else
-                            "20 priority_attempt candidate=2 total=2 service=IAP2")
+                self.assertEqual(sum("priority_waiting_for_profile" in e for e in events), 1)
+                self.assertIn("25 priority_finished candidate=1 service=AAP reason=timeout", events)
+                expected = ("26 priority_incoming service=IAP2" if incoming else
+                            "25 priority_attempt candidate=2 total=2 service=IAP2")
                 self.assertIn(expected, events)
 
     def test_android_gets_grace_on_a_retry_after_an_unanswered_first_attempt(self):
@@ -621,7 +630,7 @@ esac
         }, 48, preference="android-auto", timed=True)
         self.assertIn("15 priority_finished candidate=1 service=AAP reason=timeout", events)
         self.assertIn("20 priority_attempt candidate=1 total=1 service=AAP", events)
-        self.assertIn("30 priority_waiting_for_android_profile candidate=1 seconds=5", events)
+        self.assertIn("30 priority_waiting_for_profile candidate=1 seconds=10", events)
         self.assertTrue(any("priority_negotiating candidate=1 service=AAP" in e for e in events))
         self.assertEqual(sum("priority_finished" in e for e in events), 1)
 
@@ -631,7 +640,7 @@ esac
             with self.subTest(address=address):
                 events = self.replay(phones, {tick: f"echo '> ACL {address} handle 1' >/tmp/acl"},
                                      19, preference="android-auto", timed=True)
-                self.assertFalse(any("priority_waiting_for_android_profile" in e for e in events))
+                self.assertFalse(any("priority_waiting_for_profile" in e for e in events))
                 self.assertIn("15 priority_attempt candidate=2 total=2 service=IAP2", events)
 
     def test_active_session_survives_another_phone_and_resumes_queue_on_disconnect(self):

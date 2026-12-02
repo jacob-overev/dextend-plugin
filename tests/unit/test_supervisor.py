@@ -101,26 +101,26 @@ class SupervisorTests(HostCase):
                     self.assertRegex(lines[1], "^" + peer + r" [0-9]+-1$")
                     self.assertFalse(retry.exists())
 
-    def test_android_grace_requires_new_matching_acl_and_can_be_used_once(self):
+    def test_profile_grace_requires_new_matching_acl_and_can_be_used_once(self):
         cases = [
             ("AAP", "old", "new", 0, 0, 100, True),
             ("AUTO", "", "new", 0, 0, 104, True),
-            ("IAP2", "", "new", 0, 0, 100, False),
+            ("IAP2", "", "new", 0, 0, 100, True),
             ("AAP", "same", "same", 0, 0, 100, False),
             ("AAP", "", "", 0, 0, 100, False),
             ("AAP", "skip", "new", 0, 0, 100, False),
             ("AAP", "", "new", 1, 0, 100, False),
             ("AAP", "", "new", 0, 1, 100, False),
-            ("AAP", "", "new", 0, 0, 105, False),
+            ("AAP", "", "new", 0, 0, 110, False),
         ]
         for svc, old, new, negotiating, used, now, expected in cases:
             with self.subTest(svc=svc, old=old, new=new, negotiating=negotiating, used=used, now=now):
                 lines = self.invoke('service=$1 acl_before=$2 observed=$3 negotiating=$4 '
-                                    'android_grace=$5 now=$6 deadline=100 slot_label=1\n'
+                                    'profile_grace=$5 now=$6 deadline=100 slot_label=1\n'
                                     'peer_acl_handle() { echo "$observed"; }\n'
                                     'for tick in 1 2; do\n'
-                                    '  if extend_android_slot; then echo extended; else echo kept; fi\n'
+                                    '  if extend_profile_slot; then echo extended; else echo kept; fi\n'
                                     'done\necho "$deadline"', svc, old, new, str(negotiating),
                                     str(used), str(now))
-                self.assertEqual(lines, ["extended", "kept", "105"] if expected else
+                self.assertEqual(lines, ["extended", "kept", "110"] if expected else
                                  ["kept", "kept", "100"])

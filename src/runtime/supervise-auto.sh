@@ -11,7 +11,7 @@ candidate=0 last_peer= peer= service= deadline=0 negotiating=0 was_ready=0 next_
 last_cp= last_aa= incoming_cp= incoming_aa= grant= generation=0
 wireless_owner= directed_peer= directed_until=0
 handover_due=0 last_woken=
-acl_before=skip android_grace=0 pairing_until=0
+acl_before=skip profile_grace=0 pairing_until=0
 # Only the owner of the phone queue publishes its decisions. All files live in RAM.
 card_name= card_profile=AUTO card_count=-1 card_index=0 card_registry=0
 card_error=0 card_earliest=0 card_radio_error=0 card_radio_due=0 card_silent=0
@@ -32,7 +32,7 @@ publish_card() {
         state=dial due=$deadline
         [ "$slot_label" != incoming ] || state=incoming
         if [ "$negotiating" = 1 ]; then state=negotiate; fi
-        if [ "$android_grace" = 1 ]; then state=channel; fi
+        if [ "$profile_grace" = 1 ]; then state=channel; fi
         if [ "$handover_due" -gt 0 ]; then
             state=wifi
             [ "$handover_due" -ge "$due" ] || due=$handover_due
@@ -160,7 +160,7 @@ allow_carplay() {
     mv -f priority-carplay.new priority-carplay
 }
 clear_slot() {
-    peer= service= negotiating=0 deadline=0 grant= android_grace=0
+    peer= service= negotiating=0 deadline=0 grant= profile_grace=0
     allow_carplay pending
 }
 start_slot() {
@@ -227,9 +227,7 @@ start_slot() {
             AAP|IAP2) profile=$next_profile; debug "priority_probe candidate=$candidate profile=$profile" ;;
         esac ;;
     esac
-    if [ "$profile" = AAP ]; then
-        acl_before=$(peer_acl_handle) || acl_before=skip
-    fi
+    acl_before=$(peer_acl_handle) || acl_before=skip
     rm -f outgoing-auth-failed
     directed_peer=$peer directed_until=$deadline
     if timeout 8 ./bluetooth-autoconnect --connect "$peer" "$profile" >/dev/null 2>&1; then
@@ -244,7 +242,7 @@ start_slot() {
 }
 begin_slot() {
     peer=$1 service=$2 slot_label=$3 negotiating=0 handover_due=0
-    acl_before=skip android_grace=0
+    acl_before=skip profile_grace=0
     generation=$((generation + 1))
     grant="$peer $$-$generation"
     if [ "$service" = IAP2 ]; then allow_carplay "$grant"; else allow_carplay pending; fi
@@ -263,16 +261,16 @@ peer_acl_handle() {
         print ($4=="handle" && $5 ~ /^[0-9]+$/) ? $5 : "present"; exit
     }'
 }
-extend_android_slot() {
-    case "$service" in AAP|AUTO) ;; *) return 1 ;; esac
-    [ "$negotiating" = 0 ] && [ "$android_grace" = 0 ] &&
-        [ "$acl_before" != skip ] && [ "$now" -lt "$((deadline + 5))" ] || return 1
+extend_profile_slot() {
+    case "$service" in AAP|IAP2|AUTO) ;; *) return 1 ;; esac
+    [ "$negotiating" = 0 ] && [ "$profile_grace" = 0 ] &&
+        [ "$acl_before" != skip ] && [ "$now" -lt "$((deadline + 10))" ] || return 1
     acl_now=$(peer_acl_handle) || return 1
     [ -n "$acl_now" ] && [ "$acl_now" != "$acl_before" ] || return 1
-    # A fresh Bluetooth link to this phone can precede its AAP channel.
-    android_grace=1
-    deadline=$((deadline + 5))
-    debug "priority_waiting_for_android_profile candidate=$slot_label seconds=5"
+    # A fresh Bluetooth link to this phone can precede its CarPlay or Android Auto channel.
+    profile_grace=1
+    deadline=$((deadline + 10))
+    debug "priority_waiting_for_profile candidate=$slot_label seconds=10"
 }
 slot_link_present() {
     case "$service" in
@@ -339,7 +337,7 @@ finish_slot() {
             timeout 3 hcitool dc "$peer" >/dev/null 2>&1 || true
         fi
     fi
-    if [ "$card_error" = 201 ] && [ "$android_grace" = 0 ] &&
+    if [ "$card_error" = 201 ] && [ "$profile_grace" = 0 ] &&
         [ -z "${cp_peer:-}${aa_peer:-}" ] && [ "$slot_label" != incoming ] &&
         [ "$acl_now" = "" ]; then
         case "${card_missed:- }" in *" $peer "*) ;; *) card_missed="${card_missed:- }$peer " ;; esac
@@ -534,7 +532,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
     pairing_busy=0
     if [ "$finding" = 1 ] && [ "$incoming_until" -gt "$now" ] && [ "$was_ready" = 0 ] &&
         [ -z "$usb$cp_peer$aa_peer" ] && [ "$negotiating" = 0 ] &&
-        [ "$android_grace" = 0 ] && ! slot_link_present; then
+        [ "$profile_grace" = 0 ] && ! slot_link_present; then
         pairing_busy=1
         if [ -n "$peer" ]; then clear_slot; fi
         allow_carplay any
@@ -592,10 +590,10 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             fi
         fi
         if [ "$now" -ge "$deadline" ] && [ -z "$usb" ] && [ "$exited" = 0 ] && ! slot_link_present; then
-            extend_android_slot || :
+            extend_profile_slot || :
         fi
         if [ -z "$usb" ] && [ "$mode" = carplay ] && [ "$negotiating" = 0 ] &&
-            [ "$android_grace" = 0 ] && [ -n "$incoming_cp$incoming_aa" ] &&
+            [ "$profile_grace" = 0 ] && [ -n "$incoming_cp$incoming_aa" ] &&
             ! slot_link_present; then
             directed_peer=
             choice=carplay
