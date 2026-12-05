@@ -19,7 +19,7 @@ Dextend is a single plugin designed for different motorcycles and adapters. Chec
 [Current version](VERSION)
 
 - Apple CarPlay and Android Auto integration with the motorcycle display.
-- Verified support for the 2023-2024 Yamaha TRACER 9 GT+.
+- Verified support for the Yamaha models listed in the [compatibility table](#wybierz-motocykl).
 - Plugin installation and operation on the Carlinkit CPC200-CCPA / A15W adapter.
 
 <a id="wybierz-motocykl"></a>
@@ -29,11 +29,11 @@ Dextend is a single plugin designed for different motorcycles and adapters. Chec
 | Make | Model | Model years | Compatibility&nbsp;status | Adapter |
 | --- | --- | --- | --- | --- |
 | Yamaha | TRACER 9 GT+ | 2023-2024 | <img src="./assets/compat-verified-en.svg" alt="Verified" width="56" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa) |
+| Yamaha | TRACER 9 GT / GT+ | 2025+ | <img src="./assets/compat-verified-en.svg" alt="Verified" width="56" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa) |
+| Yamaha | TMAX Tech MAX (2023) / TMAX (2024) | 2023-2024 | <img src="./assets/compat-verified-en.svg" alt="Verified" width="56" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa) |
 | Yamaha | NIKEN GT | 2023 | <img src="./assets/compat-candidate-en.svg" alt="To verify" width="61" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
-| Yamaha | TMAX / TMAX Tech MAX | 2022-2024 | <img src="./assets/compat-candidate-en.svg" alt="To verify" width="61" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
+| Yamaha | TMAX / TMAX Tech MAX | 2022 | <img src="./assets/compat-candidate-en.svg" alt="To verify" width="61" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
 | Yamaha | TMAX / TMAX Tech MAX | 2025 | <img src="./assets/compat-candidate-en.svg" alt="To verify" width="61" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
-| Yamaha | TRACER 9 GT | 2025+ | <img src="./assets/compat-candidate-en.svg" alt="To verify" width="61" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
-| Yamaha | TRACER 9 GT+ | 2025+ | <img src="./assets/compat-candidate-en.svg" alt="To verify" width="61" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
 | Yamaha | MT-09 | 2025+ | <img src="./assets/compat-planned-en.svg" alt="Planned port" width="85" height="20"> | Undetermined |
 
 | Compatibility&nbsp;status | Meaning |
@@ -54,9 +54,10 @@ The compatibility table lists the adapter for your motorcycle and its support st
 
 | Manufacturer | Model | Revision | Firmware |
 | --- | --- | --- | --- |
-| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.07.31.1733` |
+| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | — | `2026.10` |
+| Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.07.31.1733` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.10.15.1127` |
-| Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.02.25.1521` (USB installation verified with Dextend 1.2-beta) |
+| Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.02.25.1521` |
 
 CPC200-CCPA / A15W is the name of a device family. On the adapter’s **Box Info** screen, check **Hardware Version** for the hardware revision and **Version** for the firmware. The table lists the manufacturer’s firmware versions on which we tested Dextend.
 
