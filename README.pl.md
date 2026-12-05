@@ -53,8 +53,7 @@ Pośrednik dla Twojego motocykla jest wskazany w tabeli zgodności, razem ze sta
 
 | Producent | Model | Rewizja | Firmware |
 | --- | --- | --- | --- |
-| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.10` |
-| Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.07.31.1733` |
+| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.07.31.1733` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.10.15.1127` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.02.25.1521` |
 
