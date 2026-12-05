@@ -53,8 +53,7 @@ The compatibility table lists the adapter for your motorcycle and its support st
 
 | Manufacturer | Model | Revision | Firmware |
 | --- | --- | --- | --- |
-| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.10` |
-| Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.07.31.1733` |
+| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.07.31.1733` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.10.15.1127` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.02.25.1521` |
 
