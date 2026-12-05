@@ -30,9 +30,8 @@ To jeden dodatek rozwijany dla różnych motocykli i pośredników. Sprawdź na 
 | --- | --- | --- | --- | --- |
 | Yamaha | TRACER 9 GT+ | 2023-2024 | <img src="./assets/compat-verified.svg" alt="Zweryfikowany" width="98" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa) |
 | Yamaha | TRACER 9 GT / GT+ | 2025+ | <img src="./assets/compat-verified.svg" alt="Zweryfikowany" width="98" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa) |
-| Yamaha | TMAX Tech MAX (2023) / TMAX (2024) | 2023-2024 | <img src="./assets/compat-verified.svg" alt="Zweryfikowany" width="98" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa) |
+| Yamaha | TMAX / TMAX Tech MAX | 2022-2024 | <img src="./assets/compat-verified.svg" alt="Zweryfikowany" width="98" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa) |
 | Yamaha | NIKEN GT | 2023 | <img src="./assets/compat-candidate.svg" alt="Do walidacji" width="81" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
-| Yamaha | TMAX / TMAX Tech MAX | 2022 | <img src="./assets/compat-candidate.svg" alt="Do walidacji" width="81" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
 | Yamaha | TMAX / TMAX Tech MAX | 2025 | <img src="./assets/compat-candidate.svg" alt="Do walidacji" width="81" height="20"> | [CPC200-CCPA / A15W](#posrednik-ccpa)¹ |
 | Yamaha | MT-09 | 2025+ | <img src="./assets/compat-planned.svg" alt="Port w planie" width="86" height="20"> | Nieustalony |
 
@@ -54,7 +53,7 @@ Pośrednik dla Twojego motocykla jest wskazany w tabeli zgodności, razem ze sta
 
 | Producent | Model | Rewizja | Firmware |
 | --- | --- | --- | --- |
-| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | — | `2026.10` |
+| Carlinkit | <a id="posrednik-ccpa"></a>CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.10` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2026.07.31.1733` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.10.15.1127` |
 | Carlinkit | CPC200-CCPA / A15W | `YMA0-WN16-0003` | `2025.02.25.1521` |
