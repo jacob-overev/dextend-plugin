@@ -21,7 +21,7 @@ class HostCase(unittest.TestCase):
                "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
                "--ro-bind", "/etc/alternatives", "/etc/alternatives",
                "--dev", "/dev", "--proc", "/proc", "--ro-bind", str(ROOT), "/source"]
-        for name in ("tmp", "etc/yamaha-sdl", "sys"):
+        for name in ("tmp", "etc/yamaha-sdl", "sys", "var/log"):
             directory = self.root / name
             directory.mkdir(parents=True, exist_ok=True)
             cmd += ["--bind", str(directory), "/" + name]

@@ -1,4 +1,9 @@
 {
+  "Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.": "O log de fábrica da última reinicialização ocupa memória flash. Você pode apagá-lo para liberar espaço antes da atualização. O registro anterior será perdido e o firmware poderá criar outro.",
+  "Usuń fabryczny log restartu": "Apagar log de reinicialização",
+  "Usunąć zapis poprzedniego restartu? Tej czynności nie można cofnąć.": "Apagar o registro da última reinicialização? Esta ação não pode ser desfeita.",
+  "Fabryczny log restartu usunięto.": "Log de reinicialização apagado.",
+  "Nie udało się usunąć fabrycznego logu restartu.": "Não foi possível apagar o log de reinicialização.",
   "Tryb debugowania": "Modo de depuração",
   "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Ativa os logs, a gravação em pendrive e o adaptador de serviço TP-Link. Reinicie o dongle para aplicar a alteração.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Conecte-se ao Wi-Fi do adaptador para ativar o SSH.",

@@ -1,4 +1,9 @@
 {
+  "Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.": "Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.",
+  "Usuń fabryczny log restartu": "Usuń fabryczny log restartu",
+  "Usunąć zapis poprzedniego restartu? Tej czynności nie można cofnąć.": "Usunąć zapis poprzedniego restartu? Tej czynności nie można cofnąć.",
+  "Fabryczny log restartu usunięto.": "Fabryczny log restartu usunięto.",
+  "Nie udało się usunąć fabrycznego logu restartu.": "Nie udało się usunąć fabrycznego logu restartu.",
   "Tryb debugowania": "Tryb debugowania",
   "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Połącz się z Wi-Fi adaptera, aby włączyć SSH.",

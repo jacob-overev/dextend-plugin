@@ -26,7 +26,7 @@ tar -xf "$work/service.tar" -C "$work/unpacked"
 chmod 700 "$work/unpacked"/*.sh "$work/unpacked/debug-api" "$work/unpacked/dropbearmulti" "$work/unpacked/wpa_supplicant" "$work/unpacked/service-key" "$work/unpacked/updater-http"
 # Snapshot the saved mode before publishing either runtime. The presence of
 # this optional collector also gates early boot diagnostics.
-if [ ! -f "$s/debug-enabled" ] || [ -L "$s/debug-enabled" ]; then
+if [ -f "$s/debug-disabled" ] && [ ! -L "$s/debug-disabled" ]; then
     rm "$work/unpacked/diagnostics.sh"
 fi
 mv "$work/unpacked" "$r"

@@ -1,4 +1,9 @@
 {
+  "Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.": "Le journal du dernier redémarrage occupe de la mémoire flash. Vous pouvez le supprimer pour libérer de l’espace avant la mise à jour. Le journal précédent sera perdu et le micrologiciel pourra en créer un nouveau.",
+  "Usuń fabryczny log restartu": "Supprimer le journal de redémarrage",
+  "Usunąć zapis poprzedniego restartu? Tej czynności nie można cofnąć.": "Supprimer le journal du dernier redémarrage ? Cette opération est irréversible.",
+  "Fabryczny log restartu usunięto.": "Journal de redémarrage supprimé.",
+  "Nie udało się usunąć fabrycznego logu restartu.": "Impossible de supprimer le journal de redémarrage.",
   "Tryb debugowania": "Mode de débogage",
   "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Active les journaux, leur enregistrement sur clé USB et l’adaptateur de service TP-Link. Redémarrez le dongle pour appliquer la modification.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Connectez-vous à l'adaptateur Wi-Fi pour activer SSH.",

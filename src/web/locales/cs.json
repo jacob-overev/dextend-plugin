@@ -1,4 +1,9 @@
 {
+  "Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.": "Tovární protokol posledního restartu zabírá místo ve flash paměti. Před aktualizací jej můžete smazat a uvolnit tak místo. Předchozí záznam bude ztracen a firmware může vytvořit nový protokol.",
+  "Usuń fabryczny log restartu": "Smazat protokol restartu",
+  "Usunąć zapis poprzedniego restartu? Tej czynności nie można cofnąć.": "Smazat záznam posledního restartu? Tuto akci nelze vrátit.",
+  "Fabryczny log restartu usunięto.": "Protokol restartu byl smazán.",
+  "Nie udało się usunąć fabrycznego logu restartu.": "Protokol restartu se nepodařilo smazat.",
   "Tryb debugowania": "Režim ladění",
   "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Zapne protokoly, záznam na USB disk a servisní adaptér TP-Link. Změna vyžaduje restart donglu.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Připojte se k adaptéru Wi-Fi, aby bylo možné SSH.",

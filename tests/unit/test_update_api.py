@@ -36,13 +36,27 @@ class UpdateStateTests(HostCase):
         (store / "format").write_text("dextend-service-v1")
         self.state.write_text("idle")
         self.request("/v1/debug-on", 200)
-        self.assertTrue((store / "debug-enabled").is_file())
+        self.assertFalse((store / "debug-disabled").exists())
         self.assertFalse((self.root / "tmp/dextend-service/diagnostics.sh").exists())
         self.request("/v1/debug-off", 200)
-        self.assertFalse((store / "debug-enabled").exists())
+        self.assertTrue((store / "debug-disabled").is_file())
         self.request("/v1/settings-reboot", 409)
         self.state.write_text("receiving")
         self.request("/v1/debug-on", 409)
+
+    def test_clear_oem_log_checks_state_and_rejects_symlink(self):
+        log = self.root / "var/log/box_last_reboot.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("OEM boot log")
+        self.state.write_text("installing")
+        self.request("/v1/clear-oem-log", 409)
+        self.assertTrue(log.is_file())
+        self.state.write_text("idle")
+        self.request("/v1/clear-oem-log", 200)
+        self.assertFalse(log.exists())
+        log.symlink_to("/tmp/dextend-updater/token")
+        self.request("/v1/clear-oem-log", 409)
+        self.assertTrue(log.is_symlink())
 
     def test_cancel_discards_only_an_uncommitted_transfer(self):
         manifest = self.work / "manifest"

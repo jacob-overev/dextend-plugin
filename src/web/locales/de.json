@@ -1,4 +1,9 @@
 {
+  "Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.": "Das Werksprotokoll des letzten Neustarts belegt Flash-Speicher. Durch Löschen schaffen Sie Platz für das Update. Der bisherige Eintrag geht verloren. Die Firmware kann ein neues Protokoll anlegen.",
+  "Usuń fabryczny log restartu": "Werksprotokoll löschen",
+  "Usunąć zapis poprzedniego restartu? Tej czynności nie można cofnąć.": "Protokoll des letzten Neustarts löschen? Das lässt sich nicht rückgängig machen.",
+  "Fabryczny log restartu usunięto.": "Werksprotokoll gelöscht.",
+  "Nie udało się usunąć fabrycznego logu restartu.": "Das Werksprotokoll konnte nicht gelöscht werden.",
   "Tryb debugowania": "Debug-Modus",
   "Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.": "Aktiviert Protokolle, die Aufzeichnung auf USB-Stick und den TP-Link-Serviceadapter. Die Änderung erfordert einen Neustart des Dongles.",
   "Połącz się z Wi-Fi adaptera, aby włączyć SSH.": "Verbinden Sie sich mit dem Wi-Fi des Adapters, um SSH zu aktivieren.",

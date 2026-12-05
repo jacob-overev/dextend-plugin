@@ -13,6 +13,26 @@
   const value = document.querySelector('#selection-value');
   const api = new URL('/v1/info', location.href);
   api.port = '8765';
+  const logTools = document.querySelectorAll('.oem-log-tools');
+  for (const section of logTools) {
+    const button = section.querySelector('button');
+    const feedback = section.querySelector('[role=status]');
+    button.onclick = async () => {
+      if (!window.confirm(i18n.t('Usunąć zapis poprzedniego restartu? Tej czynności nie można cofnąć.'))) return;
+      button.disabled = true;
+      try {
+        const response = await fetch(new URL('/v1/clear-oem-log', api), {
+          method: 'POST', headers: { 'X-Dextend-Token': token }, signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw Error();
+        i18n.set(feedback, 'Fabryczny log restartu usunięto.');
+        await checkSelection();
+      } catch {
+        i18n.set(feedback, 'Nie udało się usunąć fabrycznego logu restartu.');
+        button.disabled = false;
+      }
+    };
+  }
   const restart = document.querySelector('#settings-restart');
   let restartingBoot = '', boot = '', token = '';
   const mode = document.querySelector('#debug-mode');
@@ -60,6 +80,11 @@
         }
         boot = info.boot;
         token = info.token;
+        for (const section of logTools) {
+          const button = section.querySelector('button');
+          section.hidden = !info.oemLog && !section.querySelector('[role=status]').textContent;
+          button.disabled = !info.oemLog || !['idle', 'rejected'].includes(info.state);
+        }
         saved = info.debugSaved === true;
         mode.disabled = typeof info.debugSaved !== 'boolean';
         mode.checked = draft ?? saved;

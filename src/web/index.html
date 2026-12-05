@@ -242,6 +242,11 @@
               dostęp do internetu i otwórz updater. Podczas instalacji pozostaw adapter podłączony
               do zasilania.
             </p>
+            <div class="oem-log-tools" hidden>
+              <p data-i18n="">Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.</p>
+              <button type="button" class="clear-oem-log" data-i18n="">Usuń fabryczny log restartu</button>
+              <p class="oem-log-status" role="status"></p>
+            </div>
             <a
               class="button-link primary"
               id="updater-link"
@@ -296,6 +301,11 @@
             <div class="card">
               <label for="debug-mode"><input id="debug-mode" type="checkbox" disabled aria-describedby="debug-mode-help" /> <span data-i18n="">Tryb debugowania</span></label>
               <p id="debug-mode-help" class="muted" data-i18n="">Włącza logi, zapis na pendrive i obsługę karty serwisowej TP-Link. Zmiana wymaga restartu dongla.</p>
+            </div>
+            <div class="oem-log-tools" hidden>
+              <p data-i18n="">Fabryczny log poprzedniego restartu zajmuje miejsce na flashu. Możesz go usunąć, aby zwolnić miejsce przed aktualizacją. Zapis poprzedniego restartu zostanie utracony, a firmware może utworzyć kolejny log.</p>
+              <button type="button" class="clear-oem-log" data-i18n="">Usuń fabryczny log restartu</button>
+              <p class="oem-log-status" role="status"></p>
             </div>
             <div id="debug-report-tools" hidden>
               <p data-i18n="">Skopiuj raport po wystąpieniu problemu i dołącz go do zgłoszenia.</p>
