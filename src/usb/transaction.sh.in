@@ -46,6 +46,9 @@ report_owner=0
 last_report_error=
 report_stage=
 restore_work=
+rollback=
+rollback_needed=0
+debug_disabled=0
 write_started=0
 result=ERROR
 detail=UNEXPECTED_ERROR
@@ -124,7 +127,32 @@ finish_exit() {
         result=ERROR
         detail=PREFLIGHT_FAILED_NO_FLASH_WRITES
     fi
+    if [ "$rc" != 0 ] && [ "$rollback_needed" = 1 ]; then
+        failed_install_detail=$detail
+        printf 'failed_install_detail=%s\n' "$detail" >>"$probe_log"
+        if restore_ram_backup; then
+            detail=PREVIOUS_RELEASE_RESTORED_RESTART_REQUIRED
+        else
+            detail=RAM_ROLLBACK_FAILED
+            printf 'ram_backup=%s\n' "$rollback" >>"$probe_log"
+            rollback=
+        fi
+        result=ERROR_AFTER_WRITE
+    fi
+    [ -z "$rollback" ] || rm -rf "$rollback"
     if [ "$transport" = web ] && [ "$write_started" = 0 ]; then result=REJECTED; fi
+    if [ "$transport" = ota ] && regular "$backup_root/updater-events.sh"; then
+        (
+            w=$backup_root
+            . "$w/updater-events.sh"
+            [ -z "${free_kib:-}" ] || update_event "FLASH_BEFORE_KIB_$free_kib"
+            [ -z "${required_kib:-}" ] || update_event "FLASH_REQUIRED_KIB_$required_kib"
+            [ -z "${estimate:-}" ] || update_event "FLASH_ESTIMATE_KIB_$estimate"
+            [ -z "${available_after_restore:-}" ] || update_event "FLASH_AFTER_RESTORE_KIB_$available_after_restore"
+            [ -z "${failed_install_detail:-}" ] || update_event "$failed_install_detail"
+            true
+        ) || true
+    fi
     if [ "$report_owner" = 1 ]; then
         if [ -n "$step" ]; then
             case "$result" in
@@ -396,13 +424,14 @@ if exists "$service"; then
         [ "$(cat "$service/format")" = dextend-service-v1 ] || reject UNKNOWN_SERVICE_STATE
     for x in "$service"/* "$service"/.[!.]* "$service"/..?*; do
         exists "$x" || continue
-        case "${x##*/}" in format | debug-enabled | network.conf | network.conf.* | hostkey | hostkey.new | hostkey.new.pub | authorized_keys | authorized_keys.new | borrowed.before | borrowed.after | borrowed.kind | borrowed.key)
+        case "${x##*/}" in format | debug-enabled | debug-disabled | network.conf | network.conf.* | hostkey | hostkey.new | hostkey.new.pub | authorized_keys | authorized_keys.new | borrowed.before | borrowed.after | borrowed.kind | borrowed.key)
             regular "$x" && [ "$(wc -c <"$x")" -le 65536 ] || reject UNKNOWN_SERVICE_FILE
             ;;
         *) reject UNKNOWN_SERVICE_FILE ;;
         esac
     done
 fi
+[ ! -f "$service/debug-disabled" ] || debug_disabled=1
 checkpoint inspect_existing_installation
 # Only consider known Dextend paths. Other entries can coexist with the addon.
 legacy_install=0
@@ -543,6 +572,17 @@ if [ "$mode" = install ]; then
         # The installed archive is removed by its own checked restore worker.
         # Stage in RAM, reserve space for removal, then measure again before install.
         [ "$free_kib" -ge "$restore_reserve_kib" ] || reject INSUFFICIENT_FLASH_FOR_RESTORE
+        if [ "$transport" = ota ]; then
+            old_bytes=$(wc -c <"$s/releases/$current/native-runtime.tar.lzma")
+            if regular "$s/releases/$current/service-runtime.tar.lzma"; then
+                old_bytes=$((old_bytes + $(wc -c <"$s/releases/$current/service-runtime.tar.lzma")))
+            fi
+            # Discount 32 KiB for uncertainty in reclaimed JFFS2 space.
+            estimate=$((free_kib + old_bytes / 1024 - 32))
+            [ "$estimate" -ge "$free_kib" ] || estimate=$free_kib
+            printf 'estimated_flash_after_restore_kib=%s\n' "$estimate" >>"$probe_log"
+            [ "$estimate" -ge "$required_kib" ] || reject INSUFFICIENT_FLASH_AFTER_RECLAIM_ESTIMATE
+        fi
     else
         [ "$free_kib" -ge "$required_kib" ] || reject INSUFFICIENT_FLASH
     fi
@@ -688,6 +728,7 @@ install_fresh() {
         mkdir "$service"
         chmod 700 "$service"
         printf 'dextend-service-v1\n' >"$service/format"
+        [ "$debug_disabled" = 0 ] || : >"$service/debug-disabled"
         put service-release "$release"
     fi
     checkpoint apply_radio_names
@@ -710,6 +751,54 @@ install_fresh() {
     checkpoint verify_startup_script
     matches "$hook" "$hook_sha" || reject HOOK_READBACK_FAILED
 }
+
+prepare_ram_backup() {
+    ram_free=$(df -Pk "$backup_root" | awk 'END {print $4}')
+    case "$ram_free" in '' | *[!0-9]*) reject INVALID_MEMORY_REPORT ;; esac
+    [ "$ram_free" -ge 12288 ] && [ "$mem_kib" -ge 16384 ] || reject INSUFFICIENT_RAM_FOR_ROLLBACK
+    rollback=$(mktemp -d "$backup_root/rollback.XXXXXX") || reject RAM_BACKUP_FAILED
+    sed '/^script\/custom_init\.sh$/d; /^etc\/yamaha-sdl\/service\//d' /tmp/dextend-backup-list >"$rollback/paths"
+    [ ! -d "$service" ] || printf '%s\n' "${service#/}" >>"$rollback/paths"
+    for n in riddle.conf hostapd.conf wifi_name bluetooth_name .custom_wifi_name .custom_bluetooth_name; do
+        if regular "/etc/$n"; then
+            printf 'etc/%s\n' "$n" >>"$rollback/paths"
+        else
+            printf '/etc/%s\n' "$n" >>"$rollback/absent"
+        fi
+    done
+    if regular "$service/borrowed.before"; then
+        [ ! -L /root ] && [ ! -L /root/.ssh ] &&
+            regular /root/.ssh/authorized_keys || reject RAM_BACKUP_FAILED
+        printf '%s\n' root/.ssh/authorized_keys >>"$rollback/paths"
+    fi
+    cp -p "$hook" "$rollback/hook" || reject RAM_BACKUP_FAILED
+    (ulimit -f 4096 && cd / && tar -cf "$rollback/before.tar" -T "$rollback/paths") || reject RAM_BACKUP_FAILED
+    [ "$(wc -c <"$rollback/before.tar")" -le 4194304 ] || reject RAM_BACKUP_TOO_LARGE
+    (cd "$rollback" && sha256sum before.tar hook >SHA256SUMS && tar -tf before.tar >/dev/null) || reject RAM_BACKUP_FAILED
+}
+
+restore_ram_backup() {
+    (cd "$rollback" && sha256sum -c SHA256SUMS >/dev/null) || return 1
+    rm -f "$hook" /script/custom_init.sh.dextend-new /etc/yamaha-sdl/enabled || return 1
+    rm -rf "$s" "$service" || return 1
+    if [ -f "$rollback/absent" ]; then
+        while IFS= read -r path; do rm -f "$path" || return 1; done <"$rollback/absent"
+    fi
+    (cd / && tar -xpf "$rollback/before.tar") || return 1
+    previous_dir=$s/releases/$current
+    matches "$previous_dir/SHA256SUMS" "$current" &&
+        (cd "$previous_dir" && sha256sum -c SHA256SUMS >/dev/null) &&
+        matches "$s/boot.sh" "$installed_boot_sha" &&
+        [ "$(get confirmed || true)" = "$current" ] &&
+        cp -p "$rollback/hook" /script/custom_init.sh.dextend-new &&
+        matches /script/custom_init.sh.dextend-new "$(sha "$rollback/hook")" &&
+        mv /script/custom_init.sh.dextend-new "$hook" && sync
+}
+
+if [ "$transport" = ota ] && [ "$replace_existing" = 1 ] && [ "$hook_state" = managed ] &&
+    [ "$current" != none ] && [ "$(get confirmed || true)" = "$current" ]; then
+    prepare_ram_backup
+fi
 
 if [ "$use_installed_restore" = 0 ]; then
     # No persistent changes precede this point. Verify the inverse copy first.
@@ -772,6 +861,7 @@ else
     fi
     checkpoint verify_oem_state
     verify_oem
+    [ -z "$rollback" ] || rollback_needed=1
     result=WRITING
     detail=INSTALLING_FRESH_FROM_OEM
     write_report || reject USB_REPORT_FAILED
@@ -780,6 +870,7 @@ else
     checkpoint check_final_free_space
     available_after_restore=$(df -Pk /etc | awk 'END {print $4}')
     case "$available_after_restore" in '' | *[!0-9]*) reject INVALID_MEMORY_REPORT ;; esac
+    printf 'flash_after_restore_kib=%s\n' "$available_after_restore" >>"$probe_log"
     [ "$available_after_restore" -ge "$required_kib" ] || reject OEM_RESTORED_INSUFFICIENT_FLASH
     install_fresh
 fi

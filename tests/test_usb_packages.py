@@ -359,7 +359,13 @@ class TransactionTests(unittest.TestCase):
     def flash_space(self, kib):
         self.write(
             "fake-df",
-            f'#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/root 12800 0 {kib} 0% /"\n'.encode(),
+            f'''#!/bin/sh
+echo "Filesystem 1024-blocks Used Available Capacity Mounted"
+case "$2" in
+    /tmp/dextend-updater) echo "tmpfs 65536 0 32768 0% /tmp" ;;
+    *) echo "/dev/root 12800 0 {kib} 0% /" ;;
+esac
+'''.encode(),
             0o755,
         )
 
@@ -1127,6 +1133,38 @@ exec /usr/bin/busybox {command} "$@"
         self.assertEqual(
             json.loads((self.root / "etc/riddle.conf").read_text())["fixture"], "OEM settings"
         )
+
+    def test_network_flash_rejection_and_ram_rollback(self):
+        _, run = self.apply("install", installed_restore=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.boot_once().returncode, 0)
+        self.write("proc/mounts", b"/dev/root / jffs2 rw,relatime 0 0\n")
+        (self.root / "tmp/dextend-updater").mkdir()
+        self.package("install", "test-2", installed_restore=True)
+        before = self.snapshot()
+        self.write("fake-df", b"""#!/bin/sh
+available=128
+case "$2" in
+    /tmp/dextend-updater) available=32768 ;;
+    /etc) if [ -e /tmp/allow-preflight ] && [ -f /etc/yamaha-sdl/usb-v1/active ]; then available=4096; fi ;;
+esac
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/root 12800 0 %s 0%% /\n' "$available"
+""", 0o755)
+        command = (
+            "mkdir -p /tmp/dextend-updater/extracted/tmp; "
+            "cp -R /tmp/update/tmp/dextend /tmp/dextend-updater/extracted/tmp/; "
+            "sh /tmp/dextend-updater/extracted/tmp/dextend/transaction.sh ota"
+        )
+        report = self.root / "tmp/dextend-updater/DEXTEND-RESULT.txt"
+        self.assertNotEqual(self.run_sandbox(command).returncode, 0)
+        self.assertIn("detail=INSUFFICIENT_FLASH_AFTER_RECLAIM_ESTIMATE", report.read_text())
+        self.assertEqual(before, self.snapshot())
+        self.write("tmp/allow-preflight", b"")
+        run = self.run_sandbox(command)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("detail=PREVIOUS_RELEASE_RESTORED_RESTART_REQUIRED", report.read_text(), run.stderr)
+        self.assertIn("failed_install_detail=OEM_RESTORED_INSUFFICIENT_FLASH", report.read_text())
+        self.assertEqual(before, self.snapshot())
 
     def test_network_rejects_old_restore_contract_before_write(self):
         _, run = self.apply("install", installed_restore="v1")
