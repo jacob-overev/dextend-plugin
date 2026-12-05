@@ -1,5 +1,6 @@
 {
   "pl": [
+    "Aktualizacja OTA sprawdza zapas flash przed usunięciem starej wersji i może przywrócić ją z RAM po błędzie zapisu. Diagnostyka jest domyślnie włączona. Fabryczny log restartu można usunąć w zakładkach Aktualizacja i Diagnostyka.",
     "Poprawiono automatyczne łączenie według priorytetu, rozpoznawanie platformy telefonu i ponawianie połączeń Bluetooth.",
     "Dodanie telefonu otwiera okno parowania. Plansza pokazuje aktualny kod porównawczy.",
     "Adapter rozpoznaje pusty rejestr parowań i odzyskuje widoczność Bluetooth po resecie radia. Podczas projekcji odkłada wyszukiwanie i naprawę rozgłaszania.",
@@ -18,10 +19,10 @@
     "Po odpowiedzi Bluetooth telefon ma dodatkowe 10 sekund na otwarcie kanału CarPlay lub Android Auto. Plansza odświeża liczbę zapisanych urządzeń po każdym usunięciu. Usunięcie sparowania wyłącza automatyczne ponowienia dla tego telefonu. Aktywną sesję możesz zakończyć ręcznie na smartfonie.",
     "W oknie usuwania sparowania zwiększono odstęp między opisem a przyciskami.",
     "Przy krótkiej przerwie obrazu bezprzewodowy CarPlay zachowuje ostatnią klatkę. Po 2 sekundach prosi o pełną klatkę, a po 10 sekundach ciągłej ciszy uruchamia odzyskiwanie.",
-    "Tryb debugowania w zakładce Diagnostyka włącza zbieranie logów, zapis na pendrive i kartę serwisową TP-Link po ponownym uruchomieniu dongla. Domyślnie jest wyłączony.",
     "Po zakończeniu projekcji plansza pokazuje „Połącz smartfon”, dopóki nie pojawi się aktualny stan połączenia."
   ],
   "en": [
+    "OTA updates estimate flash headroom before removing the previous release and can restore it from RAM after an installation error. Diagnostics are enabled by default. The factory restart log can be cleared from the Update and Diagnostics tabs.",
     "Improved priority-based reconnection, phone platform detection and Bluetooth retries.",
     "Adding a phone opens a pairing window. The display shows the current comparison code.",
     "The adapter recognizes an empty pairing registry and restores discovery after a radio reset. It defers discovery and advertising recovery during projection.",
@@ -40,7 +41,6 @@
     "After a Bluetooth response, the phone has ten extra seconds to open its CarPlay or Android Auto channel. The screen refreshes the saved phone count after each removal. Forgetting a phone stops automatic reconnection for that phone. You can end the active session manually on the phone.",
     "Added space between the description and buttons in the forget pairing dialog.",
     "Wireless CarPlay keeps the last frame during brief video stalls. It requests a keyframe after 2 seconds and starts recovery after 10 seconds without video.",
-    "Debug mode in Diagnostics enables logging, USB drive recording and the TP-Link service adapter after a restart. It is off by default.",
     "After projection ends, the screen shows “Connect a phone” until the next connection status arrives."
   ]
 }
