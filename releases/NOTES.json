@@ -1,5 +1,6 @@
 {
   "pl": [
+    "Adapter sprawdza, czy fabryczny Bluetooth udostępnia bezprzewodowe Android Auto. Przy potwierdzonym braku usługi odzyskuje ją w trybie Android Auto, gdy radio jest bezczynne.",
     "Aktualizacja OTA sprawdza zapas flash przed usunięciem starej wersji i może przywrócić ją z RAM po błędzie zapisu. Diagnostyka jest domyślnie włączona. Fabryczny log restartu można usunąć w zakładkach Aktualizacja i Diagnostyka.",
     "Poprawiono automatyczne łączenie według priorytetu, rozpoznawanie platformy telefonu i ponawianie połączeń Bluetooth.",
     "Dodanie telefonu otwiera okno parowania. Plansza pokazuje aktualny kod porównawczy.",
@@ -22,6 +23,7 @@
     "Po zakończeniu projekcji plansza pokazuje „Połącz smartfon”, dopóki nie pojawi się aktualny stan połączenia."
   ],
   "en": [
+    "The adapter checks whether factory Bluetooth advertises wireless Android Auto. If the service is missing, it recovers it in Android Auto mode while Bluetooth is idle.",
     "OTA updates estimate flash headroom before removing the previous release and can restore it from RAM after an installation error. Diagnostics are enabled by default. The factory restart log can be cleared from the Update and Diagnostics tabs.",
     "Improved priority-based reconnection, phone platform detection and Bluetooth retries.",
     "Adding a phone opens a pairing window. The display shows the current comparison code.",
