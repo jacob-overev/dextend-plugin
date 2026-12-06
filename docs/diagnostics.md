@@ -1,5 +1,7 @@
 # Collect logs from the adapter
 
+Before testing, open **Diagnostics**, select **Debug mode**, save the changes and restart the dongle. Use the same switch to turn off logging and the service adapter after testing.
+
 After the issue occurs, open Diagnostics in the panel. Copy or download the report before restarting the adapter. For a longer trace, use a USB drive.
 
 ## Prepare the USB drive

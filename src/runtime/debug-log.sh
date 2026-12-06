@@ -4,12 +4,23 @@
 
 # Call with fixed event names and bounded state or numeric values.
 debug() {
+    [ "${DEXTEND_DEBUG:-1}" = 1 ] || return 0
     [ ! -f /tmp/dextend-service/diagnostics.sh ] || sh /tmp/dextend-service/diagnostics.sh event runtime "$@" || true
     debug_dir=${YAMAHA_RUNTIME:-/tmp/yamaha-sdl}/usb-debug
     [ -d "$debug_dir" ] || return 0
     {
         printf '%s %-26s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${0##*/}" "$*" >>"$debug_dir/services.log"
     } 2>/dev/null || true
+}
+
+receiver_output() {
+    receiver_kind=$1
+    shift
+    if [ "${DEXTEND_DEBUG:-1}" = 1 ]; then
+        "$@" 2>&1 | debug_receiver "$receiver_kind"
+    else
+        "$@" >/dev/null 2>&1
+    fi
 }
 
 # Classify factory receiver messages; the original lines never leave the pipe.

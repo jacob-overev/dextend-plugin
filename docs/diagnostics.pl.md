@@ -1,5 +1,7 @@
 # Zbierz logi z adaptera
 
+Przed próbą otwórz **Diagnostyka**, zaznacz **Tryb debugowania**, wybierz **Zapisz zmiany** i uruchom dongle ponownie. W ten sam sposób możesz później wyłączyć zbieranie logów i kartę serwisową.
+
 Po wystąpieniu problemu otwórz zakładkę Diagnostyka w panelu. Przed restartem adaptera skopiuj lub pobierz raport. Jeśli potrzebujesz dłuższego zapisu, przygotuj pendrive.
 
 ## Przygotuj pendrive

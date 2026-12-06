@@ -16,6 +16,13 @@
       "license": "license-text",
       "notices": []
     },
+    "docs/development/1.4-beta.pl.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "docs/development/README.md": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -72,6 +79,20 @@
         "NOTICE"
       ]
     },
+    "docs/development/connections.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "docs/development/connections.pl.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "docs/development/installation.md": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -114,6 +135,13 @@
         "NOTICE"
       ]
     },
+    "docs/development/plansza-dynamiczna.pl.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "docs/development/source-provenance.json": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -133,6 +161,26 @@
       "notices": [
         "LICENSE",
         "NOTICE"
+      ]
+    },
+    "docs/development/yamaha-1.9-beta.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "docs/development/yamaha-1.9-beta.pl.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "licenses/Barlow-OFL.txt": {
+      "license": "license-text",
+      "notices": [
+        "licenses/Barlow-OFL.txt"
       ]
     },
     "licenses/DejaVu-Bitstream-Vera.txt": {
@@ -174,6 +222,131 @@
       ]
     },
     "packaging/native-boot.sh.in": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/card.font": {
+      "license": "OFL-1.1",
+      "notices": [
+        "licenses/Barlow-OFL.txt"
+      ]
+    },
+    "src/assets/card.yuv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/cs.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/de.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/en.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/es.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/fr.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/it.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/headings/pt-BR.bin": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/cs.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/de.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/en.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/es.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/fr.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/it.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/pl.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/locales/pt-BR.tsv": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/assets/waiting.h264": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -250,6 +423,41 @@
         "NOTICE"
       ]
     },
+    "src/native/card-encode.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-format.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-paint.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-vlc.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/card-worker.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/native/debug-api.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -259,6 +467,20 @@
       "origin": "Dextend dongle-sdl/wifi-usb/debug-api.c, archived at 5cfcab1; updated for the managed service payload"
     },
     "src/native/iphone-usb-role.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/joystick.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/pairing-display.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -280,6 +502,13 @@
       ]
     },
     "src/native/receiver-native.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/native/sdl-control.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -341,6 +570,13 @@
       "license": "BSD-2-Clause",
       "notices": [
         "src/native/third-party/monocypher/LICENSE"
+      ]
+    },
+    "src/native/ui-language.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
       ]
     },
     "src/native/update-key.h": {
@@ -414,6 +650,13 @@
       ]
     },
     "src/runtime/restore-cgi.sh": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/runtime/restore-radio-eir.sh": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -567,6 +810,22 @@
         "NOTICE"
       ]
     },
+    "src/web/assets/flags.svg": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "origin": "Dextend website/assets/flags.svg"
+    },
+    "src/web/assets/dextend-mark.svg": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "origin": "Dextend website/assets/dextend-mark.svg"
+    },
     "src/web/assets/dextend-logo.svg": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -626,6 +885,62 @@
       "origin": "dongle-sdl/web/index.html",
       "origin_sha256": "dc78eb6bd2cd4c953f6385a99965fb546f3e065b83dfbeffddc1311df2f941d9"
     },
+    "src/web/locales/cs.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/de.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/en.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/es.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/fr.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/it.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/pl.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "src/web/locales/pt-BR.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "src/web/phones.js": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -647,6 +962,20 @@
         "NOTICE"
       ]
     },
+    "tests/fixtures/pairing_bridge.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/run_units.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "tests/test_android_auto.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -662,6 +991,20 @@
       ]
     },
     "tests/test_bluetooth_autoconnect.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/test_card_codec.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/test_card_transport.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -690,6 +1033,13 @@
       ]
     },
     "tests/test_package_licenses.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/test_pairing_card.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",
@@ -766,6 +1116,146 @@
         "NOTICE"
       ]
     },
+    "tests/unit/bridge.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/bridge_transport.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/card_painter.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/card_worker.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/fixtures.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/panel.test.cjs": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_boot.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_build_gate.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_diagnostic_lease_keys.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_receiver_launch.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_restore.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_service_bundle.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_sps.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_supervisor.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_update_api.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_updater_worker.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/test_waiting_frame.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tests/unit/usb_role.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tools/build-card-art.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tools/build-card-headings.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
     "tools/build-guides.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
@@ -830,6 +1320,13 @@
       ]
     },
     "tools/sign_update.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "notices": [
+        "LICENSE",
+        "NOTICE"
+      ]
+    },
+    "tools/test-unit.sh": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "notices": [
         "LICENSE",

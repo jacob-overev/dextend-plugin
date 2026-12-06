@@ -58,11 +58,9 @@ ifconfig ncm0 169.254.24.1 netmask 255.255.0.0 up
 debug 'STAGE PHONE_USB_CONFIGURED'
 
 (
-    /tmp/yamaha-sdl/receiver-native --phone-audio /usr/sbin/AppleCarPlay --width 640 --height 360 --fps 30 2>&1 |
-        debug_receiver carplay
+    receiver_output carplay /tmp/yamaha-sdl/receiver-native --phone-audio /usr/sbin/AppleCarPlay --width 640 --height 360 --fps 30
 ) </dev/null &
 (
-    /tmp/yamaha-sdl/receiver-native --phone-audio /usr/sbin/ARMiPhoneIAP2 640 360 30 2>&1 |
-        debug_receiver iap2
+    receiver_output iap2 /tmp/yamaha-sdl/receiver-native --phone-audio /usr/sbin/ARMiPhoneIAP2 640 360 30
 ) </dev/null &
 debug 'STAGE WIRED_CARPLAY_STARTED'

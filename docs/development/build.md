@@ -1,6 +1,6 @@
 # Building the plugin
 
-We build locally and use a new output directory outside the repository. The build does not connect to the adapter. Our build environment includes Python 3.11+, OpenSSL, BusyBox, bwrap, host GCC, make, curl, tar, QEMU user (qemu-arm), the OpenSSH client, ARM soft-float binutils, `arm-linux-gnueabi-gcc`, FFmpeg with libx264, fontconfig, Pillow and DejaVu Sans Mono Bold. The kernel module requires ARM GCC **4.9.4**.
+We build locally and use a new output directory outside the repository. The build does not connect to the adapter. Our build environment includes Python 3.11+ with `cryptography`, Node.js 18.15+, OpenSSL, BusyBox, bwrap, host GCC with ASan and UBSan, make, curl, tar, QEMU user (qemu-arm), the OpenSSH client, ARM soft-float binutils, `arm-linux-gnueabi-gcc`, FFmpeg with libx264, fontconfig, Pillow and DejaVu Sans Mono Bold. The kernel module requires ARM GCC **4.9.4**.
 
 <a id="budowa-img-wydania"></a>
 
@@ -49,6 +49,10 @@ python3 tests/test_usb_packages.py --check-release-img /absolute/path/to/A15W_Up
 
 ## Host tests
 
+`build-release.sh` runs `sh tools/test-unit.sh` before creating the output directory or compiling ARM code. A failure or a skipped mandatory case stops the build. To run this stage on its own, use the same command from the repository root. The tests use temporary keys, sample data and host executables. They require no OEM dump, release signing key or attached adapter. Test programs stay on the host.
+
+For the full host suite, including the CCU simulator and installer integration tests, run
+
 ```sh
 sh tools/test.sh
 ```
@@ -92,7 +96,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-The waiting screen uses the approved `src/assets/waiting.png` and is encoded as one 640×360 H.264 frame. Both it and the IMG take the Dextend release number from the root `VERSION` file. At startup the plugin reads the firmware version from `/etc/software_version`. The optional hardware revision lookup with `riddleBoxCfg -g hardwareVer` needs validation on a physical adapter. A failed lookup or a value that does not fit is displayed as a dash. The fallback screen in the IMG includes the Dextend version even without device readings.
+Packaging checks the 1.20-beta reference frame and stores its first 16,782 bytes as `card-top.bin`. This asset contains the H.264 headers and the two upper slices with the Polish title “Połączenie ze smartfonem”. The 150 × 150 px QR matrix sits 16 px from the top and right edges and links to the same address. The frame preserves the codec headers and slice positions. The new artwork still needs a physical display test. The adapter encodes the current status and metadata into the two lower slices of every picture, including the first one.
 
 The package contains the LZMA runtime, coordinator and startup hook. Packaging refuses to overwrite the output directory and does not write flash or install the plugin. The [USB installation guide](../installation.md) covers installation on the adapter.
 
@@ -103,3 +107,11 @@ We describe installation from the panel in [browser updates](network-updates.md)
 The TP-Link/SSH bundle is built by `src/diagnostics/build/build.sh`. The same tag includes its full source and configuration. We run the service tests with `DEXTEND_SERVICE_BUILD=/absolute/output/service python3 tests/test_service.py`. The SSH test starts ARM Dropbear under QEMU in host isolation, without connecting to the adapter. In the manifest, `service_compressed_bytes` and `service_unpacked_bytes` give the size of this additional archive.
 
 © 2026 Overev · [overev.com](https://overev.com/)
+
+## Panel and instrument display languages
+
+The adapter stores one language in `/etc/yamaha-sdl/ui-language`. The Language tab applies the saved selection to the open panel and the waiting-card renderer reads it on the next frame. Other open browser tabs pick it up on reload. With no preference, both use Polish. The current installer keeps the language during replacement and clears it during explicit OEM restoration.
+
+Edit the per-language panel dictionaries in `src/web/locales/` and the card TSV files in `src/assets/locales/`. The service archive carries both sets. Keep keys and interpolation arguments in sync. If a card message introduces a new glyph, add it to the renderer atlas inventory and rerun `python3 tools/build-card-art.py --atlas-only /path/to/barlow src/assets` using the Barlow Medium and SemiBold font files.
+
+The large headline is pre-encoded per locale. After changing it in the card catalog, run `python3 tools/build-card-headings.py /path/to/Barlow-SemiBold.ttf src/assets/headings`. The Polish top is part of the shared reference artwork.

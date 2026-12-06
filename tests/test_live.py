@@ -98,8 +98,10 @@ def main():
                     received.append(data)
             assert received == [idr, predicted]
             source.settimeout(2)
-            for preset, key in enumerate([106, 104, 100, 101, 102, 103]):
-                press = ('{"buttonName":"PRESET_%d","buttonPressMode":"SHORT"}' % preset).encode()
+            buttons = [(preset, key, "SHORT") for preset, key in enumerate([106, 104, 100, 101, 102, 103])]
+            buttons.extend([(2, 111, "LONG"), (3, 112, "LONG")])
+            for preset, key, press_mode in buttons:
+                press = ('{"buttonName":"PRESET_%d","buttonPressMode":"%s"}' % (preset, press_mode)).encode()
                 os.write(
                     master,
                     frame(4, 1, 7, 0, 1, struct.pack(">III", 0x20008003, 0, len(press)) + press),

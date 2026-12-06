@@ -20,6 +20,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <errno.h>
+#include <time.h>
+#include <poll.h>
 #include <limits.h>
 #include <net/if.h>
 #include <sys/ioctl.h>
@@ -175,6 +177,38 @@ static int request(const char *command)
     return strncmp(reply, "FAIL", 4) && strncmp(reply, "UNKNOWN", 7) ? 0 : -1;
 }
 static int ok(const char *command) { return !request(command) && !strcmp(reply, "OK\n"); }
+/* SCAN only acknowledges the request. Keep the configuration lock until results arrive. */
+static int wait_for_scan(void)
+{
+    if (send(sock, "SCAN", 4, 0) != 4)
+        return 0;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    long long deadline = now.tv_sec * 1000LL + now.tv_nsec / 1000000 + 15000;
+    int accepted = 0;
+    for (;;) {
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        long long left = deadline - now.tv_sec * 1000LL - now.tv_nsec / 1000000;
+        struct pollfd fd = {.fd = sock, .events = POLLIN};
+        if (left <= 0 || poll(&fd, 1, (int)left) <= 0)
+            return 0;
+        ssize_t n = recv(sock, reply, sizeof reply - 1, 0);
+        if (n <= 0)
+            return 0;
+        reply[n] = 0;
+        if (reply[0] != '<') {
+            if (strcmp(reply, "OK\n"))
+                return 0;
+            accepted = 1;
+        } else if (accepted) {
+            const char *event = strchr(reply, '>');
+            if (event && !strncmp(event + 1, "CTRL-EVENT-SCAN-RESULTS", 23))
+                return 1;
+            if (event && !strncmp(event + 1, "CTRL-EVENT-SCAN-FAILED", 22))
+                return 0;
+        }
+    }
+}
 static void json(const char *s)
 {
     putchar('"');
@@ -466,7 +500,8 @@ int main(int argc, char **argv)
     umask(077);
     atexit(cleanup);
     alarm(15);
-    int has_device = present();
+    int enabled = !access(ROOT "/diagnostics.sh", F_OK);
+    int has_device = enabled && present();
     if (argc == 2) {
         if (!strcmp(argv[1], "--oem-ready"))
             return oem_ready() ? 0 : 1;
@@ -546,6 +581,7 @@ int main(int argc, char **argv)
     }
     if (!trusted())
         return error(403, "Otwórz panel przez adres IP dongla w tej samej sieci.");
+    if (!enabled) return error(403, "Diagnostyka jest wyłączona.");
     const char *method = env("REQUEST_METHOD");
     if (!strcmp(method, "GET")) {
         if (!strcmp(env("QUERY_STRING"), "diagnostics=1")) {
@@ -560,7 +596,12 @@ int main(int argc, char **argv)
     }
     if (strcmp(method, "POST"))
         return error(405, "Niedozwolona metoda.");
-    if (strcmp(env("CONTENT_TYPE"), "application/x-www-form-urlencoded"))
+    const char *content_type = env("CONTENT_TYPE");
+    const char form_type[] = "application/x-www-form-urlencoded";
+    size_t type_len = strcspn(content_type, ";");
+    while (type_len && (content_type[type_len - 1] == ' ' || content_type[type_len - 1] == '\t'))
+        type_len--;
+    if (type_len != sizeof form_type - 1 || strncasecmp(content_type, form_type, type_len))
         return error(415, "Niepoprawny format żądania.");
     const char *length = env("CONTENT_LENGTH");
     long size = 0;
@@ -607,8 +648,19 @@ int main(int argc, char **argv)
     if (!strcmp(action, "ssh-on"))
         return key && *key ? configure_ssh(key) : error(400, "Wprowadź klucz publiczny Ed25519.");
     if (!strcmp(action, "scan")) {
-        if (!ok("SCAN"))
+        if (!ok("ATTACH"))
             return error(503, "Nie można rozpocząć skanowania.");
+        int complete = wait_for_scan();
+        send(sock, "DETACH", 6, 0);
+        if (!complete)
+            return error(503, "Nie można rozpocząć skanowania.");
+        header(200);
+        puts("{\"ok\":true}");
+        return 0;
+    }
+    if (!strcmp(action, "disconnect")) {
+        if (!ok("DISCONNECT"))
+            return error(503, "Operacja nie powiodła się.");
         header(200);
         puts("{\"ok\":true}");
         return 0;

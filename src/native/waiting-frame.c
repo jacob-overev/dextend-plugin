@@ -141,7 +141,7 @@ static int first_mb(const unsigned char *payload, size_t size)
 
 static int write_frame(size_t size)
 {
-    unsigned count = 0;
+    unsigned rows = 0;
     for (size_t start = start_code(base, size, 0); start < size;) {
         size_t nal = start + (base[start + 2] ? 3 : 4);
         if (nal >= size)
@@ -149,14 +149,15 @@ static int write_frame(size_t size)
         size_t end = start_code(base, size, nal + 1);
         int mb = (base[nal] & 31) == 5 ? first_mb(base + nal + 1, end - nal - 1) : -1;
         if (mb >= 630 && mb <= 830 && (mb - 630) % 40 == 0) {
-            if (render_slice((unsigned)(mb - 630) / 40, (unsigned)mb))
+            unsigned row = (unsigned)(mb - 630) / 40;
+            if ((rows & (1U << row)) || render_slice(row, (unsigned)mb))
                 return -1;
-            ++count;
+            rows |= 1U << row;
         } else if (append(base + start, end - start))
             return -1;
         start = end;
     }
-    return count == 6 ? 0 : -1;
+    return rows == (1U << (HEIGHT / 16)) - 1 ? 0 : -1;
 }
 
 static void draw(const char *value, unsigned y)

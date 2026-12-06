@@ -4,60 +4,104 @@
   Copyright (c) 2026 Overev | https://overev.com/
 -->
 
-<html lang="en">
-  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<html lang="pl">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Dextend Updater</title>
+  <script defer src="../i18n.js?v=build-language"></script>
   <style>
-    html,
-    body,
-    iframe {
-      margin: 0;
-      width: 100%;
-      height: 100%;
-      border: 0;
+    :root { color-scheme: dark; --bg: #09090b; --text: #e4e2df; --muted: #aaaab4; --accent: #ff8589; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; }
+    #notice, iframe { position: fixed; inset: 0; width: 100%; height: 100%; }
+    #notice { display: flex; overflow: auto; padding: 1.5rem; text-align: center; }
+    #notice[hidden], .delayed-only, .delayed .waiting-only { display: none; }
+    .delayed .delayed-only { display: block; }
+    #notice:not([hidden]) + iframe { visibility: hidden; }
+    html.update-in-progress, .update-in-progress body { overscroll-behavior-y: contain; }
+    iframe { border: 0; }
+    .content { margin: auto; width: min(100%, 25rem); }
+    .dial {
+      position: relative; display: grid; place-items: center; width: 6rem; height: 6rem; margin: 0 auto 1.5rem;
+      border-radius: 50%; background: #141418; color: #c4363a;
     }
-    body {
-      background: #09090b;
-      color: #e4e2df;
-      font: 16px monospace;
+    .dial::after {
+      content: ""; position: absolute; inset: 0; border: 2px solid #36363e;
+      border-top-color: currentColor; border-radius: inherit;
     }
-    a {
-      color: #ff8589;
+    .dial img { display: block; width: 56%; height: auto; }
+    @media (prefers-reduced-motion: no-preference) {
+      .dial::after { animation: turn 1.4s linear infinite; }
+      @keyframes turn { to { transform: rotate(1turn); } }
     }
-    p {
-      padding: 1rem;
-    }
+    .delayed .dial::after { animation: none; }
+    h1 { margin: 0; font-size: clamp(1.35rem, 5vw, 1.75rem); line-height: 1.2; letter-spacing: -.025em; }
+    p { margin: .65rem auto 0; max-width: 32ch; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem; margin-top: 1.35rem; }
+    a, button { min-height: 2.75rem; padding: .65rem .85rem; font: inherit; font-size: .875rem; }
+    a { display: inline-flex; align-items: center; gap: .5rem; color: var(--text); text-underline-offset: .2em; }
+    a svg { width: 1rem; height: 1rem; color: var(--accent); flex: none; }
+    button { border: 1px solid #754246; border-radius: .5rem; background: #25181a; color: var(--text); cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   </style>
-  <p id="notice">
-    Dextend Updater ·
-    <a href="https://updater.getdextend.com" target="_blank" rel="noopener">Open / Otwórz</a
-    ><br />Sign in on the website first if needed. / W razie potrzeby zaloguj się najpierw na
-    stronie.
-  </p>
+  <noscript><style>.waiting-only { display: none; } .dial::after { animation: none; }</style></noscript>
+  <main id="notice">
+    <div class="content">
+      <div class="dial">
+        <img src="../assets/dextend-mark.svg" width="310" height="221" alt="Dextend" />
+      </div>
+      <div role="status">
+        <h1 class="waiting-only" data-i18n>Otwieranie aktualizatora…</h1>
+        <h1 class="delayed-only" data-i18n>To trwa dłużej niż zwykle</h1>
+        <p class="waiting-only" data-i18n>Pozostań w sieci Wi-Fi adaptera.</p>
+        <p class="delayed-only" data-i18n>Sprawdź dostęp do internetu, pozostając w sieci Wi-Fi adaptera.</p>
+      </div>
+      <div class="actions">
+        <button class="delayed-only" id="retry" type="button" data-i18n>Ponów połączenie</button>
+        <a href="https://updater.getdextend.com/" target="_blank" rel="noopener">
+          <span data-i18n>Otwórz w nowej karcie</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9m-1-8H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></svg>
+        </a>
+      </div>
+    </div>
+  </main>
   <iframe
     title="Dextend Updater"
     id="updater"
-    src="https://updater.getdextend.com/"
     referrerpolicy="origin"
   ></iframe>
   <script>
     'use strict';
     const site = 'https://updater.getdextend.com',
       frame = document.querySelector('iframe');
+    const notice = document.getElementById('notice');
+    // The iframe loads and exchanges requests while the loading screen is visible.
+    const minimumDisplay = new Promise(resolve => {
+      requestAnimationFrame(() => setTimeout(resolve, 3000));
+    });
+    let updaterReady = false;
+    const slowLoad = setTimeout(() => notice.classList.add('delayed'), 10000);
+    document.getElementById('retry').addEventListener('click', () => location.reload());
     const api = new URL(location.href);
     api.port = '8765';
     api.pathname = '/';
     api.search = '';
     api.hash = '';
     const paths = /^\/v1\/(info|status|log|begin|install|reboot|cancel|chunk\?offset=[0-9]{1,7})$/;
+    function warnBeforeLeaving(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
     window.addEventListener('message', async (e) => {
-      if (
-        e.origin !== site ||
-        e.source !== frame.contentWindow ||
-        !e.data ||
-        e.data.type !== 'dextend-request'
-      )
+      if (e.origin !== site || e.source !== frame.contentWindow || !e.data) return;
+      if (e.data.type === 'dextend-update-active') {
+        if (typeof e.data.active !== 'boolean') return;
+        document.documentElement.classList.toggle('update-in-progress', e.data.active);
+        if (e.data.active) window.addEventListener('beforeunload', warnBeforeLeaving);
+        else window.removeEventListener('beforeunload', warnBeforeLeaving);
         return;
+      }
+      if (e.data.type !== 'dextend-request') return;
       const { id, path, method, token, body } = e.data;
       if (
         !Number.isSafeInteger(id) ||
@@ -67,7 +111,11 @@
         (body && (body.byteLength || body.length) > 65536)
       )
         return;
-      document.querySelector('#notice').hidden = true;
+      if (!updaterReady) {
+        updaterReady = true;
+        clearTimeout(slowLoad);
+        minimumDisplay.then(() => { notice.hidden = true; });
+      }
       try {
         const headers = {};
         if (token) headers['X-Dextend-Token'] = token;
@@ -89,8 +137,20 @@
         );
       }
     });
+    const updaterURL = new URL(site);
+    const noticeLink = document.querySelector('#notice a');
+    let panelLanguage = new URLSearchParams(location.search).get('lang');
+    if (panelLanguage) updaterURL.searchParams.set('lang', panelLanguage);
+    noticeLink.href = updaterURL.href;
+    document.addEventListener('dextend-languagechange', () => {
+      panelLanguage = document.documentElement.lang;
+      updaterURL.searchParams.set('lang', panelLanguage);
+      noticeLink.href = updaterURL.href;
+      frame.contentWindow.postMessage({ type: 'dextend-language', language: panelLanguage }, site);
+    });
     frame.addEventListener('load', () =>
-      frame.contentWindow.postMessage({ type: 'dextend-bridge' }, site),
+      frame.contentWindow.postMessage({ type: 'dextend-bridge', language: panelLanguage }, site),
     );
+    frame.src = updaterURL.href;
   </script>
 </html>

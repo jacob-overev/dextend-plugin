@@ -24,11 +24,15 @@
 #include <time.h>
 #include <unistd.h>
 #include "aa-sps.h"
+#include "joystick.h"
+#include "sdl-control.h"
+#define JSMN_STATIC
+#include "third-party/jsmn/jsmn.h"
 
 #define MAX_FRAME (1024U * 1024U)
 static volatile sig_atomic_t stopped;
 static FILE *log_file;
-static int usb_logging;
+static int usb_logging, diagnostics_off;
 static unsigned ipc_diagnostic_count;
 static const char *log_path;
 static FILE *trace_file;
@@ -37,10 +41,24 @@ static unsigned char rx[MAX_FRAME + 12];
 static size_t rx_len;
 static unsigned version = 4, session, next_message = 1;
 static unsigned char rpc_hash[4];
+static uint32_t v5_hash;
+static unsigned offered_width, offered_height, video_start_failures, usb_open_count;
+enum video_capability { VIDEO_UNKNOWN, VIDEO_QUERY, VIDEO_AVAILABLE, VIDEO_UNAVAILABLE };
+static enum video_capability capability;
+static uint64_t capability_deadline;
+static int usb_video_permitted = 1;
+static uint64_t last_data_ack;
+static int modern_start, incompatible_video, carplay_ready;
+static struct aa_geometry aa_geometry = AA_YAMAHA_GEOMETRY, aa_configured = AA_YAMAHA_GEOMETRY;
+static int aa_geometry_active;
 static int have_rpc_hash, ending_rpc, end_rpc_ack;
 static unsigned long video_tx_count, video_tx_bytes, video_ack_count;
 /* Opt-in diagnostic bound, not a guarantee against decoder faults. */
 static int video_guard, video_guard_blocked;
+static uint64_t last_video_ack_progress;
+static uint32_t peer_frame_number;
+static int have_peer_frame_number;
+static unsigned guard_restarts;
 static unsigned long video_guard_sent, video_guard_acked, video_guard_written;
 static unsigned aa_mode;
 
@@ -71,7 +89,7 @@ static void marker(const char *name, const char *value)
 static void projection_event(const char *stage)
 {
     char path[4096];
-    if (!runtime_dir || snprintf(path, sizeof(path), "%s/projection-events", runtime_dir) >=
+    if (diagnostics_off || !runtime_dir || snprintf(path, sizeof(path), "%s/projection-events", runtime_dir) >=
                             (int)sizeof(path))
         return;
     int fd = open(path, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_CREAT, 0600);
@@ -100,7 +118,7 @@ static void unmark(const char *name)
 struct tx_item {
     struct tx_item *next;
     size_t size, offset;
-    int video;
+    int video, waiting_card;
     unsigned char data[];
 };
 static struct tx_item *tx_head, *tx_tail;
@@ -136,6 +154,7 @@ static void put32(unsigned char *p, uint32_t x)
 }
 static void event(const char *level, const char *fmt, ...)
 {
+    if (diagnostics_off) return;
     if (usb_logging) {
         /* Only the recorder creates the parent directory. Each write uses
          * the current session, including after an unplug and reinsert. */
@@ -230,57 +249,107 @@ static int write_all(const void *data, size_t size)
     }
     return stopped ? -1 : 0;
 }
+static unsigned rpc_mtu = 131072, video_mtu = 131072;
+static size_t frame_header(unsigned char *p, unsigned ver, unsigned kind, unsigned svc,
+                           unsigned info, unsigned sess, size_t length, unsigned message)
+{
+    p[0] = (unsigned char)((ver << 4) | kind);
+    p[1] = (unsigned char)svc;
+    p[2] = (unsigned char)info;
+    p[3] = (unsigned char)sess;
+    put32(p + 4, (unsigned)length);
+    if (ver == 1)
+        return 8;
+    put32(p + 8, message);
+    return 12;
+}
+
 static int send_frame(unsigned ver, unsigned kind, unsigned svc, unsigned info, unsigned sess,
                       const void *payload, size_t length)
 {
-    if (length > MAX_FRAME || (ver == 1 && length > 1500))
+    unsigned mtu = svc == 11 ? video_mtu : rpc_mtu;
+    size_t header = ver == 1 ? 8 : 12;
+    int video = svc == 11 && kind == 1;
+    if (length > MAX_FRAME || !mtu || (ver == 1 && length > 1500))
         return -1;
-    unsigned char hdr[12] = {0};
-    size_t hlen = ver == 1 ? 8 : 12;
-    hdr[0] = (unsigned char)((ver << 4) | kind);
-    hdr[1] = (unsigned char)svc;
-    hdr[2] = (unsigned char)info;
-    hdr[3] = (unsigned char)sess;
-    put32(hdr + 4, (uint32_t)length);
-    if (ver != 1)
-        put32(hdr + 8, next_message++);
-    if (svc == 11 && kind == 1) {
+    unsigned chunks = kind == 1 && length > mtu ? (unsigned)((length + mtu - 1) / mtu) : 0;
+    size_t total = length + header + (chunks ? 8 + chunks * header : 0);
+    if (live_mode && (link_fd < 0 || ccu_failed))
+        return -1;
+    if (total > 512 * 1024 || (live_mode && tx_bytes + total > 512 * 1024)) {
+        if (video && live_mode) {
+            event("WARN", "VIDEO_QUEUE_RESYNC queued=%zu access_unit=%zu", tx_bytes, length);
+            invalidate_video();
+            return 1;
+        }
+        event("ERROR", "CCU_TX_QUEUE_FULL bytes=%zu", tx_bytes);
+        ccu_failed = 1;
+        return -1;
+    }
+    struct tx_item *item = malloc(sizeof(*item) + total);
+    if (!item) {
+        ccu_failed = 1;
+        return -1;
+    }
+    *item = (struct tx_item){.size = total, .video = video};
+    unsigned message = ver == 1 ? 0 : next_message++;
+    if (ver == 5 && kind == 0 && info == 4)
+        message = v5_hash;
+    unsigned char *wire = item->data;
+    const unsigned char *source = payload;
+    size_t left = length;
+    if (chunks) {
+        frame_header(wire, ver, 2, svc, 0, sess, 8, message);
+        put32(wire + header, (unsigned)length);
+        put32(wire + header + 4, chunks);
+        trace_frame(1, wire, header + 8, NULL, 0);
+        wire += header + 8;
+    }
+    for (unsigned i = 0; i < (chunks ? chunks : 1); i++) {
+        size_t size = chunks && left > mtu ? mtu : left;
+        unsigned seq = chunks ? (i + 1 == chunks ? 0 : i % 255 + 1) : info;
+        frame_header(wire, ver, chunks ? 3 : kind, svc, seq, sess, size, message);
+        if (size) {
+            memcpy(wire + header, source, size);
+            source += size;
+        }
+        trace_frame(1, wire, header + size, NULL, 0);
+        wire += header + size;
+        left -= size;
+    }
+    if (video) {
         video_tx_count++;
         video_tx_bytes += length;
     } else
         event("TX", "SDL v%u kind=%u service=%u info=%u session=%u bytes=%zu message=%u", ver, kind,
-              svc, info, sess, length, ver == 1 ? 0 : next_message - 1);
-    trace_frame(1, hdr, hlen, payload, length);
-    if (live_mode) {
-        if (link_fd < 0 || ccu_failed)
-            return -1;
-        if (tx_bytes + hlen + length > 512 * 1024) {
-            event("ERROR", "CCU_TX_QUEUE_FULL bytes=%zu", tx_bytes);
-            ccu_failed = 1;
-            return -1;
-        }
-        struct tx_item *item = malloc(sizeof(*item) + hlen + length);
-        if (!item) {
-            ccu_failed = 1;
-            return -1;
-        }
-        *item = (struct tx_item){.size = hlen + length, .video = (svc == 11 && kind == 1)};
-        memcpy(item->data, hdr, hlen);
-        if (length)
-            memcpy(item->data + hlen, payload, length);
-        if (tx_tail)
-            tx_tail->next = item;
-        else {
-            tx_head = item;
-            tx_progress = mono_ms();
-        }
-        tx_tail = item;
-        tx_bytes += item->size;
-        return 0;
+              svc, info, sess, length, message);
+    if (!live_mode) {
+        int result = write_all(item->data, total);
+        free(item);
+        return result;
     }
-    if (write_all(hdr, hlen))
-        return -1;
-    return length ? write_all(payload, length) : 0;
+    /* Queue complete SDL messages so HMI loss can only discard untouched ones. */
+    if (kind == 0 && svc == 0 && aa_mode && video_guard && ver >= 2 && ver <= 4) {
+        struct tx_item **at = &tx_head;
+        while (*at && (!(*at)->video || (*at)->offset))
+            at = &(*at)->next;
+        if (*at) {
+            /* A queued AA picture may wait for credit. Heartbeat remains independent. */
+            item->next = *at;
+            *at = item;
+            tx_bytes += total;
+            return 0;
+        }
+    }
+    if (tx_tail)
+        tx_tail->next = item;
+    else {
+        tx_head = item;
+        tx_progress = mono_ms();
+    }
+    tx_tail = item;
+    tx_bytes += total;
+    return 0;
 }
 static int send_rpc_registration(void)
 {
@@ -304,17 +373,75 @@ static int send_rpc_registration(void)
         event("INFO", "RegisterAppInterface request JSON=%s", json);
     return send_frame(version, 1, 7, 0, session, buf, 12 + jlen);
 }
+static int start_rpc(void)
+{
+    unsigned char doc[40];
+    if (!modern_start)
+        return send_frame(1, 0, 7, 1, 0, NULL, 0);
+    size_t n = bson_finish(doc, bson_string(doc + 4, "protocolVersion", "5.3.0"));
+    return send_frame(1, 0, 7, 1, 0, doc, n);
+}
+
+static void modern_rpc_retry(void)
+{
+    modern_start = 1;
+    event("STAGE", "RPC_RETRY_WITH_PROTOCOL_VERSION");
+    if (start_rpc())
+        ccu_failed = 1;
+}
+
+static int end_service(unsigned service)
+{
+    if (version < 5)
+        return send_frame(version, 0, service, 4, session, have_rpc_hash ? rpc_hash : NULL,
+                          have_rpc_hash ? 4 : 0);
+    if (service != 7)
+        return send_frame(version, 0, service, 4, session, NULL, 0);
+    unsigned char doc[24];
+    size_t n = bson_finish(doc, bson_int(doc + 4, "hashId", v5_hash));
+    return send_frame(version, 0, service, 4, session, doc, n);
+}
+
+static void source_dimensions(int phone, unsigned *width, unsigned *height)
+{
+    *width = phone && aa_mode ? 800 - aa_geometry.left - aa_geometry.right : 640;
+    *height = phone && aa_mode ? 480 - aa_geometry.top - aa_geometry.bottom : 360;
+}
+
+static int profile_matches_source(int phone)
+{
+    unsigned width, height;
+    source_dimensions(phone, &width, &height);
+    return version < 5 || (width == offered_width && height == offered_height);
+}
+
 static int send_video_start(void)
 {
-    /* Protocol v4 allows empty StartService payload. Resolution/codec are
-       negotiated through RegisterAppInterface capabilities in later versions. */
-    return send_frame(version, 0, 11, 1, session, NULL, 0);
+    if (version < 5)
+        return send_frame(version, 0, 11, 1, session, NULL, 0);
+    unsigned char doc[100];
+    source_dimensions(carplay_ready, &offered_width, &offered_height);
+    unsigned char *at = bson_int(doc + 4, "width", offered_width);
+    at = bson_int(at, "height", offered_height);
+    at = bson_string(at, "videoCodec", "H264");
+    at = bson_string(at, "videoProtocol", "RAW");
+    size_t n = bson_finish(doc, at);
+    return send_frame(version, 0, 11, 1, session, doc, n);
+}
+static int uses_video_acks(void)
+{
+    return live_mode && video_guard && version >= 2 && version <= 4;
 }
 static int send_video(const unsigned char *data, size_t length)
 {
-    if (live_mode && video_guard) {
+    if (live_mode && length > MAX_FRAME) {
+        event("WARN", "VIDEO_ACCESS_UNIT_SKIPPED bytes=%zu", length);
+        invalidate_video();
+        return 1;
+    }
+    if (uses_video_acks()) {
         if (video_guard_blocked)
-            return 0;
+            return 1;
         /* AA command 12 also changes video focus. Absorb short ACK bursts
          * locally before discarding an access unit and requesting an IDR. */
         unsigned capacity = aa_mode ? 12 : 4;
@@ -323,24 +450,20 @@ static int send_video(const unsigned char *data, size_t length)
             video_guard_blocked = 1;
             event("WARN", "VIDEO_GUARD_PAUSED sent=%lu acked=%lu; waiting for all outstanding ACKs",
                   video_guard_sent, video_guard_acked);
-            return 0;
+            return 1;
         }
     }
-    if (length + 12 <= 131084) {
-        int result = send_frame(version, 1, 11, 0, session, data, length);
-        if (!result)
-            video_guard_sent++;
-        return result;
-    }
-    event("ERROR", "Video access unit too large for one SDL frame: %zu", length);
-    return -1;
+    int result = send_frame(version, 1, 11, 0, session, data, length);
+    if (!result && uses_video_acks())
+        video_guard_sent++;
+    return result;
 }
-static int registered, hmi_full, video_requested, video_ack, buttons_requested;
+static int registered, hmi_full, video_allowed, video_requested, video_ack, buttons_requested;
 /* A waiting card and the phone must never share a decoder configuration. */
 static int video_source, video_ending; /* source: 0 unset, 1 card, 2 phone */
 static uint64_t video_end_deadline, startup_refresh_at;
 static unsigned startup_refresh_ms = 2000;
-static void forward_button(unsigned preset);
+static void forward_button(unsigned preset, int long_press);
 static unsigned diagnostic_correlation = 1000;
 static void diagnostic_rpc(unsigned fn, const unsigned char *json, size_t n)
 {
@@ -402,59 +525,237 @@ static void subscribe_buttons(void)
         event("INPUT", "SUBSCRIBE %s correlation=%u", buttons[i], 101 + i);
     }
 }
+static uint64_t last_source_frame, last_usb_video, last_peer_frame;
+static uint64_t source_video_at, source_probe_at;
+
+/* Time spent with projection suspended is outside the response window. */
+static void resume_video_watchdogs(void)
+{
+    uint64_t now = mono_ms();
+    source_probe_at = 0;
+    if (carplay_ready)
+        source_video_at = now;
+    last_video_ack_progress = now;
+}
+static void recovery_snapshot(const char *reason)
+{
+    char status[256];
+    snprintf(status, sizeof(status),
+             "RECOVERY_%s source_ms=%llu usb_video_ms=%llu ccu_rx_ms=%llu data_ack_ms=%llu session=%u "
+             "full=%d allowed=%d video_ack=%d queued_bytes=%zu",
+             reason, (unsigned long long)last_source_frame, (unsigned long long)last_usb_video,
+             (unsigned long long)last_peer_frame, (unsigned long long)last_data_ack, session, hmi_full, video_allowed, video_ack, tx_bytes);
+    projection_event(status);
+    event("RECOVERY", "%s", status);
+}
 static void maybe_start_video(void)
 {
-    if (registered && hmi_full && !video_requested && !video_ending && !ending_rpc &&
+    if ((incompatible_video || video_start_failures) && !profile_matches_source(carplay_ready)) {
+        incompatible_video = 0;
+        video_start_failures = 0;
+    }
+    if (version == 5 && (!usb_video_permitted || capability != VIDEO_AVAILABLE))
+        return;
+    if (registered && video_allowed && !incompatible_video && video_start_failures < 3 && guard_restarts < 2 && !video_requested && !video_ending && !ending_rpc &&
         mono_ms() >= video_retry_at) {
-        subscribe_buttons();
-        show_navigation(1);
+        if (hmi_full) {
+            subscribe_buttons();
+            show_navigation(1);
+        }
         video_requested = 1;
         video_deadline = mono_ms() + 8000;
-        event("STAGE", "HMI_FULL_AND_REGISTERED: requesting video service");
+        event("STAGE", "HMI_VIDEO_ALLOWED_AND_REGISTERED: requesting video service");
         send_video_start();
     }
 }
-/* Match a top-level JSON member, ignoring whitespace outside strings. */
-static int json_top_equals(const char *j, size_t n, const char *key, const char *value)
+struct json_span {
+    const char *p;
+    size_t n;
+};
+
+/* Walk one JSON object without allocating a token per advertised capability. */
+static struct json_span json_member(struct json_span obj, const char *key)
 {
-    unsigned depth = 0;
-    for (size_t i = 0; i < n; i++) {
-        if (j[i] == '{' || j[i] == '[') {
-            depth++;
-            continue;
-        }
-        if (j[i] == '}' || j[i] == ']') {
-            if (depth)
-                depth--;
-            continue;
-        }
-        if (j[i] != '"')
-            continue;
-        size_t start = ++i;
-        while (i < n && j[i] != '"') {
-            if (j[i] == '\\' && i + 1 < n)
+    const char *p = obj.p;
+    size_t n = obj.n, i = 0;
+    while (i < n && isspace((unsigned char)p[i]))
+        i++;
+    if (i == n || p[i++] != '{')
+        return (struct json_span){0};
+    while (i < n) {
+        while (i < n && isspace((unsigned char)p[i]))
+            i++;
+        if (i == n || p[i++] != '"')
+            break;
+        size_t start = i;
+        while (i < n && p[i] != '"') {
+            if (p[i] == '\\' && i + 1 < n)
                 i++;
             i++;
         }
-        if (i >= n)
+        int match = i - start == strlen(key) && !memcmp(p + start, key, i - start);
+        if (i == n)
+            break;
+        i++;
+        while (i < n && isspace((unsigned char)p[i]))
+            i++;
+        if (i == n || p[i++] != ':')
+            break;
+        while (i < n && isspace((unsigned char)p[i]))
+            i++;
+        start = i;
+        unsigned depth = 0;
+        int quoted = 0;
+        for (; i < n; i++) {
+            char c = p[i];
+            if (quoted && c == '\\' && i + 1 < n)
+                i++;
+            else if (c == '"')
+                quoted = !quoted;
+            else if (!quoted) {
+                if (!depth && (c == ',' || c == '}'))
+                    break;
+                if (c == '{' || c == '[')
+                    depth++;
+                else if ((c == '}' || c == ']') && depth)
+                    depth--;
+            }
+        }
+        if (i == n)
+            break;
+        size_t end = i;
+        while (end > start && isspace((unsigned char)p[end - 1]))
+            end--;
+        if (match)
+            return (struct json_span){p + start, end - start};
+        if (p[i++] != ',')
+            break;
+    }
+    return (struct json_span){0};
+}
+static int json_top_equals(const char *j, size_t n, const char *key, const char *value)
+{
+    struct json_span field = json_member((struct json_span){j, n}, key);
+    return field.p && (!value || (strlen(value) == field.n && !memcmp(field.p, value, field.n)));
+}
+
+static int main_window(const char *j, size_t n)
+{
+    return !json_top_equals(j, n, "windowID", NULL) || json_top_equals(j, n, "windowID", "0") ||
+           json_top_equals(j, n, "windowID", "null");
+}
+
+static unsigned display_width, display_height;
+static unsigned dimension(struct json_span resolution, const char *field)
+{
+    struct json_span value = json_member(resolution, field);
+    if (!value.n || value.n > 4)
+        return 0;
+    unsigned result = 0;
+    for (size_t i = 0; i < value.n; i++) {
+        if (!isdigit((unsigned char)value.p[i]))
             return 0;
-        if (depth != 1 || i - start != strlen(key) || memcmp(j + start, key, i - start))
-            continue;
-        size_t pos = i + 1;
-        while (pos < n && isspace((unsigned char)j[pos]))
-            pos++;
-        if (pos == n || j[pos++] != ':')
-            continue;
-        while (pos < n && isspace((unsigned char)j[pos]))
-            pos++;
-        size_t len = strlen(value);
-        if (len > n - pos || memcmp(j + pos, value, len))
+        result = result * 10 + (unsigned)(value.p[i] - '0');
+    }
+    return result >= 32 ? result : 0;
+}
+
+static struct aa_geometry display_geometry(struct aa_geometry configured)
+{
+    const struct aa_geometry legacy = AA_YAMAHA_GEOMETRY;
+    if (!display_width || !display_height || (display_width == 640 && display_height == 360) ||
+        configured.width != legacy.width || configured.height != legacy.height ||
+        configured.left != legacy.left || configured.right != legacy.right ||
+        configured.top != legacy.top || configured.bottom != legacy.bottom)
+        return configured;
+    unsigned width = 800, height = 480;
+    if (display_width * height > display_height * width)
+        height = width * display_height / display_width;
+    else
+        width = height * display_width / display_height;
+    width = (width < display_width ? width : display_width) & ~3U;
+    height = (height < display_height ? height : display_height) & ~3U;
+    if (width < 32 || height < 32)
+        return configured;
+    unsigned x = (800 - width) / 2, y = (480 - height) / 2;
+    return (struct aa_geometry){width, height, x, x, y, y};
+}
+
+static char negotiated_sdl[12];
+static void publish_sdl_details(void)
+{
+    if (!live_mode || !runtime_dir || !*negotiated_sdl)
+        return;
+    char path[512], next[512];
+    if (snprintf(path, sizeof path, "%s/card-sdl", runtime_dir) >= (int)sizeof path ||
+        snprintf(next, sizeof next, "%s/card-sdl.new", runtime_dir) >= (int)sizeof next)
+        return;
+    FILE *f = fopen(next, "w");
+    if (f) {
+        int ok = display_width && display_height
+                     ? fprintf(f, "v%s-%ux%u\n", negotiated_sdl, display_width, display_height) > 0
+                     : fprintf(f, "v%s\n", negotiated_sdl) > 0;
+        if (fclose(f) || !ok || rename(next, path))
+            unlink(next);
+    }
+}
+
+static void apply_display_size(struct json_span resolution)
+{
+    unsigned width = dimension(resolution, "resolutionWidth"), height = dimension(resolution, "resolutionHeight");
+    if (!width || !height)
+        return;
+    display_width = width;
+    display_height = height;
+    publish_sdl_details();
+    event("STAGE", "DISPLAY_RESOLUTION width=%u height=%u", width, height);
+    if (aa_mode && aa_geometry_active) {
+        struct aa_geometry desired = display_geometry(aa_configured);
+        if (desired.width != aa_geometry.width || desired.height != aa_geometry.height) {
+            event("STAGE", "AA_DISPLAY_CHANGED next_view=%ux%u", desired.width, desired.height);
+            marker("phone-restart", "display_geometry_changed");
+        }
+    }
+}
+
+static int raw_h264_supported(struct json_span formats)
+{
+    if (!formats.p)
+        return 1; /* Host omitted its optional list. Validate StartService ACK. */
+    jsmn_parser parser;
+    jsmntok_t tokens[128];
+    jsmn_init(&parser);
+    int n = jsmn_parse(&parser, formats.p, formats.n, tokens, 128);
+    if (n < 1 || tokens[0].type != JSMN_ARRAY)
+        return 0;
+    for (int i = 1; i < n;) {
+        if (tokens[i].type != JSMN_OBJECT)
             return 0;
-        pos += len;
-        return pos == n || j[pos] == ',' || j[pos] == '}' || isspace((unsigned char)j[pos]);
+        int end = tokens[i].end;
+        const char *obj = formats.p + tokens[i].start;
+        size_t size = (size_t)(end - tokens[i].start);
+        if (json_top_equals(obj, size, "codec", "\"H264\"") &&
+            json_top_equals(obj, size, "protocol", "\"RAW\""))
+            return 1;
+        do { i++; } while (i < n && tokens[i].start < end);
     }
     return 0;
 }
+
+static void request_video_capability(void)
+{
+    static const char json[] = "{\"systemCapabilityType\":\"VIDEO_STREAMING\"}";
+    unsigned char payload[12 + sizeof(json) - 1];
+    put32(payload, 48);
+    put32(payload + 4, 48);
+    put32(payload + 8, sizeof(json) - 1);
+    memcpy(payload + 12, json, sizeof(json) - 1);
+    capability = VIDEO_QUERY;
+    capability_deadline = mono_ms() + 8000;
+    if (send_frame(version, 1, 7, 0, session, payload, sizeof(payload)))
+        ccu_failed = 1;
+}
+
 static void log_rpc(const unsigned char *p, size_t n)
 {
     if (n < 12) {
@@ -471,19 +772,53 @@ static void log_rpc(const unsigned char *p, size_t n)
     if (json_size && !usb_logging)
         event("JSON", "%.*s", (int)json_size, (const char *)(p + 12));
     if (typ == 1 && fn == 1 && corr == 1) {
+        if (!session || registered || ending_rpc)
+            return;
         const char *j = (const char *)(p + 12);
         if (json_top_equals(j, json_size, "success", "true")) {
+            struct json_span display = json_member((struct json_span){j, json_size}, "displayCapabilities");
+            struct json_span params = json_member(display, "screenParams");
+            struct json_span resolution = json_member(params, "resolution");
+            apply_display_size(resolution);
+            struct json_span hmi = json_member((struct json_span){j, json_size}, "hmiCapabilities");
+            struct json_span rpc = json_member((struct json_span){j, json_size}, "syncMsgVersion");
+            struct json_span model = json_member(json_member((struct json_span){j, json_size}, "vehicleType"), "model");
+            event("STAGE", "REGISTER_DETAILS model=%.*s rpc=%.*s",
+                  (int)(model.n < 64 ? model.n : 64), model.p ? model.p : "",
+                  (int)(rpc.n < 160 ? rpc.n : 160), rpc.p ? rpc.p : "");
+            if (version == 5) {
+                if (!usb_video_permitted || json_top_equals(hmi.p, hmi.n, "videoStreaming", "false")) {
+                    capability = VIDEO_UNAVAILABLE;
+                    projection_event(usb_video_permitted ? "VIDEO_UNAVAILABLE_HMI" : "VIDEO_UNAVAILABLE_USB_ROUTE");
+                } else
+                    request_video_capability();
+            }
             registered = 1;
             session_deadline = 0;
             event("STAGE", "REGISTERED: waiting for HMI_FULL on CCU");
             maybe_start_video();
         } else {
-            event("STAGE", "REGISTRATION_REJECTED");
+            struct json_span code = json_member((struct json_span){j, json_size}, "resultCode");
+            event("STAGE", "REGISTRATION_REJECTED result=%.*s", (int)(code.n < 80 ? code.n : 80),
+                  code.p ? code.p : "");
             ccu_failed = 1;
         }
-    } else if (typ == 1 && fn == 2) {
-        event("STAGE", "APP_UNREGISTER_RESPONSE: reconnecting CCU");
-        ccu_failed = 1;
+    } else if (typ == 1 && fn == 48 && corr == 48 && capability == VIDEO_QUERY) {
+        struct json_span root = {(const char *)p + 12, json_size};
+        struct json_span system = json_member(root, "systemCapability");
+        struct json_span video = json_member(system, "videoStreamingCapability");
+        int ok = json_top_equals(root.p, root.n, "success", "true") &&
+                 json_top_equals(system.p, system.n, "systemCapabilityType", "\"VIDEO_STREAMING\"") &&
+                 video.n && video.p[0] == '{' && raw_h264_supported(json_member(video, "supportedFormats"));
+        capability = ok ? VIDEO_AVAILABLE : VIDEO_UNAVAILABLE;
+        capability_deadline = 0;
+        if (ok)
+            apply_display_size(json_member(video, "preferredResolution"));
+        struct json_span bitrate = json_member(video, "maxBitrate");
+        event("STAGE", "VIDEO_CAPABILITY raw_h264=%d max_bitrate=%.*s", ok,
+              (int)(bitrate.n < 24 ? bitrate.n : 24), bitrate.p ? bitrate.p : "");
+        maybe_start_video();
+
     } else if (typ == 1 && fn == 13) {
         event("INPUT", "SHOW_RESULT correlation=%u accepted=%d", corr,
               json_top_equals((const char *)p + 12, json_size, "success", "true"));
@@ -502,27 +837,44 @@ static void log_rpc(const unsigned char *p, size_t n)
         }
         event("INPUT", "SUBSCRIBE_RESULT correlation=%u accepted=%d", corr, accepted);
     } else if (typ == 2 && fn == 32771 && hmi_full) {
+        const char *j = (const char *)p + 12;
+        if (!main_window(j, json_size))
+            return;
         for (unsigned i = 0; i < 7; i++) {
             char name[24];
             snprintf(name, sizeof(name), "\"PRESET_%u\"", i);
             if (json_top_equals((const char *)p + 12, json_size, "buttonName", name)) {
-                forward_button(i);
+                forward_button(i, json_top_equals(j, json_size, "buttonPressMode", "\"LONG\""));
             }
         }
     } else if (typ == 2 && fn == 32769) {
         registered = video_ack = 0;
-        event("STAGE", "APP_UNREGISTERED: reconnecting CCU");
+        struct json_span reason = json_member((struct json_span){(const char *)p + 12, json_size}, "reason");
+        event("STAGE", "APP_UNREGISTERED: reconnecting CCU reason=%.*s",
+              (int)(reason.n < 80 ? reason.n : 80), reason.p ? reason.p : "");
         if (live_mode)
             ccu_failed = 1;
         else
             stopped = 1;
     } else if (typ == 2 && fn == 32768 && json_size) {
         const char *j = (const char *)(p + 12);
-        int was_full = hmi_full;
+        if (!main_window(j, json_size))
+            return;
+        int was_full = hmi_full, was_allowed = video_allowed;
         hmi_full = json_top_equals(j, json_size, "hmiLevel", "\"FULL\"");
-        if (hmi_full != was_full) {
+        video_allowed = (hmi_full || json_top_equals(j, json_size, "hmiLevel", "\"LIMITED\"")) &&
+                        (!json_top_equals(j, json_size, "videoStreamingState", NULL) ||
+                         json_top_equals(j, json_size, "videoStreamingState", "null") ||
+                         json_top_equals(j, json_size, "videoStreamingState", "\"STREAMABLE\""));
+        if (hmi_full != was_full)
             projection_event(hmi_full ? "HMI_FULL" : "HMI_LEFT");
+        if (was_allowed != video_allowed) {
             invalidate_video();
+            if (video_allowed) {
+                resume_video_watchdogs();
+                guard_restarts = 0;
+                video_start_failures = 0;
+            }
         }
         if (hmi_full && !was_full) {
             /* Navigation re-entry is an explicit retry trigger for missing
@@ -534,38 +886,121 @@ static void log_rpc(const unsigned char *p, size_t n)
                     button_retry_at[i] = 0;
                 }
             video_retry_at = 0;
-            if (video_requested && !video_ack)
-                video_requested = 0;
-            if (video_ack)
+            if (video_ack && video_allowed)
                 show_navigation(1);
         }
-        event("STAGE", "HMI_STATUS full=%d", hmi_full);
+        event("STAGE", "HMI_STATUS full=%d video_allowed=%d", hmi_full, video_allowed);
         maybe_start_video();
     }
 }
+/* SDL permits interleaved messages. Keep allocation and lifetime bounded on the dongle. */
+struct rpc_parts {
+    unsigned char *data;
+    unsigned message, remaining, sequence;
+    size_t size, used;
+    uint64_t expires;
+};
+static struct rpc_parts rpc_parts[4];
+
+static void clear_parts(struct rpc_parts *parts)
+{
+    free(parts->data);
+    *parts = (struct rpc_parts){0};
+}
+
+static void rpc_fragment(unsigned kind, unsigned info, unsigned message,
+                         const unsigned char *data, size_t size)
+{
+    uint64_t now = mono_ms();
+    struct rpc_parts *active = NULL, *available = NULL;
+    for (size_t i = 0; i < sizeof(rpc_parts) / sizeof(rpc_parts[0]); i++) {
+        struct rpc_parts *part = &rpc_parts[i];
+        if (part->data && now >= part->expires)
+            clear_parts(part);
+        if (part->data && part->message == message)
+            active = part;
+        else if (!part->data)
+            available = part;
+    }
+    if (kind == 2) {
+        if (active)
+            clear_parts(active);
+        else
+            active = available;
+        if (!active || size != 8)
+            return;
+        unsigned total = be32(data), count = be32(data + 4);
+        if (total < 12 || total > 256 * 1024 || !count || count > total)
+            return;
+        active->data = malloc(total);
+        if (active->data) {
+            active->size = total;
+            active->message = message;
+            active->sequence = 1;
+            active->remaining = count;
+            active->expires = now + 8000;
+        }
+        return;
+    }
+    if (!active)
+        return;
+    size_t left = active->size - active->used;
+    int final = active->remaining == 1;
+    if (!size || size > left || final != (left == size) ||
+        info != (final ? 0 : active->sequence)) {
+        clear_parts(active);
+        return;
+    }
+    memcpy(active->data + active->used, data, size);
+    active->used += size;
+    active->remaining--;
+    active->sequence = active->sequence % 255 + 1;
+    active->expires = now + 8000;
+    if (final) {
+        log_rpc(active->data, active->used);
+        clear_parts(active);
+    }
+}
+
 static void process_frame(const unsigned char *p, size_t n)
 {
     unsigned ver = p[0] >> 4, kind = p[0] & 7, svc = p[1], info = p[2], sess = p[3];
     unsigned hlen = ver == 1 ? 8 : 12;
     uint32_t len = be32(p + 4);
     int start_ack = svc == 7 && kind == 0 && info == 2;
-    if ((start_ack && session) || (!start_ack && sess != session)) {
+    if ((session && ver != version) || (start_ack && session) || (!start_ack && sess != session)) {
         event("WARN", "STALE_SESSION_FRAME incoming=%u active=%u service=%u info=%u", sess, session,
               svc, info);
         return;
     }
-    if (!session && !start_ack && svc != 0)
+    if (!session && !start_ack && svc != 0 && !(svc == 7 && kind == 0 && info == 3))
         return;
-    last_ccu_rx = mono_ms();
+    last_peer_frame = last_ccu_rx = mono_ms();
     char hex[128];
     if (!usb_logging && !(svc == 11 && kind == 0 && info == 254))
         hex_prefix(p + hlen, len, hex, sizeof hex);
     trace_frame(2, p, n, NULL, 0);
     if (svc == 11 && kind == 0 && info == 254) {
+        if (!video_ack || video_ending)
+            return;
         video_ack_count++;
-        if (video_guard_acked < video_guard_written)
-            video_guard_acked++;
-        if (video_guard && video_guard_blocked && video_guard_acked == video_guard_sent) {
+        last_data_ack = mono_ms();
+        if (uses_video_acks() && video_ack && video_guard_acked < video_guard_written &&
+            (len == 0 || len == 4)) {
+            /* Core reports an increasing counter which can outlive the video service.
+             * Anchor the first observed value locally. Empty ACKs grant one credit. */
+            uint32_t number = len ? be32(p + hlen) : 0;
+            uint32_t advance = len && have_peer_frame_number ? number - peer_frame_number : 1;
+            if (advance && advance <= video_guard_written - video_guard_acked) {
+                have_peer_frame_number = len != 0;
+                peer_frame_number = number;
+                video_guard_acked += advance;
+                last_video_ack_progress = mono_ms();
+                if (video_guard_acked >= 8)
+                    guard_restarts = 0;
+            }
+        }
+        if (uses_video_acks() && video_guard_blocked && video_guard_acked == video_guard_sent) {
             video_guard_blocked = 0;
             invalidate_video();
             event("STAGE", "VIDEO_GUARD_RESUME sent=%lu acked=%lu; fresh IDR required",
@@ -578,36 +1013,92 @@ static void process_frame(const unsigned char *p, size_t n)
         event("RX", "SDL v%u kind=%u service=%u info=%u session=%u bytes=%u message=%u prefix=%s",
               ver, kind, svc, info, sess, len, ver == 1 ? 0 : be32(p + 8), hex);
     if (svc == 7 && kind == 0 && info == 2) {
-        have_rpc_hash = len == 4;
+        struct sdl_tags tags = {0};
+        if (ver < 2 || !sess || (ver == 5 &&
+            (!sdl_read_tags(p + hlen, len, &tags) || !tags.has_hash ||
+             (tags.version && (strlen(tags.version) != 5 || tags.version[0] != '5' ||
+              tags.version[1] != '.' || tags.version[2] < '0' || tags.version[2] > '3' ||
+              strcmp(tags.version + 3, ".0"))) ||
+             (tags.has_mtu && (tags.mtu < 256 || tags.mtu > INT64_MAX))))) {
+            event("WARN", "UNSUPPORTED_RPC_PROFILE version=%u", ver);
+            ccu_failed = 1;
+            return;
+        }
+        rpc_mtu = ver == 2 ? 1488 : 131072;
+        if (tags.has_mtu && tags.mtu < rpc_mtu)
+            rpc_mtu = (unsigned)tags.mtu;
+        video_mtu = rpc_mtu;
+        usb_video_permitted = !tags.has_video_transports || tags.primary_video;
+        event("STAGE", "SDL_NEGOTIATED major=%u protocol=%s rpc_mtu=%u usb_video=%d",
+              ver, tags.version ? tags.version : (ver == 5 ? "5.0.0" : "legacy"), rpc_mtu, usb_video_permitted);
+        char summary[128];
+        snprintf(summary, sizeof(summary), "SDL major=%u protocol=%s mtu=%u usb_video=%d",
+                 ver, tags.version ? tags.version : (ver == 5 ? "5.0.0" : "legacy"), rpc_mtu, usb_video_permitted);
+        projection_event(summary);
+        v5_hash = tags.hash;
+        have_rpc_hash = ver < 5 && len == 4;
         if (have_rpc_hash)
             memcpy(rpc_hash, p + hlen, 4);
         version = ver;
+        snprintf(negotiated_sdl, sizeof negotiated_sdl, "%s",
+                 tags.version ? tags.version : ver == 5 ? "5.0.0" : ver == 4 ? "4" : ver == 3 ? "3" : "2");
+        publish_sdl_details();
         session = sess;
         session_deadline = mono_ms() + 8000;
         event("STAGE", "RPC_SERVICE_ACK: protocol=%u session=%u", version, session);
         send_rpc_registration();
     } else if (svc == 7 && kind == 0 && info == 3) {
         event("STAGE", "RPC_SERVICE_NAK");
-        ccu_failed = 1;
+        if (session)
+            return;
+        if (!modern_start)
+            modern_rpc_retry();
+        else
+            ccu_failed = 1;
     } else if (svc == 11 && kind == 0 && info == 2) {
-        if (video_ending) {
-            event("WARN", "VIDEO_START_ACK_DURING_END");
+        if (!video_requested || video_ack || video_ending) {
+            event("WARN", "UNEXPECTED_VIDEO_START_ACK");
             return;
         }
+        if (version == 5) {
+            struct sdl_tags tags = {0};
+            if ((len && !sdl_read_tags(p + hlen, len, &tags)) ||
+                (tags.has_width && tags.width != offered_width) ||
+                (tags.has_height && tags.height != offered_height) ||
+                (tags.codec && strcmp(tags.codec, "H264")) ||
+                (tags.protocol && strcmp(tags.protocol, "RAW")) ||
+                (tags.has_mtu && (tags.mtu < 256 || tags.mtu > INT64_MAX))) {
+                event("WARN", "INCOMPATIBLE_VIDEO_PROFILE requested=%ux%u", offered_width, offered_height);
+                incompatible_video = video_ending = 1;
+                video_end_deadline = mono_ms() + 8000;
+                end_service(11);
+                return;
+            }
+            video_mtu = tags.has_mtu ? (tags.mtu < 131072 ? (unsigned)tags.mtu : 131072) : rpc_mtu;
+        }
+        video_start_failures = 0;
+        have_peer_frame_number = 0;
         video_guard_sent = video_guard_written = video_guard_acked = 0;
         video_guard_blocked = 0;
         video_ack = 1;
         video_source = 0;
+        resume_video_watchdogs();
         video_deadline = 0;
         invalidate_video();
         projection_event("VIDEO_SERVICE_ACK");
-        event("STAGE", "VIDEO_SERVICE_ACK: ready to send H.264");
+        event("STAGE", "VIDEO_SERVICE_ACK: ready to send H.264 mtu=%u offered=%ux%u",
+              video_mtu, offered_width, offered_height);
     } else if (svc == 11 && kind == 0 && info == 3) {
-        event("STAGE", "VIDEO_SERVICE_NAK");
+        if (!video_requested || video_ack || video_ending)
+            return;
+        video_start_failures++;
+        event("STAGE", "VIDEO_SERVICE_NAK rejected=%u", video_start_failures);
         video_requested = video_ack = 0;
         video_retry_at = mono_ms() + 2000;
         invalidate_video();
     } else if (svc == 11 && kind == 0 && (info == 4 || info == 5)) {
+        if (info == 5 && !video_ending)
+            return;
         int planned = video_ending;
         video_ack = video_requested = video_ending = video_source = 0;
         video_end_deadline = 0;
@@ -620,12 +1111,15 @@ static void process_frame(const unsigned char *p, size_t n)
         event("ERROR", "VIDEO_END_SERVICE_NAK");
         ccu_failed = 1;
     } else if (svc == 7 && kind == 0 && (info == 4 || info == 5)) {
-        if (ending_rpc && info == 5)
-            end_rpc_ack = 1;
-        else
+        if (info == 5) {
+            if (ending_rpc)
+                end_rpc_ack = 1;
+        } else
             ccu_failed = 1;
     } else if (svc == 7 && kind == 1) {
         log_rpc(p + hlen, n - hlen);
+    } else if (svc == 7 && (kind == 2 || kind == 3) && ver == version) {
+        rpc_fragment(kind, info, ver == 1 ? 0 : be32(p + 8), p + hlen, len);
     } else if (kind == 0 && info == 0) {
         send_frame(ver, 0, svc, 255, sess, NULL, 0);
     }
@@ -701,6 +1195,11 @@ static uint32_t le32(const unsigned char *p)
 {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
+static void ipc_put32(unsigned char *p, uint32_t x)
+{
+    for (unsigned i = 0; i < 4; i++)
+        p[i] = (unsigned char)(x >> (8 * i));
+}
 #define IPC_CLIENTS 6
 struct ipc_client {
     int fd;
@@ -712,14 +1211,13 @@ struct ipc_client {
     uint64_t out_since;
 };
 static struct ipc_client clients[IPC_CLIENTS];
-static int ipc_listener = -1, ipc_lock = -1, live_synced, refresh_requested, carplay_ready;
+static int ipc_listener = -1, ipc_lock = -1, live_synced, refresh_requested;
 static int smooth_transitions, inplace_transitions, stable_h264_level, source_guard_blocked;
 static int wireless_video_watchdog;
-static uint64_t source_video_at, source_probe_at;
 static int ipc_diagnostics;
 static int ipc_logging_enabled(void)
 {
-    return usb_logging ? marked("usb-debug") : ipc_diagnostics && ipc_diagnostic_count < 512;
+    return !diagnostics_off && (usb_logging ? marked("usb-debug") : ipc_diagnostics && ipc_diagnostic_count < 512);
 }
 static int bt_handover_test;
 static int iap2_wifi_router_test;
@@ -947,6 +1445,14 @@ static void route_iap2_wifi(struct ipc_client *source, unsigned command, const u
 static unsigned long live_frames, live_dropped;
 static const char *ipc_path;
 static uint64_t last_keyframe_request_ms;
+enum { UI_COMMAND_SIZE = 28 };
+static void encode_ui_command(unsigned char packet[static UI_COMMAND_SIZE], uint32_t command,
+                              int include_check, uint32_t key)
+{
+    const uint32_t words[] = {0x55aa55aa, 12, command, include_check ? ~command : 0, 4, 12, key};
+    for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+        ipc_put32(packet + 4 * i, words[i]);
+}
 /* Explicit RAM diagnostic, never part of normal pairing/recovery.
  * Inspected receiver: outer command 6 -> {length=4,type=12,command=410}
  * -> AirPlayReceiverSessionRequestUI -> showUI. No pairing ACK is assumed.
@@ -959,11 +1465,8 @@ static int diagnostic_show_ui(void)
     for (unsigned i = 0; i < IPC_CLIENTS; i++) {
         if (clients[i].fd < 0 || clients[i].type != 3)
             continue;
-        unsigned char packet[28];
-        const uint32_t words[] = {0x55aa55aa, 12, 6, ~6U, 4, 12, 410};
-        for (unsigned w = 0; w < 7; w++)
-            for (unsigned b = 0; b < 4; b++)
-                packet[4 * w + b] = (unsigned char)(words[w] >> (8 * b));
+        unsigned char packet[UI_COMMAND_SIZE];
+        encode_ui_command(packet, 6, 1, 410);
         int result = ipc_send(&clients[i], packet, sizeof(packet));
         event("PAIRING", "SHOW_UI_TEST command=410 queued=%d", result == 0);
         return result;
@@ -976,18 +1479,20 @@ static int auto_cp_router, auto_cp_watchdog;
 static uint64_t aa_back_at;
 /* 0 active, 1 phone yielded video focus, 2 awaiting a fresh resume IDR. */
 static unsigned aa_video_focus;
+/* Exactly one supplemental IDR request per AA connection. Its reply is optional. */
+static int aa_first_picture_pending, aa_refresh_waiting_idr;
 static uint64_t aa_resume_at;
 /* One focus request before the first picture, after an OEM video-state event.
  * An explicit focus yield cancels it for the lifetime of this AA client. */
 static int aa_initial_focus_allowed;
 static uint64_t aa_initial_focus_at;
-static void forward_button(unsigned preset)
+static void forward_button(unsigned preset, int long_press)
 {
     if (preset > 6)
         return;
-    if (preset != 0)
-        aa_back_at = 0;
+
     if (preset == 6) {
+        aa_back_at = 0;
         event("INPUT", "PRESET_6 action=HOME_NOTIFICATION; no CarPlay HID command");
         uint64_t now = mono_ms();
         if (aa_mode && aa_video_focus == 1) {
@@ -1002,6 +1507,10 @@ static void forward_button(unsigned preset)
             manual_trigger_ms = now;
             event("RECOVERY", "PHONE trigger=navigation_button session_not_ready=1");
         }
+        if (aa_mode) {
+            startup_refresh_at = 0;
+            aa_refresh_waiting_idr = 0;
+        }
         if (!refresh_requested)
             idr_wait_since = 0;
         refresh_requested = 1;
@@ -1011,17 +1520,28 @@ static void forward_button(unsigned preset)
         return;
     }
     /* 111/112 are HID X-axis; 100/101 are rotary wheel steps. */
-    static const unsigned keys[7] = {106, 104, 100, 101, 102, 103, 200};
-    static const char *names[7] = {"BACK", "SELECT", "ROTARY_PREVIOUS",  "ROTARY_NEXT",
-                                   "UP",   "DOWN",   "HOME_NOTIFICATION"};
+    static const struct joystick_action {
+        unsigned command;
+        const char *aa_name;
+        const char *carplay_name;
+    } buttons[] = {
+        {106, "BACK", "BACK"}, {104, "SELECT", "SELECT"},
+        {100, "PREVIOUS", "ROTARY_PREVIOUS"}, {101, "NEXT", "ROTARY_NEXT"},
+        {102, "AREA_UP", "UP"}, {103, "AREA_DOWN", "DOWN"},
+        {111, "AREA_LEFT", "LEFT"}, {112, "AREA_RIGHT", "RIGHT"}
+    };
+    static const unsigned gestures[] = {7,6,0,1,4,5};
+    static const unsigned action_index[] = {2,3,6,7,4,5,1,0};
+    unsigned gesture = gestures[preset];
+    if (long_press && (preset == 2 || preset == 3))
+        gesture += 2;
+    char mapping[10];
+    joystick_read(JOYSTICK_FILE, mapping);
+    unsigned action = mapping[0] == 'C' ? (unsigned)(mapping[gesture + 1] - '0') : gesture;
+    const struct joystick_action *button = &buttons[action_index[action]];
+    if (action != 7)
+        aa_back_at = 0;
     if (aa_mode) {
-        static const unsigned aa_keys[6] = {106, 104, 100, 101, 102, 103};
-        static const char *aa_names[6] = {"BACK", "SELECT",  "PREVIOUS",
-                                          "NEXT", "AREA_UP", "AREA_DOWN"};
-        /* The 120 DPI layout has a bottom bar: up/down nudges between areas,
-         * while left/right sends rotary steps to select within an area.
-         * Both must be advertised by the receiver (OEM no_touch omits DPAD).
-         * It emits its own press/release pair; CarPlay's 105 is not an AA release. */
         for (unsigned i = 0; i < IPC_CLIENTS; i++) {
             if (clients[i].fd < 0 || clients[i].type != 5)
                 continue;
@@ -1031,17 +1551,14 @@ static void forward_button(unsigned preset)
                 event("INPUT", "PRESET_%u deferred: AA awaiting resume IDR", preset);
                 return;
             }
-            int home = !resume && preset == 0 && aa_back_at && now - aa_back_at <= 500;
-            unsigned key = resume ? 12 : home ? 200 : aa_keys[preset];
-            unsigned char packet[28];
+            int home = !resume && action == 7 && aa_back_at && now - aa_back_at <= 500;
+            unsigned key = resume ? 12 : home ? 200 : button->command;
+            unsigned char packet[UI_COMMAND_SIZE];
             /* OEM command 200 generates KEYCODE_HOME (3). A second Back
              * supplies a deliberate escape without guessing the phone's UI. */
-            const unsigned words[] = {0x55aa55aa, 12, 9, aa_header_zero ? 0 : ~9U, 4, 12, key};
-            for (unsigned w = 0; w < 7; w++)
-                for (unsigned b = 0; b < 4; b++)
-                    packet[4 * w + b] = (unsigned char)(words[w] >> (8 * b));
+            encode_ui_command(packet, 9, !aa_header_zero, key);
             int result = ipc_send(&clients[i], packet, sizeof(packet));
-            aa_back_at = preset == 0 && !home && !resume && !result ? now : 0;
+            aa_back_at = action == 7 && !home && !resume && !result ? now : 0;
             if (resume && !result) {
                 aa_initial_focus_at = 0;
                 aa_initial_focus_allowed = 0;
@@ -1054,27 +1571,22 @@ static void forward_button(unsigned preset)
             event("INPUT", "PRESET_%u action=%s aa_command=%u queued=%d", preset,
                   resume ? "RESUME_VIDEO"
                   : home ? "HOME_DOUBLE_BACK"
-                         : aa_names[preset],
+                         : button->aa_name,
                   key, result == 0);
             return;
         }
         event("INPUT", "PRESET_%u dropped: no AA IPC client", preset);
         return;
     }
-    unsigned char packets[56];
+    unsigned char packets[2 * UI_COMMAND_SIZE];
     for (unsigned i = 0; i < IPC_CLIENTS; i++) {
         if (clients[i].fd < 0 || clients[i].type != 3)
             continue;
-        for (unsigned k = 0; k < 2; k++) {
-            unsigned char *p = packets + k * 28;
-            unsigned values[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, k ? 105 : keys[preset]};
-            for (unsigned w = 0; w < 7; w++)
-                for (unsigned b = 0; b < 4; b++)
-                    p[w * 4 + b] = (unsigned char)(values[w] >> (8 * b));
-        }
+        encode_ui_command(packets, 6, 1, button->command);
+        encode_ui_command(packets + UI_COMMAND_SIZE, 6, 1, 105);
         ssize_t n = ipc_send(&clients[i], packets, sizeof(packets)) ? -1 : (ssize_t)sizeof(packets);
-        event("INPUT", "PRESET_%u action=%s carplay_key=%u sent=%zd", preset, names[preset],
-              keys[preset], n);
+        event("INPUT", "PRESET_%u action=%s carplay_key=%u sent=%zd", preset, button->carplay_name,
+              button->command, n);
         if (n != (ssize_t)sizeof(packets))
             event("ERROR", "INPUT_SEND_FAILED errno=%d", errno);
         return;
@@ -1126,18 +1638,15 @@ static size_t nal_prefix(const unsigned char *p, size_t n)
     return 0;
 }
 
+#include "pairing-display.h"
+#include "card-worker.h"
+static const char *card_assets;
 static const char *aa_peer;
 static const char *aa_rfcomm_path = "/tmp/rfcomm_AAP";
 static int aa_start_pending;
 static unsigned aa_start_check;
 static int aa_sps_ready;
-static struct aa_geometry aa_geometry = AA_YAMAHA_GEOMETRY;
 
-static void aa_put32(unsigned char *p, unsigned x)
-{
-    for (unsigned i = 0; i < 4; i++)
-        p[i] = (unsigned char)(x >> (8 * i));
-}
 static int aa_start(struct ipc_client *c, unsigned check)
 {
     unsigned char p[60] = {0};
@@ -1145,23 +1654,27 @@ static int aa_start(struct ipc_client *c, unsigned check)
     const char *dir = runtime_dir ? runtime_dir : "/tmp/yamaha-sdl";
     if (snprintf(session, sizeof(session), "%s/%s", dir, AA_SESSION_NAME) >= (int)sizeof(session))
         return -1;
-    aa_geometry = aa_load_geometry(session);
+    aa_configured = aa_load_profile(session).geometry;
+    aa_geometry = display_geometry(aa_configured);
     const unsigned words[] = {
         0x55aa55aa, 44, 9, check ? ~9U : 0, 36, 200,
         aa_mode, aa_geometry.width, aa_geometry.height, 30
     };
     for (unsigned i = 0; i < 10; i++)
-        aa_put32(p + 4 * i, words[i]);
+        ipc_put32(p + 4 * i, words[i]);
     if (aa_mode == 2)
         memcpy(p + 40, aa_peer, 17);
     aa_header_zero = !check;
+    aa_first_picture_pending = 1;
     aa_initial_focus_allowed = 1;
     aa_initial_focus_at = 0;
     event("STAGE", "AA_START_LINK mode=%u view=%ux%u fps=30", aa_mode, aa_geometry.width,
           aa_geometry.height);
     int result = ipc_send(c, p, sizeof(p));
-    if (!result)
+    if (!result) {
+        aa_geometry_active = 1;
         projection_event("AA_LINK_REQUEST");
+    }
     return result;
 }
 /* Only raise the observed High-profile level 3.0 declaration to 3.1.
@@ -1183,6 +1696,7 @@ static void stabilize_h264_level(unsigned char *p, size_t n)
             carplay_ready = 0;
             event("ERROR", "H264_SOURCE_REJECTED profile=%u level=%u; phone recovery requested",
                   p[start + 1], p[start + 3]);
+            projection_event("error dx=DX-403 reason=unsupported_h264_configuration");
             marker("phone-restart", "unsupported_h264_configuration");
             return;
         }
@@ -1224,7 +1738,7 @@ static int send_source_idr(const unsigned char *p, size_t n)
         return 1;
     }
     if (!sps && !pps)
-        return send_video(p, n) ? -1 : 0;
+        return send_video(p, n);
     unsigned char *unit = malloc(sps + pps + n);
     if (!unit)
         return -1;
@@ -1234,26 +1748,17 @@ static int send_source_idr(const unsigned char *p, size_t n)
     int result = send_video(unit, sps + pps + n);
     free(unit);
     event("STAGE", "CARPLAY_DECODER_CONFIG_RESTORED sps_bytes=%zu pps_bytes=%zu", sps, pps);
-    return result ? -1 : 0;
+    return result;
 }
 /* Ask the live CarPlay session for a new IDR; never retain a trip's GOP. */
-static void invalidate_video(void)
+static void discard_unsent_video(int cards_only)
 {
-    live_synced = 0;
-    refresh_requested = 0;
-    last_keyframe_request_ms = 0;
-    idr_wait_since = 0;
-    waiting_last = 0;
-    startup_refresh_at = 0;
-    transition_ready_until = 0;
-    waiting_started = 0;
-    waiting_pos = 8;
-    /* Remove unsent video on HMI loss; finish an already-started SDL packet. */
+    /* A partially written SDL message must finish before its replacement. */
     struct tx_item **at = &tx_head;
     tx_tail = NULL;
     while (*at) {
         struct tx_item *item = *at;
-        if (item->video && !item->offset) {
+        if (item->video && !item->offset && (!cards_only || item->waiting_card)) {
             *at = item->next;
             tx_bytes -= item->size;
             if (video_guard_sent > video_guard_acked)
@@ -1266,36 +1771,116 @@ static void invalidate_video(void)
     }
 }
 
+static void refresh_pairing_card(void)
+{
+    unsigned before = pairing_revision;
+    static uint64_t published;
+    uint64_t now = mono_ms();
+    if (carplay_ready) {
+        if (pairing_fd < 0 && !published && !pairing_display.expires)
+            return;
+        if (pairing_fd >= 0)
+            close(pairing_fd);
+        pairing_fd = -1;
+        pairing_acl.known = dialing = 0;
+        pairing_clear();
+    } else {
+        pairing_poll(now);
+    }
+    if (published != pairing_display.expires) {
+        struct timespec boot;
+        char value[32] = "0\n";
+        if (pairing_display.expires > now && !clock_gettime(CLOCK_BOOTTIME, &boot))
+            snprintf(value, sizeof value, "%llu\n", (unsigned long long)boot.tv_sec +
+                     (pairing_display.expires - now + 999) / 1000);
+        marker("incoming-pair-until", value);
+        published = pairing_display.expires;
+    }
+    if (before != pairing_revision) {
+        card_cancel();
+        discard_unsent_video(1);
+        if (video_guard_blocked && video_guard_sent == video_guard_acked && video_source == 1)
+            video_guard_blocked = 0;
+        waiting_last = 0;
+    }
+}
+
+static void invalidate_video(void)
+{
+    card_cancel();
+    live_synced = 0;
+    refresh_requested = 0;
+    aa_refresh_waiting_idr = 0;
+    last_keyframe_request_ms = 0;
+    idr_wait_since = 0;
+    waiting_last = 0;
+    startup_refresh_at = 0;
+    transition_ready_until = 0;
+    waiting_started = 0;
+    waiting_pos = 8;
+    discard_unsent_video(0);
+}
+
+static void clear_source_video(void)
+{
+    carplay_ready = 0;
+    source_sps_size = source_pps_size = 0;
+    invalidate_video();
+}
+
+static void reset_aa_video(void)
+{
+    aa_video_focus = 0;
+    aa_resume_at = 0;
+    aa_back_at = 0;
+    aa_sps_ready = 0;
+    clear_source_video();
+}
+
 static int request_keyframe(void)
 {
     uint64_t ms = mono_ms();
     int initial = aa_mode && aa_initial_focus_at && ms >= aa_initial_focus_at &&
                   registered && hmi_full && video_ack && !video_ending;
+    int startup = aa_mode && startup_refresh_at && ms >= startup_refresh_at &&
+                  registered && hmi_full && video_ack && !video_ending && carplay_ready &&
+                  live_synced && !refresh_requested && aa_video_focus == 0;
+    if (aa_mode && (!hmi_full || !video_allowed))
+        return 0;
     if (!initial && aa_mode && aa_video_focus == 1)
         return 0;
     if (!initial && (!carplay_ready ||
-        (!source_probe_at && (!video_ack || !hmi_full || (live_synced && !refresh_requested)))))
+        (!source_probe_at && (!video_ack || !video_allowed || (live_synced && !refresh_requested && !startup)))))
         return 0;
     /* Keep displaying the card while the phone settles. Do not change codec
        until a complete, fresh IDR proves the source can supply a picture. */
     if (!source_probe_at && smooth_transitions && video_source == 1 &&
         ms - phone_ready_since < 2000)
         return 0;
-    if (last_keyframe_request_ms && ms - last_keyframe_request_ms < 2000)
+    if (!startup && last_keyframe_request_ms && ms - last_keyframe_request_ms < 2000)
         return 0;
     for (unsigned i = 0; i < IPC_CLIENTS; i++) {
         if (clients[i].fd < 0 || clients[i].type != (aa_mode ? 5U : 3U))
             continue;
-        unsigned char packet[28];
-        unsigned words[7] = {0x55aa55aa, 12, 6, ~6U, 4, 12, 12};
-        if (aa_mode) {
-            words[2] = 9;
-            words[3] = aa_header_zero ? 0 : ~9U;
+        unsigned char packet[UI_COMMAND_SIZE];
+        encode_ui_command(packet, aa_mode ? 9 : 6, !aa_mode || !aa_header_zero, 12);
+        struct ipc_client *client = &clients[i];
+        if (startup && !initial && sizeof(packet) > sizeof(client->out) - client->out_used) {
+            size_t pending = client->out_used - client->out_sent;
+            if (sizeof(packet) > sizeof(client->out) - pending)
+                return 0; /* Keep the same due request for the next IPC poll. */
+            /* Reuse bytes already sent, even after a partial command write. */
+            memmove(client->out, client->out + client->out_sent, pending);
+            client->out_used = pending;
+            client->out_sent = 0;
         }
-        for (unsigned w = 0; w < 7; w++)
-            for (unsigned b = 0; b < 4; b++)
-                packet[w * 4 + b] = (unsigned char)(words[w] >> (8 * b));
-        ssize_t n = ipc_send(&clients[i], packet, sizeof(packet)) ? -1 : (ssize_t)sizeof(packet);
+        ssize_t n = ipc_send(client, packet, sizeof(packet)) ? -1 : (ssize_t)sizeof(packet);
+        if (startup) {
+            startup_refresh_at = 0;
+            aa_refresh_waiting_idr = n >= 0;
+            projection_event(n >= 0 ? "STARTUP_REFRESH" : "STARTUP_REFRESH_FAILED");
+            event("STAGE", "AA_STARTUP_REFRESH queued=%d", n >= 0);
+        }
         /* A liveness probe accepts any valid video reply. It must not start
            the independent decoder synchronization deadline. */
         if (initial) {
@@ -1321,29 +1906,20 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
     if (command == 0xf1 && n == 4)
         event("IPC", "REGISTER client_type=%u", le32(p));
     else if (command == 5 && n == 4) {
-        event("IPC", "CARPLAY_PHASE phase=%u", le32(p));
-        if (le32(p) == 1) {
-            source_guard_blocked = 0;
-            carplay_ready = 0;
+        uint32_t phase = le32(p);
+        event("IPC", "CARPLAY_PHASE phase=%u", phase);
+        if (phase == 1 || phase == 102) {
+            if (phase == 1)
+                source_guard_blocked = 0;
             phone_ready_since = 0;
-            transition_ready_until = 0;
-            source_sps_size = source_pps_size = 0;
-            invalidate_video();
-        }
-        if (le32(p) == 3 && !source_guard_blocked) {
+            clear_source_video();
+        } else if (phase == 3 && !source_guard_blocked) {
             if (!carplay_ready) {
                 phone_ready_since = mono_ms();
                 source_video_at = phone_ready_since;
                 source_probe_at = 0;
             }
             carplay_ready = 1;
-        }
-        if (le32(p) == 102) {
-            carplay_ready = 0;
-            phone_ready_since = 0;
-            transition_ready_until = 0;
-            source_sps_size = source_pps_size = 0;
-            invalidate_video();
         }
     } else if (command == 6 && n >= 8 && le32(p) == n - 8 && le32(p + 4) == 1) {
         p += 8;
@@ -1379,8 +1955,8 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
                 source_sequence_path = NULL;
             }
         }
-        if (marked("capture-source") && !source_snapshot_path)
-            source_snapshot_path = usb_logging ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
+        if (!usb_logging && !diagnostics_off && !source_snapshot_path && marked("capture-source"))
+            source_snapshot_path = getenv("YAMAHA_SOURCE_SNAPSHOT");
         /* Optional diagnostic filter: transition IDRs are often tiny/blank.
          * This is only a size heuristic, never a video forwarding rule. */
         if (source_snapshot_path && marked("capture-source") &&
@@ -1421,19 +1997,19 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
                 unlink(marker_path);
             source_snapshot_path = NULL;
         }
-        source_video_at = mono_ms();
+        last_source_frame = source_video_at = mono_ms();
         source_probe_at = 0;
         if (!carplay_ready) {
             projection_event("SOURCE_VIDEO");
             phone_ready_since = mono_ms();
         }
         carplay_ready = 1; /* A real video packet also proves wireless source readiness. */
-        if (smooth_transitions && video_ack && hmi_full && video_source == 1 &&
+        if (smooth_transitions && video_ack && video_allowed && video_source == 1 &&
             mono_ms() - phone_ready_since >= 2000 && has_nal(p, n, 5) &&
             (has_nal(p, n, 7) || source_sps_size) && (has_nal(p, n, 8) || source_pps_size) &&
-            n <= 131072) {
+            n <= 480 * 1024) {
             transition_ready_until = mono_ms() + 1000;
-            if (inplace_transitions && !video_ending) {
+            if (inplace_transitions && profile_matches_source(1) && !video_ending) {
                 /* The incoming IDR is the handoff, not a promise of a later
                    frame. Remove queued waiting pictures before enqueueing it. */
                 invalidate_video();
@@ -1445,7 +2021,7 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
                     "CARPLAY_TRANSITION_READY bytes=%zu; requesting fresh IDR after video restart",
                     n);
         }
-        if (!video_ack || !hmi_full || video_source == 1 || video_ending) {
+        if (!video_ack || !video_allowed || !profile_matches_source(1) || video_source == 1 || video_ending) {
             live_synced = 0;
             live_dropped++;
             return 0;
@@ -1455,7 +2031,7 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
             live_dropped++;
             return 0;
         }
-        if (idr && (!live_synced || refresh_requested)) {
+        if (idr && (!live_synced || refresh_requested || aa_refresh_waiting_idr)) {
             int result = send_source_idr(p, n);
             if (result < 0) {
                 ccu_failed = 1;
@@ -1469,17 +2045,29 @@ static int live_packet(unsigned command, const unsigned char *p, size_t n)
             }
             if (!live_synced) {
                 projection_event("IDR_QUEUED");
-                startup_refresh_at = aa_mode ? 0 : mono_ms() + startup_refresh_ms;
+                if (!aa_mode)
+                    startup_refresh_at = mono_ms() + startup_refresh_ms;
+                else if (aa_first_picture_pending) {
+                    aa_first_picture_pending = 0;
+                    startup_refresh_at = mono_ms() + 500;
+                }
                 event("STAGE", "LIVE_CARPLAY_IDR bytes=%zu dropped_before_start=%lu", n,
                       live_dropped);
             } else
                 event("STAGE", "LIVE_CARPLAY_REFRESH_IDR bytes=%zu", n);
+            if (aa_refresh_waiting_idr) {
+                aa_refresh_waiting_idr = 0;
+                projection_event("STARTUP_REFRESH_IDR");
+            }
             live_synced = 1;
             refresh_requested = 0;
             idr_wait_since = 0;
-        } else if (send_video(p, n)) {
-            ccu_failed = 1;
-            return 0;
+        } else {
+            int result = send_video(p, n);
+            if (result < 0)
+                ccu_failed = 1;
+            if (result)
+                return 0;
         }
         video_source = 2;
         live_frames++;
@@ -1538,7 +2126,7 @@ static int aa_video(const unsigned char *p, size_t n)
         i = end;
     }
     if (out)
-        aa_put32(out, (unsigned)used - 8);
+        ipc_put32(out, (unsigned)used - 8);
     if (aa_sps_ready && aa_video_focus == 2 &&
         has_nal((out ? out : p) + 8, (out ? used : n) - 8, 5)) {
         aa_video_focus = 0;
@@ -1551,9 +2139,7 @@ static int aa_video(const unsigned char *p, size_t n)
 invalid:
     free(out);
     aa_sps_ready = 0;
-    carplay_ready = 0;
-    source_sps_size = source_pps_size = 0;
-    invalidate_video();
+    clear_source_video();
     event("WARN", "AA_VIDEO_REJECTED expected=800x480_h264");
     return 0;
 }
@@ -1564,16 +2150,11 @@ static void close_client(struct ipc_client *c)
         source_sequence_path = NULL;
     }
     if (aa_mode && c->type == 5) {
+        aa_geometry_active = 0;
         aa_initial_focus_at = 0;
         aa_initial_focus_allowed = 0;
-        aa_video_focus = 0;
-        aa_resume_at = 0;
-        aa_back_at = 0;
         aa_start_pending = 0;
-        aa_sps_ready = 0;
-        carplay_ready = 0;
-        source_sps_size = source_pps_size = 0;
-        invalidate_video();
+        reset_aa_video();
     }
     if (c->type == 32) {
         memset(iap2_pending, 0, sizeof(iap2_pending));
@@ -1585,11 +2166,8 @@ static void close_client(struct ipc_client *c)
         unmark("iap2-wifi-active");
         memset(iap2_pending, 0, sizeof(iap2_pending));
         source_guard_blocked = 0;
-        carplay_ready = 0;
         phone_ready_since = 0;
-        transition_ready_until = 0;
-        source_sps_size = source_pps_size = 0;
-        invalidate_video();
+        clear_source_video();
     }
     close(c->fd);
     free(c->data);
@@ -1631,7 +2209,7 @@ static int live_pending(void)
         }
     } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
         return -1;
-    if (!video_ack || !hmi_full)
+    if (!video_ack || !video_allowed)
         live_synced = 0;
     if (request_keyframe())
         event("WARN", "KEYFRAME_REQUEST_FAILED; retrying phone client");
@@ -1691,13 +2269,7 @@ static int live_pending(void)
                     for (unsigned j = 0; j < IPC_CLIENTS; j++)
                         if (j != i && clients[j].fd >= 0 && clients[j].type == 5)
                             close_client(&clients[j]);
-                    aa_video_focus = 0;
-                    aa_resume_at = 0;
-                    aa_back_at = 0;
-                    aa_sps_ready = 0;
-                    carplay_ready = 0;
-                    source_sps_size = source_pps_size = 0;
-                    invalidate_video();
+                    reset_aa_video();
                     aa_start_check = le32(c->data + 12);
                     if (aa_mode == 2) {
                         aa_start_pending = 1;
@@ -1725,11 +2297,8 @@ static int live_pending(void)
                     for (unsigned j = 0; j < IPC_CLIENTS; j++)
                         if (j != i && clients[j].fd >= 0 && clients[j].type == 3)
                             close_client(&clients[j]);
-                    carplay_ready = 0;
                     phone_ready_since = 0;
-                    transition_ready_until = 0;
-                    source_sps_size = source_pps_size = 0;
-                    invalidate_video();
+                    clear_source_video();
                 }
             }
             ipc_received_metadata(c->type, command, c->data + 16, n);
@@ -1747,7 +2316,7 @@ static int live_pending(void)
                 if (action <= 1)
                     show_navigation((int)action);
                 else if (action >= 10 && action <= 16)
-                    forward_button(action - 10);
+                    forward_button(action - 10, 0);
             }
             if (stable_h264_level && !source_guard_blocked && command == 6 && c->type == 3 &&
                 n >= 8 && le32(c->data + 16) == n - 8 && le32(c->data + 20) == 1)
@@ -1795,13 +2364,13 @@ static int live_pending(void)
 }
 static int tx_writable(void)
 {
-    return tx_head && (!video_guard || !aa_mode || !tx_head->video || tx_head->offset ||
+    return tx_head && (!uses_video_acks() || !aa_mode || !tx_head->video || tx_head->offset ||
                        video_guard_written < video_guard_acked + 4);
 }
 /* Wait for either CCU input or any CarPlay client, without a USB-only delay. */
 static int wait_live(void)
 {
-    struct pollfd fds[IPC_CLIENTS + 2];
+    struct pollfd fds[IPC_CLIENTS + 3];
     unsigned count = 0;
     fds[count++] = (struct pollfd){link_fd, POLLIN | (tx_writable() ? POLLOUT : 0), 0};
     fds[count++] = (struct pollfd){ipc_listener, POLLIN, 0};
@@ -1809,6 +2378,8 @@ static int wait_live(void)
         if (clients[i].fd >= 0)
             fds[count++] =
                 (struct pollfd){clients[i].fd, POLLIN | (clients[i].out_used ? POLLOUT : 0), 0};
+    if (pairing_fd >= 0)
+        fds[count++] = (struct pollfd){pairing_fd, POLLIN, 0};
     int result = poll(fds, count, 100);
     if (result < 0 && errno != EINTR) {
         event("ERROR", "LIVE_POLL errno=%d", errno);
@@ -1842,14 +2413,14 @@ static void flush_tx(void);
    The USB endpoint disappearing alone did not release the app on this CCU. */
 static void end_rpc_service(void)
 {
-    if (link_fd < 0 || !session || !have_rpc_hash || ccu_failed)
+    if (link_fd < 0 || !session || (version < 5 && !have_rpc_hash) || ccu_failed)
         return;
     invalidate_video();
     ending_rpc = 1;
     end_rpc_ack = 0;
     if (video_ack)
-        send_frame(version, 0, 11, 4, session, rpc_hash, sizeof(rpc_hash));
-    send_frame(version, 0, 7, 4, session, rpc_hash, sizeof(rpc_hash));
+        end_service(11);
+    end_service(7);
     uint64_t deadline = mono_ms() + 500;
     while (mono_ms() < deadline && !ccu_failed && !end_rpc_ack) {
         flush_tx();
@@ -1862,16 +2433,44 @@ static void end_rpc_service(void)
 /* CCU recovery keeps the phone session alive when possible. */
 static void recover_ccu(const char *reason)
 {
+    if (card.published && video_source == 1 && strcmp(reason, "transport_preparing"))
+        projection_event("WAITING_DYNAMIC_RECOVERY");
+    static const struct { const char *reason, *event; } codes[] = {
+        {"video_end_timeout","error dx=DX-502 reason=video_end_timeout"},
+        {"response_timeout","error dx=DX-503 reason=response_timeout"},
+        {"open_failed","error dx=DX-504 reason=open_failed"},
+        {"read_failed","error dx=DX-505 reason=read_failed"},
+        {"protocol_or_transport","error dx=DX-506 reason=protocol_or_transport"}
+    };
+    for (size_t i=0;i<sizeof codes/sizeof codes[0];i++)
+        if (!strcmp(reason,codes[i].reason)) projection_event(codes[i].event);
+    if (session || last_peer_frame)
+        recovery_snapshot(reason);
+    last_usb_video = last_peer_frame = 0;
     event("RECOVERY", "CCU reason=%s retry_ms=%u phone_kept=1", reason, retry_delay);
     if (!strcmp(reason, "transport_preparing"))
         end_rpc_service();
     if (link_fd >= 0)
         close(link_fd);
+    display_width = display_height = 0;
+    negotiated_sdl[0] = 0;
+    if (live_mode && runtime_dir) {
+        char path[512];
+        if (snprintf(path, sizeof path, "%s/card-sdl", runtime_dir) < (int)sizeof path)
+            unlink(path);
+    }
+    video_start_failures = 0;
+    capability = VIDEO_UNKNOWN;
+    capability_deadline = last_data_ack = 0;
+    usb_video_permitted = 1;
+    modern_start = incompatible_video = guard_restarts = 0;
     have_rpc_hash = 0;
     link_fd = -1;
     clear_tx();
+    for (size_t i = 0; i < sizeof(rpc_parts) / sizeof(rpc_parts[0]); i++)
+        clear_parts(&rpc_parts[i]);
     rx_len = 0;
-    registered = hmi_full = video_requested = video_ack = buttons_requested = 0;
+    registered = hmi_full = video_allowed = video_requested = video_ack = buttons_requested = 0;
     button_accepted = button_finished = 0;
     memset(button_attempts, 0, sizeof(button_attempts));
     memset(button_retry_at, 0, sizeof(button_retry_at));
@@ -1913,7 +2512,12 @@ static void flush_tx(void)
         tx_progress = mono_ms();
         if (item->offset == item->size) {
             if (item->video)
+                last_usb_video = tx_progress;
+            if (item->video && uses_video_acks()) {
+                if (video_guard_written == video_guard_acked)
+                    last_video_ack_progress = tx_progress;
                 video_guard_written++;
+            }
             tx_head = item->next;
             tx_bytes -= item->size;
             free(item);
@@ -1921,13 +2525,17 @@ static void flush_tx(void)
                 tx_tail = NULL;
         }
     }
-    if (tx_head && mono_ms() - tx_progress > 2000) {
+    if (tx_writable() && mono_ms() - tx_progress > 2000) {
         event("ERROR", "CCU_TX_STALLED");
         ccu_failed = 1;
     }
 }
 static void wireless_source_tick(uint64_t now)
 {
+    if (aa_mode || !video_allowed || !video_ack || video_ending) {
+        source_probe_at = 0;
+        return;
+    }
     if (wireless_video_watchdog && carplay_ready && source_video_at && now >= source_video_at &&
         now - source_video_at >= 2000 && runtime_dir) {
         char path[4096], mode[16] = {0};
@@ -1946,12 +2554,11 @@ static void wireless_source_tick(uint64_t now)
                 event("STAGE", "WIRELESS_VIDEO_PROBE silent_ms=%llu",
                       (unsigned long long)(now - source_video_at));
                 request_keyframe();
-            } else if (now - source_probe_at >= 2000) {
-                carplay_ready = 0;
+            } else if (now - source_video_at >= 10000) {
+                recovery_snapshot("source_timeout");
                 phone_ready_since = 0;
-                transition_ready_until = 0;
-                source_sps_size = source_pps_size = 0;
-                invalidate_video();
+                clear_source_video();
+                projection_event("error dx=DX-402 reason=wireless_video_unresponsive");
                 marker("phone-restart", "wireless_video_unresponsive");
                 event("RECOVERY",
                       "PHONE reason=wireless_video_unresponsive; waiting card requested");
@@ -1977,7 +2584,7 @@ static void auto_phone_tick(uint64_t now)
         return;
     ssize_t n = read(fd, value, sizeof(value) - 1);
     close(fd);
-    if (n <= 0 || n == (ssize_t)sizeof(value) - 1)
+    if (n <= 0 || n == (ssize_t)sizeof(value) - 1 || memchr(value, '\0', (size_t)n))
         return;
     unsigned mode = 0;
     if (!strcmp(value, "carplay\n"))
@@ -2006,19 +2613,11 @@ static void auto_phone_tick(uint64_t now)
     aa_mode = mode;
     aa_initial_focus_at = 0;
     aa_initial_focus_allowed = 0;
-    aa_video_focus = 0;
-    aa_resume_at = 0;
-    aa_back_at = 0;
     aa_start_pending = 0;
-    aa_sps_ready = 0;
-    carplay_ready = 0;
     phone_ready_since = 0;
-    transition_ready_until = 0;
     source_guard_blocked = 0;
-    source_sps_size = source_pps_size = 0;
     source_probe_at = 0;
-    startup_refresh_at = 0;
-    invalidate_video();
+    reset_aa_video();
     iap2_wifi_router_test = mode ? 0 : auto_cp_router;
     wireless_video_watchdog = mode ? 0 : auto_cp_watchdog;
     startup_refresh_ms = mode ? 0 : auto_cp_refresh;
@@ -2085,22 +2684,36 @@ static void connection_tick(void)
             event("INFO", "STALE_USB_INPUT_DRAINED bytes=%zu", drained);
         rx_len = 0;
         marker("ccu-fd", "open\n");
+        char observation[64];
+        snprintf(observation, sizeof(observation), "USB_OPEN attempt=%u", ++usb_open_count);
+        projection_event(observation);
         last_ccu_rx = now;
         session_deadline = now + 8000;
-        event("STAGE", "USB_DEVICE_OPEN; sending SDL v1 RPC StartService");
-        if (send_frame(1, 0, 7, 1, 0, NULL, 0))
+        event("STAGE", "USB_DEVICE_OPEN; sending SDL v1 RPC StartService modern_offer=%d", modern_start);
+        if (modern_start)
+            event("STAGE", "RPC_RETRY_WITH_PROTOCOL_VERSION");
+        if (start_rpc())
             ccu_failed = 1;
     }
     if (link_fd < 0)
         return;
     if ((session_deadline && now >= session_deadline) || now - last_ccu_rx > 15000) {
+        int try_modern = !session && !modern_start && session_deadline && now >= session_deadline;
         recover_ccu("response_timeout");
+        modern_start = try_modern;
         return;
+    }
+    if (capability == VIDEO_QUERY && capability_deadline && now >= capability_deadline) {
+        capability = VIDEO_UNAVAILABLE;
+        capability_deadline = 0;
+        projection_event("VIDEO_CAPABILITY_TIMEOUT");
+        event("WARN", "VIDEO_CAPABILITY_TIMEOUT");
     }
     if (registered && now - last_ccu_rx < 5000)
         retry_delay = 1000;
-    if (video_requested && !video_ack && video_deadline && now >= video_deadline) {
-        event("WARN", "VIDEO_ACK_TIMEOUT");
+    if (video_requested && !video_ending && !video_ack && video_deadline && now >= video_deadline) {
+        video_start_failures++;
+        event("WARN", "VIDEO_ACK_TIMEOUT attempts=%u", video_start_failures);
         video_requested = 0;
         video_retry_at = now + 2000;
     }
@@ -2108,13 +2721,31 @@ static void connection_tick(void)
         recover_ccu("video_end_timeout");
         return;
     }
+    if (video_ack && video_allowed && uses_video_acks() &&
+        (video_guard_written >= video_guard_acked + 4 ||
+         (video_guard_blocked && video_guard_written > video_guard_acked)) &&
+        now >= last_video_ack_progress + 8000) {
+        if (card.published && video_source == 1)
+            projection_event("WAITING_DYNAMIC_RECOVERY");
+        projection_event("error dx=DX-501 reason=video_ack_timeout");
+        recovery_snapshot("video_ack_timeout");
+        invalidate_video();
+        guard_restarts++;
+        video_ack = 0;
+        video_ending = 1;
+        video_end_deadline = now + 8000;
+        tx_progress = now;
+        end_service(11);
+        event("RECOVERY", "VIDEO_ACK_TIMEOUT restart_count=%u", guard_restarts);
+    }
     int desired_source = carplay_ready ? 2 : 1;
     if (smooth_transitions && video_source == 1 && carplay_ready &&
-        (inplace_transitions || now >= transition_ready_until))
+        ((inplace_transitions && profile_matches_source(1)) || now >= transition_ready_until))
         desired_source = 1;
-    if (video_ack && hmi_full && video_source && video_source != desired_source) {
+    if (video_ack && video_allowed && ((video_source && video_source != desired_source) ||
+        !profile_matches_source(desired_source == 2))) {
         int previous = video_source;
-        if (inplace_transitions) {
+        if (inplace_transitions && desired_source == 2 && profile_matches_source(1)) {
             invalidate_video();
             video_source = desired_source;
             event("STAGE", "VIDEO_SOURCE_INPLACE from=%d to=%d", previous, desired_source);
@@ -2126,32 +2757,35 @@ static void connection_tick(void)
             /* Keep any partially written SDL packet ahead of EndService, discard
                all untouched video, and wait for ACK before the next StartService.
                The v4 mobile SDK sends the session hash for every service. */
-            send_frame(version, 0, 11, 4, session, have_rpc_hash ? rpc_hash : NULL,
-                       have_rpc_hash ? 4 : 0);
+            end_service(11);
             event("STAGE", "VIDEO_SOURCE_SWITCH from=%d to=%d waiting_for_end_ack=1", previous,
                   carplay_ready ? 2 : 1);
         }
     }
     maybe_start_video();
-    if (video_ack && hmi_full) {
+    const unsigned waiting_interval = card_assets && card.animated ? CARD_ACTIVITY_INTERVAL_MS : waiting_clip ? 100 :
+        smooth_transitions && (!waiting_started || now - waiting_started < 2000) ? 200 : 1000;
+    const int dynamic_allowed = card_assets && waiting_frame && video_source != 2 &&
+        desired_source == 1 && !live_synced && video_ack && video_allowed && !video_ending;
+    if (dynamic_allowed && !video_guard_blocked && now >= card.pair_hold_until)
+        card_tick(now, card_assets, runtime_dir ? runtime_dir : "/tmp/yamaha-sdl",
+                  aa_video_focus == 1 ? "background" : aa_video_focus == 2 ? "resume" : carplay_ready ? "image" : "waiting",
+                  waiting_frame, waiting_size, waiting_interval);
+    else if (!dynamic_allowed && (card.size || card.result)) card_cancel();
+    if (video_ack && video_allowed) {
         /* A phone reconnect may begin with a valid but black startup IDR.
            Request one more independent picture after startup has settled,
            using the same refresh as Home, without changing either session. */
-        if (live_synced && carplay_ready && startup_refresh_at && now >= startup_refresh_at) {
+        if (!aa_mode && live_synced && carplay_ready && startup_refresh_at && now >= startup_refresh_at) {
             startup_refresh_at = 0;
             refresh_requested = 1;
             last_keyframe_request_ms = 0;
             event("STAGE", "CARPLAY_STARTUP_REFRESH reason=first_live_idr");
         }
-        unsigned waiting_interval =
-            waiting_clip
-                ? 100
-                : (smooth_transitions && waiting_started && now - waiting_started < 2000 ? 200
-                                                                                         : 1000);
         if ((!carplay_ready || (smooth_transitions && video_source == 1)) && !live_synced &&
-            waiting_frame && (!waiting_last || now - waiting_last >= waiting_interval)) {
-            const unsigned char *picture = waiting_frame;
-            size_t picture_size = waiting_size;
+            profile_matches_source(0) && (card_assets ? dynamic_allowed && now >= card.pair_hold_until && card.size : waiting_frame != NULL) && (!waiting_last || now - waiting_last >= waiting_interval)) {
+            const unsigned char *picture = card_assets ? card.frame : waiting_frame;
+            size_t picture_size = card_assets ? card.size : waiting_size;
             if (waiting_clip) {
                 if (waiting_pos == waiting_size)
                     waiting_pos = 8;
@@ -2159,10 +2793,20 @@ static void connection_tick(void)
                 picture = waiting_frame + waiting_pos + 4;
             }
             if (!send_video(picture, picture_size)) {
+                if (live_mode && card_assets && tx_tail)
+                    tx_tail->waiting_card = 1;
+                if (card_assets)
+                    card.size = 0; /* Each queued card consumes one completed render. */
                 if (waiting_clip)
                     waiting_pos += 4 + picture_size;
-                if (!waiting_last)
+                if (!waiting_last) {
+                    /* Keep the first confirmation readable while the pairing handshake settles.
+                     * A new pairing event cancels this hold immediately. */
+                    if (card_assets && *pairing_display.digits)
+                        card.pair_hold_until = now + 1000;
+                    projection_event("WAITING_CARD_QUEUED");
                     event("STAGE", "WAITING_FOR_CARPLAY_FRAME");
+                }
                 if (!waiting_started)
                     waiting_started = now;
                 waiting_last = now;
@@ -2171,7 +2815,9 @@ static void connection_tick(void)
         }
         if ((!live_synced || refresh_requested) && carplay_ready && idr_wait_since &&
             now >= idr_wait_since && now - idr_wait_since >= 10000 && now >= phone_retry_at) {
+            recovery_snapshot("keyframe_timeout");
             event("RECOVERY", "PHONE reason=keyframe_timeout");
+            projection_event("error dx=DX-401 reason=keyframe_timeout");
             marker("phone-restart", "keyframe_timeout");
             phone_retry_at = now + 30000;
             idr_wait_since = now;
@@ -2215,6 +2861,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s DEVICE IDR.h264|--live LOGFILE SECONDS [TRACEFILE]\n", argv[0]);
         return 2;
     }
+    const char *debug = getenv("DEXTEND_DEBUG");
+    diagnostics_off = debug && !strcmp(debug, "0");
     log_path = strcmp(argv[3], "-") == 0 ? NULL : argv[3];
     const char *usb = getenv("YAMAHA_USB_DEBUG_LOGGING");
     usb_logging = log_path && usb && !strcmp(usb, "1");
@@ -2237,7 +2885,8 @@ int main(int argc, char **argv)
     live_mode = live;
     device_path = argv[1];
     runtime_dir = getenv("YAMAHA_RUNTIME");
-    source_snapshot_path = usb_logging ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
+    card_assets = getenv("DEXTEND_CARD_DIR");
+    source_snapshot_path = (usb_logging || diagnostics_off) ? NULL : getenv("YAMAHA_SOURCE_SNAPSHOT");
     const char *handover = getenv("YAMAHA_BT_HANDOVER_TEST");
     bt_handover_test = handover && !strcmp(handover, "1");
     event("INFO", "BT_HANDOVER_TEST enabled=%d", bt_handover_test);
@@ -2309,13 +2958,18 @@ int main(int argc, char **argv)
     if (live) {
         marker("ccu-fd", "closed\n");
         const char *waiting = getenv("YAMAHA_WAITING_FRAME");
-        if (!waiting)
-            waiting = inplace_transitions ? "/tmp/yamaha-sdl/waiting-inplace.frames"
-                                          : "/tmp/yamaha-sdl/waiting.h264";
+        char path[512];
+        if (card_assets || !waiting) {
+            if (!card_assets)
+                card_assets = "/tmp/dextend-service";
+            snprintf(path, sizeof path, "%s/card-top.bin", runtime_dir ? runtime_dir : "/tmp/yamaha-sdl");
+            waiting = path;
+        }
         waiting_frame = load_file(waiting, &waiting_size);
-        waiting_clip = waiting_frame && waiting_size >= 8 && !memcmp(waiting_frame, "YCPAU001", 8);
-        int valid =
-            waiting_frame && waiting_size <= 131072 && has_nal(waiting_frame, waiting_size, 5);
+        waiting_clip = !card_assets && waiting_frame && waiting_size >= 8 &&
+                       !memcmp(waiting_frame, "YCPAU001", 8);
+        int valid = waiting_frame && (card_assets ? waiting_size == CARD_TOP_BYTES :
+                    waiting_size <= 131072 && has_nal(waiting_frame, waiting_size, 5));
         if (waiting_clip) {
             valid = validate_clip(waiting_frame, waiting_size) > 0;
             for (size_t pos = 8; valid && pos < waiting_size;) {
@@ -2354,8 +3008,8 @@ int main(int argc, char **argv)
             event("ERROR", "OPEN_DEVICE errno=%d (%s)", errno, strerror(errno));
             return 1;
         }
-        event("STAGE", "USB_DEVICE_OPEN; sending SDL v1 RPC StartService");
-        if (send_frame(1, 0, 7, 1, 0, NULL, 0))
+        event("STAGE", "USB_DEVICE_OPEN; sending SDL v1 RPC StartService modern_offer=%d", modern_start);
+        if (start_rpc())
             return 1;
     }
     int seconds = atoi(argv[4]);
@@ -2366,6 +3020,7 @@ int main(int argc, char **argv)
     time_t until = started.tv_sec + seconds, last_heartbeat = 0;
     uint64_t last_video_ms = 0;
     while (!stopped) {
+        card_reap();
         if (live) {
             connection_tick();
             health_tick();
@@ -2379,13 +3034,15 @@ int main(int argc, char **argv)
                 break;
         }
         if (live) {
-            video_stats();
+            if (!diagnostics_off) video_stats();
             subscribe_buttons();
         }
         if (live && live_pending()) {
             event("ERROR", "LIVE_IPC_FAILED errno=%d", errno);
             break;
         }
+        if (live && card_assets)
+            refresh_pairing_card();
         if (live && link_fd >= 0)
             flush_tx();
         struct timespec current;
@@ -2400,9 +3057,9 @@ int main(int argc, char **argv)
         struct timespec tick;
         clock_gettime(CLOCK_MONOTONIC, &tick);
         uint64_t now_ms = (uint64_t)tick.tv_sec * 1000 + tick.tv_nsec / 1000000;
-        if (!video_ack || !hmi_full)
+        if (!video_ack || !video_allowed)
             clip_pos = 8;
-        if (!live && video_ack && hmi_full && now_ms >= last_video_ms + 50) {
+        if (!live && video_ack && video_allowed && now_ms >= last_video_ms + 50) {
             if (clip) {
                 if (clip_pos == idr_size)
                     clip_pos = 8;
@@ -2432,6 +3089,8 @@ int main(int argc, char **argv)
         unlink(ipc_path);
     }
     clear_tx();
+    card_cancel();
+    if (card.pid>0) (void)waitpid(card.pid,NULL,0);
     free(waiting_frame);
     free(idr);
     if (trace_file)

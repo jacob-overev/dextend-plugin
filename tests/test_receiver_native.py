@@ -91,6 +91,44 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0)
         self.assertEqual(run.stdout, before.replace(b'"BtAudio" : 0', b'"BtAudio" : 1'))
 
+    def test_each_subset_of_android_fields_and_unrelated_oem_values(self):
+        from itertools import combinations
+
+        patched = {"AndroidAutoWidth": 624, "AndroidAutoHeight": 352,
+                   "KnobMode": 0, "ScreenDPI": 120}
+        for length in range(len(patched) + 1):
+            for keys in combinations(patched, length):
+                with self.subTest(keys=keys):
+                    source = {"BtAudio": 0, "AndroidWorkMode": 4, "nested": dict.fromkeys(patched, 7)}
+                    source.update(dict.fromkeys(keys, 1234))
+                    run = subprocess.run([self.binary, "aa"], input=json.dumps(source).encode(),
+                                         capture_output=True, check=True)
+                    self.assertEqual(json.loads(run.stdout), {**source, **patched})
+                    again = subprocess.run([self.binary, "aa"], input=run.stdout,
+                                           capture_output=True, check=True)
+                    self.assertEqual(again.stdout, run.stdout)
+
+    def test_each_mode_refuses_partial_edits_on_bad_field_types(self):
+        modes = {"aa": ["AndroidAutoWidth", "AndroidAutoHeight", "KnobMode", "ScreenDPI"],
+                 "auto": ["AndroidWorkMode"], "": ["BtAudio"]}
+        for mode, keys in modes.items():
+            args = [self.binary, mode] if mode else [self.binary]
+            for key in keys:
+                for value in (None, True, {}, [], "640", -1, 1.5):
+                    with self.subTest(mode=mode, key=key, value=value):
+                        run = subprocess.run(args, input=json.dumps({key: value}).encode(),
+                                             capture_output=True)
+                        self.assertEqual((run.returncode, run.stdout), (2, b""))
+
+    def test_exact_input_size_limit_preserves_whitespace(self):
+        base = b'{"BtAudio":0}'
+        for size in (65535, 65536, 65537):
+            with self.subTest(size=size):
+                data = base.ljust(size)
+                run = self.run_config(data)
+                self.assertEqual(run.returncode, 0 if size <= 65536 else 2)
+                self.assertEqual(run.stdout, data.replace(b":0", b":1") if size <= 65536 else b"")
+
     def test_insert_and_idempotence(self):
         for data in [b"{}", b'{ "nested":{"BtAudio":0} }\n', b'{"BtAudio":1}']:
             first = self.run_config(data)
@@ -140,6 +178,73 @@ class CarPlayWakeTests(unittest.TestCase):
 
 
 class WirelessLifecycleTests(unittest.TestCase):
+    def test_recover_only_stuck_page_with_matching_kernel_timeout(self):
+        import os
+
+        pending = "< ACL 02:00:00:00:00:12 handle 0 state 5 lm MASTER"
+        connected = pending.replace("state 5", "state 1")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = (SOURCE.parents[1] / "runtime/wireless-step.sh").read_text()
+            for name in ("/tmp/yamaha-sdl", "/sys/class/net/wlan0", "/sys/class/bluetooth/hci0"):
+                source = source.replace(name, tmp)
+            source = source.replace("/proc/uptime", str(root / "uptime")).replace("/tmp/rfcomm_", tmp + "/rfcomm_")
+            (root / "step").write_text(source)
+            (root / "debug-log.sh").write_text('debug() { echo "$*" >>events; }')
+            (root / "iap2-wifi-test-step.sh").write_text("exit 0")
+            (root / "phone-selected").write_text("carplay")
+            (root / "phone-state").write_text("waiting")
+            (root / "fault").write_text("[   98.25] Bluetooth: hci0 command 0x0408 tx timeout\n")
+            for cmd, body in {
+                "pidof": 'test "$1" != ARMiPhoneIAP2',
+                "hcitool": 'cat links',
+                "hciconfig": 'echo "$*" >>commands',
+                "dmesg": '[ ! -f connected-during-check ] || mv connected-during-check links; cat fault',
+            }.items():
+                file = root / cmd
+                file.write_text("#!/bin/sh\n" + body + "\n")
+                file.chmod(0o700)
+            env = dict(os.environ, PATH=tmp + ":" + os.environ["PATH"], YAMAHA_PHONE_AUTO="1",
+                       YAMAHA_BT_AUTOCONNECT="0")
+
+            def tick(now, links):
+                (root / "uptime").write_text(f"{now}.0 0\n")
+                (root / "links").write_text("Connections:\n" + links + "\n")
+                subprocess.run(["sh", root / "step"], check=True, env=env, timeout=5)
+                return (root / "commands").read_text().splitlines().count("hci0 reset")
+
+            for t, links in [(100, pending), (115, pending), (130, connected),
+                             (145, pending), (160, pending + "\n" + connected),
+                             (175, ""), (190, pending), (205, pending), (220, pending),
+                             (235, pending)]:
+                self.assertEqual(tick(t, links), 0)
+            # The historical timeout belongs to the earlier, interrupted episode.
+            (root / "fault").write_text("[  240.123456] Bluetooth: hci0 command 0x0408 tx timeout\n")
+            (root / "rfcomm_AAP").touch()
+            self.assertEqual(tick(250, pending), 0)
+            (root / "rfcomm_AAP").unlink()
+            self.assertEqual(tick(265, pending), 0)
+            for t in (280, 295):
+                self.assertEqual(tick(t, pending), 0)
+            (root / "fault").write_text("[  302.5] Bluetooth: hci0 command 0x0408 tx timeout\n")
+            self.assertEqual(tick(310, pending), 1)
+            for t in (325, 340, 355, 370):
+                self.assertEqual(tick(t, pending), 1)
+            (root / "phone-state").write_text("ready")
+            (root / "fault").write_text("[  330.0] Bluetooth: hci0 command 0x0408 tx timeout\n")
+            self.assertEqual(tick(385, pending), 1)
+            (root / "phone-state").write_text("waiting")
+            (root / "fault").write_text("[  400.5] Bluetooth: hci0 command 0x0408 tx timeout\n")
+            for t in (400, 415, 430):
+                self.assertEqual(tick(t, pending), 1)
+            (root / "connected-during-check").write_text("Connections:\n" + connected + "\n")
+            self.assertEqual(tick(445, pending), 1)
+            self.assertEqual(tick(460, ""), 1)
+            for t in (475, 490, 505):
+                self.assertEqual(tick(t, pending), 1)
+            (root / "fault").write_text("[  510.0] Bluetooth: hci0 command 0x0408 tx timeout\n")
+            self.assertEqual(tick(520, pending), 2)
+
     def test_old_wifi_iap2_is_replaced_by_bluetooth_after_receiver_exit(self):
         self.check_iap2_restart(None, True)
 
@@ -171,7 +276,7 @@ class WirelessLifecycleTests(unittest.TestCase):
             script = script.replace("/sys/class/tty/", str(root / "tty") + "/")
             (root / "step.sh").write_text(script)
             (root / "debug-log.sh").write_text(
-                "debug() { :; }; debug_receiver() { cat >/dev/null; }\n"
+                (runtime / "debug-log.sh").read_text()
             )
             (root / "iap2-wifi-test-step.sh").write_text("exit 0\n")
             (root / "old-iap2").touch()

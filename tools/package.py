@@ -15,7 +15,7 @@ import lzma
 from pathlib import Path
 import tarfile
 from check_licenses import OWN_LICENSE, validate
-from service_package import render_panel_version
+from service_package import stamp_web_assets
 from build_usb import MAX_RUNTIME, restore_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,12 +25,9 @@ BINS = (
     "bluetooth-autoconnect",
     "receiver-native",
     "phone-policy",
-    "waiting-frame",
     "updater-http",
     "service-key",
 )
-WAITING_FILES = ("waiting-strip.bin", "waiting-font.bin", "waiting-version")
-COMPACT_WAITING = "waiting-2025.10.15.1127.h264"
 
 
 def digest(data):
@@ -52,24 +49,23 @@ def package(userspace, module, waiting, output, version=None):
     members = {p.name: regular(p) for p in sorted((ROOT / "src/runtime").glob("*.sh"))}
     members.update({"restore/" + name: data for name, data in restore_inputs(version).items()})
     for p in sorted((ROOT / "src/web").rglob("*")):
-        if p.is_file():
+        if p.is_file() and "locales" not in p.relative_to(ROOT / "src/web").parts:
             members["web/" + p.relative_to(ROOT / "src/web").as_posix()] = regular(p)
     for name in BINS:
         members[name] = regular(userspace / name)
     members["yamaha_aoa.ko"] = regular(module)
-    members["waiting.h264"] = regular(waiting)
-    members[COMPACT_WAITING] = regular(waiting.with_name(COMPACT_WAITING))
-    if any(not 0 < len(members[name]) <= 131072 for name in ("waiting.h264", COMPACT_WAITING)):
-        raise ValueError("Waiting frame must fit the 128 KiB bridge limit")
-    for name in WAITING_FILES:
-        members[name] = regular(waiting.with_name(name))
+    reference = regular(waiting)
+    if reference != regular(ROOT / "src/assets/waiting.h264"):
+        raise ValueError("Unexpected waiting frame")
+    # The first six NALs contain codec parameters, branding and QR. The last
+    # two contain the archived status and must never reach the installed IMG.
+    boundary = 16782
+    if reference[boundary:boundary+4] != b"\x00\x00\x01\x65":
+        raise ValueError("Unexpected third IDR slice boundary")
+    members["card-top.bin"] = reference[:boundary]
+    members["waiting-version"] = regular(waiting.with_name("waiting-version"))
     if members["waiting-version"] != (version + "\n").encode():
         raise ValueError("Waiting frame version does not match the package version")
-    if (
-        len(members["waiting-strip.bin"]) != 160 * 96 * 3 // 2
-        or len(members["waiting-font.bin"]) != 95 * 7 * 12
-    ):
-        raise ValueError("Unexpected waiting frame renderer inputs")
     for name in (
         "musl-COPYRIGHT.txt",
         "GCC-copyright.txt",
@@ -92,12 +88,16 @@ def package(userspace, module, waiting, output, version=None):
         b"GPL sources: src/aoa/ at the matching distribution tag.\n"
     )
     file_map = json.loads(regular(ROOT / "licenses/file-map.json"))
+    # The source repository retains every test's license. Host-only tests must
+    # not consume the adapter's one-MiB unpacked runtime budget.
+    file_map["files"] = {name: record for name, record in file_map["files"].items()
+                         if not name.startswith("tests/")}
     members["licenses/source-file-map.json"] = json.dumps(file_map, separators=(",", ":")).encode()
     members["licenses/Lato-OFL-1.1.txt"] = regular(ROOT / "licenses/Lato-OFL-1.1.txt")
     members["licenses/DejaVu-Bitstream-Vera.txt"] = regular(
         ROOT / "licenses/DejaVu-Bitstream-Vera.txt"
     )
-    members["web/index.html"] = render_panel_version(members["web/index.html"], version)
+    stamp_web_assets(members, version)
     members["AOA.sha256"] = (digest(members["yamaha_aoa.ko"]) + "  yamaha_aoa.ko\n").encode()
     manifest = {
         "schema": 1,

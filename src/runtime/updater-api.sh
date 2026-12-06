@@ -37,18 +37,33 @@ token=$(cat "$w/token")
 [ "${#token}" = 64 ] || reply '503 Service Unavailable' '{"error":"not_ready"}'
 case "$token" in *[!0-9a-f]*) reply '503 Service Unavailable' '{"error":"not_ready"}' ;; esac
 state=$(cat "$w/state")
+debug_store=/etc/yamaha-sdl/service
+debug_saved=true
+debug_active=false
+[ ! -f "$debug_store/debug-disabled" ] || [ -L "$debug_store/debug-disabled" ] || debug_saved=false
+[ ! -f /tmp/dextend-service/diagnostics.sh ] || debug_active=true
+oem_log=false
+[ ! -f /var/log/box_last_reboot.log ] || [ -L /var/log/box_last_reboot.log ] || oem_log=true
+settings_restart=false
+if [ "$debug_saved" != "$debug_active" ] || [ -f /tmp/dextend-aa-restart-required ]; then settings_restart=true; fi
 info() {
     version=unknown
     sequence=0
     confirmed=false
     s=/etc/yamaha-sdl/usb-v1
     active=$(cat "$s/active" 2>/dev/null || true)
-    [ "$active" != none ] || active=$(cat "$s/service-release" 2>/dev/null || true)
+    selection=unknown
+    if [ "$active" = none ]; then
+        selection=none
+        active=$(cat "$s/service-release" 2>/dev/null || true)
+    elif [ "${#active}" = 64 ]; then
+        case "$active" in *[!0-9a-f]*) ;; *) selection=selected ;; esac
+    fi
     case "$active" in '' | *[!0-9a-f]*) active=none ;; esac
     if [ "${#active}" = 64 ] && [ -f "$s/releases/$active/version.txt" ]; then
         version=$(sed -n '1p' "$s/releases/$active/version.txt")
         sequence=$(sed -n '2p' "$s/releases/$active/version.txt")
-        [ "$(cat "$s/status" 2>/dev/null)" != ACTIVE ] || confirmed=true
+        if [ "$selection" = selected ] && [ "$(cat "$s/status" 2>/dev/null)" = ACTIVE ]; then confirmed=true; fi
     fi
     case "$version" in '' | *[!A-Za-z0-9._-]*) version=unknown ;; esac
     case "$sequence" in '' | *[!0-9]*) sequence=0 ;; esac
@@ -63,7 +78,7 @@ info() {
     case "$install_detail" in *[!A-Z0-9_]*) install_detail=UNKNOWN ;; esac
     compatible=false
     if [ "$(cat /etc/box_product_type 2>/dev/null)" = A15W ]; then compatible=true; fi
-    reply '200 OK' "{\"product\":\"Dextend\",\"protocol\":1,\"diagnostics\":1,\"stage\":\"$stage\",\"install_detail\":\"$install_detail\",\"version\":\"$version\",\"sequence\":\"$sequence\",\"confirmed\":$confirmed,\"compatible\":$compatible,\"boot\":\"$boot\",\"state\":\"$state\",\"detail\":\"$detail\",\"received\":$received,\"token\":\"$token\"}"
+    reply '200 OK' "{\"product\":\"Dextend\",\"protocol\":1,\"diagnostics\":1,\"stage\":\"$stage\",\"install_detail\":\"$install_detail\",\"version\":\"$version\",\"sequence\":\"$sequence\",\"settingsRestart\":$settings_restart,\"oemLog\":$oem_log,\"debugSaved\":$debug_saved,\"debugActive\":$debug_active,\"selection\":\"$selection\",\"confirmed\":$confirmed,\"compatible\":$compatible,\"boot\":\"$boot\",\"state\":\"$state\",\"detail\":\"$detail\",\"received\":$received,\"token\":\"$token\"}"
 }
 if [ "$REQUEST_METHOD" = GET ]; then
     case "$uri" in
@@ -127,6 +142,33 @@ case "$uri" in
         echo checking >"$w/state"
         setsid sh "$w/updater-worker.sh" </dev/null >"$w/worker.log" 2>&1 &
         reply '202 Accepted' '{"state":"checking"}'
+        ;;
+    /v1/clear-oem-log)
+        case "$state" in idle | rejected) ;; *) reply '409 Conflict' '{"error":"state"}' ;; esac
+        [ "$CONTENT_LENGTH" = 0 ] || reply '400 Bad Request' '{"error":"length"}'
+        mkdir /tmp/dextend-usb-lock 2>/dev/null || reply '409 Conflict' '{"error":"busy"}'
+        trap 'rmdir /tmp/dextend-usb-lock "$w/api-lock"' EXIT
+        log=/var/log/box_last_reboot.log
+        [ ! -L /var ] && [ ! -L /var/log ] && [ ! -L "$log" ] &&
+            { [ ! -e "$log" ] || [ -f "$log" ]; } &&
+            rm -f "$log" && sync || reply '409 Conflict' '{"error":"log"}'
+        reply '200 OK' '{"ok":true}'
+        ;;
+    /v1/debug-on | /v1/debug-off)
+        [ "$CONTENT_LENGTH" = 0 ] && [ "$state" = idle ] || reply '409 Conflict' '{"error":"state"}'
+        [ ! -L /etc/yamaha-sdl ] && [ ! -L "$debug_store" ] && [ ! -L "$debug_store/format" ] && [ -f "$debug_store/format" ] && [ "$(cat "$debug_store/format")" = dextend-service-v1 ] &&
+            [ ! -L "$debug_store/debug-disabled" ] || reply '409 Conflict' '{"error":"store"}'
+        case "$uri" in
+            /v1/debug-on) rm -f "$debug_store/debug-disabled" ;;
+            /v1/debug-off) : >"$debug_store/debug-disabled" ;;
+        esac
+        reply '200 OK' '{"saved":true}'
+        ;;
+    /v1/settings-reboot)
+        [ "$CONTENT_LENGTH" = 0 ] && [ "$state" = idle ] && [ "$settings_restart" = true ] || reply '409 Conflict' '{"error":"state"}'
+        mkdir /tmp/dextend-usb-lock 2>/dev/null || reply '409 Conflict' '{"error":"busy"}'
+        setsid sh -c 'sleep 2; sync; reboot; rmdir /tmp/dextend-usb-lock' </dev/null >/dev/null 2>&1 &
+        reply '202 Accepted' '{"state":"restarting"}'
         ;;
     /v1/reboot)
         [ "$CONTENT_LENGTH" = 0 ] && [ "$state" = ready ] || reply '409 Conflict' '{"error":"state"}'

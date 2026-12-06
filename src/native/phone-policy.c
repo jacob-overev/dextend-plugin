@@ -16,11 +16,14 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <signal.h>
+#include <time.h>
 #include <unistd.h>
 #define JSMN_STRICT
 #define JSMN_PARENT_LINKS
 #include "third-party/jsmn/jsmn.h"
 #include "aa-geometry.h"
+#include "ui-language.h"
+#include "joystick.h"
 #define MAX_PHONES 32
 struct phone {
     char id[18], name[256], service[8];
@@ -72,11 +75,12 @@ static FILE *read_file(const char *name)
     }
     return fdopen(fd, "r");
 }
-static void lines(const char *file, int kind)
+static int lines(const char *file, int kind)
 {
     FILE *f = read_file(file);
     if (!f)
-        return;
+        return -1;
+    int complete = 1;
     char line[1024];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -89,8 +93,11 @@ static void lines(const char *file, int kind)
             continue;
         line[17] = 0;
         struct phone *p = find(line, kind == 0);
-        if (!p)
+        if (!p) {
+            if (kind == 0 && address(line))
+                complete = 0;
             continue;
+        }
         char *v = line + 18;
         v[strcspn(v, "\r\n")] = 0;
         if (kind == 0)
@@ -100,27 +107,53 @@ static void lines(const char *file, int kind)
         } else if (!strcmp(v, "IAP2") || !strcmp(v, "AAP"))
             snprintf(p->service, sizeof(p->service), "%.7s", v);
     }
+    complete = complete && !ferror(f);
     fclose(f);
+    return complete ? 0 : -1;
 }
-static void discover(void)
+static int discover(void)
 {
     char base[512];
     path(base, sizeof(base), "/tmp/bluetooth");
     DIR *d = opendir(base);
     if (!d)
-        return;
+        return -1;
+    int controllers = 0, complete = 1, missing_keys = 0;
     struct dirent *e;
     char file[1024];
-    while ((e = readdir(d)))
+    for (;;) {
+        errno = 0;
+        e = readdir(d);
+        if (!e) {
+            if (errno)
+                complete = 0;
+            break;
+        }
         if (address(e->d_name)) {
+            controllers++;
             snprintf(file, sizeof(file), "%s/%s/linkkeys", base, e->d_name);
-            lines(file, 0);
+            struct stat st;
+            if (lstat(file, &st) < 0 && errno == ENOENT) {
+                missing_keys = 1;
+                /* A freshly initialized OEM controller may only have config. */
+                snprintf(file, sizeof(file), "%s/%s/config", base, e->d_name);
+                FILE *config = read_file(file);
+                if (config)
+                    fclose(config);
+                else
+                    complete = 0;
+            } else if (lines(file, 0))
+                complete = 0;
             snprintf(file, sizeof(file), "%s/%s/names", base, e->d_name);
             lines(file, 1);
         }
+    }
     closedir(d);
     snprintf(file, sizeof(file), "%s/services", base);
     lines(file, 2);
+    if (!controllers || !complete)
+        return -1;
+    return missing_keys;
 }
 static int token_eq(const char *s, jsmntok_t *t, const char *v)
 {
@@ -224,7 +257,11 @@ static int parse_forget(const char *s, size_t size, char id[18])
         } else
             return -1;
     }
-    return seen == 3 && address(id) && find(id, 0) ? 0 : -1;
+    struct phone *phone = seen == 3 ? find(id, 0) : NULL;
+    if (!phone)
+        return -1;
+    strcpy(id, phone->id);
+    return 0;
 }
 /* The daemon owns bond persistence; success also requires the bond to vanish.
  * A method-return alone only acknowledges its request handler. */
@@ -235,9 +272,12 @@ static int forget_phone(const char *id)
     int lock = open(file, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (lock < 0)
         return -1;
-    if (flock(lock, LOCK_EX | LOCK_NB)) {
-        close(lock);
-        return -2;
+    for (unsigned i = 0; flock(lock, LOCK_EX | LOCK_NB); i++) {
+        if (errno != EWOULDBLOCK || i == 10) {
+            close(lock);
+            return -2;
+        }
+        usleep(100000);
     }
     path(file, sizeof(file), "/tmp/yamaha-sdl/bluetooth-autoconnect");
     pid_t child = fork();
@@ -272,9 +312,18 @@ static int forget_phone(const char *id)
         } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
             for (unsigned i = 0; i < 10; i++) {
                 count = 0;
-                discover();
-                if (!find(id, 0)) {
-                    result = 0;
+                int registry = discover();
+                if ((registry == 0 || (registry == 1 && count == 0)) && !find(id, 0)) {
+                    /* The supervisor can still see the old RFCOMM node after
+                     * BlueZ removes the bond. Ignore it until a new bond exists. */
+                    snprintf(file, sizeof(file), "%s/tmp/yamaha-sdl/forgotten-%s", root, id);
+                    int fd = open(file, O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600);
+                    result = fd < 0 ? -1 : close(fd);
+                    if (!result) {
+                        path(file, sizeof(file), "/tmp/yamaha-sdl/phone-list-changed");
+                        fd = open(file, O_CREAT | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600);
+                        result = fd < 0 ? -1 : close(fd);
+                    }
                     break;
                 }
                 usleep(100000);
@@ -417,6 +466,46 @@ static int save(void)
     close(l);
     return rc;
 }
+/* The supervisor compares the same boot clock with /proc/uptime. */
+static int projection_active(void)
+{
+    char file[512], state[16];
+    path(file, sizeof file, "/tmp/yamaha-sdl/phone-state");
+    FILE *f = read_file(file);
+    if (!f)
+        return 0;
+    int active = fgets(state, sizeof state, f) && !strcmp(state, "ready\n");
+    fclose(f);
+    return active;
+}
+static int request_pairing(void)
+{
+    char dest[512], tmp[544];
+    struct timespec now;
+    if (clock_gettime(CLOCK_BOOTTIME, &now))
+        return -1;
+    path(dest, sizeof(dest), "/tmp/yamaha-sdl/pairing-until");
+    snprintf(tmp, sizeof(tmp), "%s.XXXXXX", dest);
+    int fd = mkstemp(tmp);
+    if (fd < 0)
+        return -1;
+    int ok = dprintf(fd, "%ld\n", (long)now.tv_sec + 120) > 0;
+    if (close(fd) || !ok || rename(tmp, dest)) {
+        unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+static int pair_action(const char *s, size_t size)
+{
+    jsmn_parser p;
+    jsmntok_t t[4];
+    jsmn_init(&p);
+    return !memchr(s, 0, size) && jsmn_parse(&p, s, size, t, 4) == 3 &&
+           t[0].type == JSMN_OBJECT && t[0].size == 1 &&
+           token_eq(s, &t[1], "action") && token_eq(s, &t[2], "pair") &&
+           strspn(s + t[0].end, " \t\r\n") == size - (size_t)t[0].end;
+}
 static int csrf(char out[65], int create)
 {
     char file[512];
@@ -489,6 +578,32 @@ static int host_ok(const char *host)
     return sscanf(name, "%u.%u.%u.%u%c", &a, &b, &c, &d, &extra) == 4 && a < 256 && b < 256 &&
            c < 256 && d < 256;
 }
+static int save_language(const char *file, const char *code)
+{
+    char tmp[550];
+    snprintf(tmp, sizeof tmp, "%s.XXXXXX", file);
+    int fd = mkstemp(tmp);
+    if (fd < 0)
+        return -1;
+    size_t len = strlen(code);
+    int result = write(fd, code, len) != (ssize_t)len || fsync(fd);
+    if (close(fd))
+        result = -1;
+    if (!result)
+        result = rename(tmp, file);
+    if (result) {
+        unlink(tmp);
+        return -1;
+    }
+    *strrchr(tmp, '/') = 0;
+    fd = open(tmp, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
+        return -1;
+    result = fsync(fd);
+    close(fd);
+    return result;
+}
+
 int main(int argc, char **argv)
 {
 #ifdef DEXTEND_PHONE_TEST
@@ -498,8 +613,13 @@ int main(int argc, char **argv)
 #endif
     const char *query = getenv("QUERY_STRING");
     int video = argc == 1 && query && !strcmp(query, "view=aa-video");
-    if (!video) {
-        discover();
+    int registry_ready = 0, registry_empty = 0;
+    int language = argc == 1 && query && !strcmp(query, "view=language");
+    int joystick = argc == 1 && query && !strcmp(query, "view=joystick");
+    if (!video && !language && !joystick) {
+        int status = discover();
+        registry_ready = status == 0;
+        registry_empty = status == 1 && count == 0;
         load();
         sort();
     }
@@ -507,10 +627,18 @@ int main(int argc, char **argv)
         char token[65];
         return csrf(token, 1) ? 2 : 0;
     }
-    if (argc == 2 && !strcmp(argv[1], "--candidates")) {
+    if (argc == 3 && !strcmp(argv[1], "--card-name")) {
+        struct phone *phone = find(argv[2], 0);
+        if (phone) {
+            for (const unsigned char *c = (const unsigned char *)phone->name; *c; ++c)
+                putchar(*c < 32 || *c == 127 ? ' ' : *c);
+        }
+        return 0;
+    }
+    if (argc == 2 && (!strcmp(argv[1], "--candidates") || !strcmp(argv[1], "--card-candidates"))) {
         for (unsigned i = 0; i < count; i++)
             printf("%s %s\n", phones[i].id, *phones[i].service ? phones[i].service : "AUTO");
-        return 0;
+        return !registry_ready && !registry_empty && !strcmp(argv[1], "--card-candidates") ? 3 : 0;
     }
     if (argc == 4 && !strcmp(argv[1], "--choose")) {
         if (!address(argv[2]) || !address(argv[3]))
@@ -533,7 +661,11 @@ int main(int argc, char **argv)
         return fail(503, "Panel nie jest jeszcze gotowy.");
     char video_path[512];
     path(video_path, sizeof(video_path), AA_SETTINGS);
-    struct aa_geometry geometry;
+    char language_path[512];
+    path(language_path, sizeof language_path, UI_LANGUAGE_FILE);
+    char joy_path[512];
+    path(joy_path, sizeof joy_path, JOYSTICK_FILE);
+    struct aa_profile profile;
     if (method && !strcmp(method, "POST")) {
         const char *sent = getenv("HTTP_X_DEXTEND_TOKEN"), *origin = getenv("HTTP_ORIGIN"),
                    *ct = getenv("CONTENT_TYPE"), *cl = getenv("CONTENT_LENGTH");
@@ -551,18 +683,46 @@ int main(int argc, char **argv)
         if (fread(data, 1, n, stdin) != n)
             return fail(400, "Nieprawidłowe ustawienia.");
         data[n] = 0;
-        if (video && (memchr(data, 0, n) || aa_parse_geometry(data, &geometry)))
+        if (video && (memchr(data, 0, n) || aa_parse_profile(data, &profile)))
             return fail(400, "Nieprawidłowe ustawienia.");
+        const char *code = NULL;
+        if (language) {
+            if (n >= 4 && n <= UI_LANGUAGE_MAX + 2 && data[0] == '"' &&
+                data[n - 1] == '"' && !memchr(data, 0, n)) {
+                data[n - 1] = 0;
+                code = ui_language_code(data + 1);
+            }
+            if (!code)
+                return fail(400, "Nieprawidłowe ustawienia.");
+        }
+        if (joystick) {
+            if (n != 11 || data[0] != '"' || data[10] != '"')
+                return fail(400, "Nieprawidłowe ustawienia.");
+            data[10] = 0;
+            if (!joystick_valid(data + 1))
+                return fail(400, "Nieprawidłowe ustawienia.");
+        }
+        int phones_view = !video && !language && !joystick;
         char forget_id[18];
-        int forgetting = !video && !parse_forget(data, n, forget_id);
-        if (!video && !forgetting && parse(data, n, 1))
+        int forgetting = phones_view && !parse_forget(data, n, forget_id);
+        int pairing = phones_view && pair_action(data, n);
+        if (pairing && projection_active())
+            return fail(409, "Rozłącz aktywną projekcję.");
+        if (phones_view && !pairing && !registry_ready)
+            return fail(503, "Rejestr parowań Bluetooth jest niedostępny.");
+        if (phones_view && !forgetting && !pairing && parse(data, n, 1))
             return fail(400, "Nieprawidłowa kolejność telefonów.");
         /* Serialize persistent writes with installation and OEM restoration. */
         char installer_lock[512];
         path(installer_lock, sizeof(installer_lock), "/tmp/dextend-usb-lock");
         if (mkdir(installer_lock, 0700))
             return fail(409, "Trwa operacja na oprogramowaniu adaptera.");
-        int result = video        ? aa_write_geometry(video_path, &geometry, 1)
+        if (video && !profile.dpi)
+            profile.dpi = aa_load_profile(video_path).dpi;
+        int result = joystick ? save_language(joy_path, data + 1)
+                     : language ? save_language(language_path, code)
+                     : video      ? aa_write_profile(video_path, &profile, 1)
+                     : pairing    ? request_pairing()
                      : forgetting ? forget_phone(forget_id)
                                   : save();
         int reload_requested = 0;
@@ -574,9 +734,38 @@ int main(int argc, char **argv)
                 close(fd);
                 reload_requested = 1;
             }
+            path(marker, sizeof(marker), "/tmp/dextend-aa-restart-required");
+            if (reload_requested) {
+                unlink(marker);
+            } else {
+                fd = open(marker, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+                if (fd >= 0) close(fd);
+            }
+        }
+        if (forgetting && !result) {
+            /* Reread under the installer lock to preserve the latest priorities. */
+            load();
+            for (unsigned i = 0; i < orders; i++) {
+                if (!strcasecmp(order[i], forget_id)) {
+                    memmove(order + i, order + i + 1, (orders - i - 1) * sizeof(*order));
+                    orders--;
+                    if (save())
+                        result = -3;
+                    break;
+                }
+            }
         }
         rmdir(installer_lock);
+        if (pairing) {
+            if (result)
+                return fail(503, "Nie udało się włączyć parowania.");
+            headers(200);
+            puts("{\"requested\":true}");
+            return 0;
+        }
         if (forgetting) {
+            if (result == -3)
+                return fail(500, "Usunięto sparowanie, ale zapis kolejności nie powiódł się.");
             if (result == -2)
                 return fail(409, "Bluetooth jest zajęty. Spróbuj ponownie.");
             if (result)
@@ -588,7 +777,9 @@ int main(int argc, char **argv)
         if (result)
             return fail(500, "Nie udało się zapisać ustawień. Odśwież panel.");
         headers(200);
-        if (video)
+        if (language)
+            printf("{\"language\":\"%s\"}\n", code);
+        else if (video)
             printf("{\"saved\":true,\"reloadRequested\":%s}\n",
                    reload_requested ? "true" : "false");
         else
@@ -598,17 +789,28 @@ int main(int argc, char **argv)
     if (!method || strcmp(method, "GET"))
         return fail(405, "Niedozwolona metoda.");
     headers(200);
-    if (video) {
-        geometry = aa_load_geometry(video_path);
-        printf("{\"token\":\"%s\",\"geometry\":", token);
-        aa_print_geometry(stdout, &geometry);
-        const struct aa_geometry defaults = AA_YAMAHA_GEOMETRY;
-        fputs(",\"defaultGeometry\":", stdout);
-        aa_print_geometry(stdout, &defaults);
-        puts("}");
+    if (joystick) {
+        char map[10];
+        joystick_read(joy_path, map);
+        printf("{\"token\":\"%s\",\"map\":\"%s\"}\n", token, map);
         return 0;
     }
-    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"devices\":[", preferred, token);
+    if (language) {
+        printf("{\"token\":\"%s\",\"language\":\"%s\"}\n", token, ui_language_read(language_path));
+        return 0;
+    }
+    if (video) {
+        profile = aa_load_profile(video_path);
+        printf("{\"token\":\"%s\",\"geometry\":", token);
+        aa_print_profile(stdout, &profile, 0);
+        const struct aa_profile defaults = AA_YAMAHA_PROFILE;
+        fputs(",\"defaultGeometry\":", stdout);
+        aa_print_profile(stdout, &defaults, 0);
+        printf(",\"dpi\":%u,\"defaultDpi\":%u}\n", profile.dpi, defaults.dpi);
+        return 0;
+    }
+    printf("{\"schema\":1,\"preferred\":\"%s\",\"token\":\"%s\",\"registryReady\":%s,\"registryEmpty\":%s,\"projectionActive\":%s,\"devices\":[",
+           preferred, token, registry_ready ? "true" : "false", registry_empty ? "true" : "false", projection_active() ? "true" : "false");
     for (unsigned i = 0; i < count; i++) {
         struct phone *p = phones + i;
         if (i)

@@ -2,7 +2,7 @@
 
 Dodatek budujemy lokalnie, bez połączenia z adapterem. Wyniki zapisujemy w nowym
 katalogu poza repozytorium.
-Wymagane: Python 3.11+, OpenSSL, BusyBox, bwrap, GCC dla hosta, make, curl,
+Wymagane: Python 3.11+ z biblioteką `cryptography`, Node.js 18.15+, OpenSSL, BusyBox, bwrap, GCC dla hosta z ASan i UBSan, make, curl,
 tar, QEMU user (qemu-arm), OpenSSH client, binutils ARM soft-float,
 `arm-linux-gnueabi-gcc`, FFmpeg z libx264, fontconfig, Pillow i DejaVu Sans Mono Bold.
 Moduł wymaga ARM GCC **4.9.4**.
@@ -84,6 +84,10 @@ python3 tests/test_usb_packages.py --check-release-img /absolute/path/to/A15W_Up
 
 ## Testy na hoście
 
+`build-release.sh` uruchamia `sh tools/test-unit.sh` przed utworzeniem katalogu wynikowego i kompilacją na ARM. Błąd lub pominięcie obowiązkowego przypadku zatrzymuje budowę. Ten sam etap można uruchomić osobno z katalogu głównego repozytorium. Testy korzystają z tymczasowych kluczy, danych przykładowych i programów dla hosta. Można je wykonać bez plików OEM, klucza wydania i podłączonego adaptera. Programy testowe pozostają na hoście.
+
+Pełny zestaw z emulacją CCU i próbami integracyjnymi instalatora uruchamiamy poleceniem
+
 ```sh
 sh tools/test.sh
 ```
@@ -145,13 +149,7 @@ python3 tools/package.py \
   --output "$DEXTEND_BUILD_ROOT/package"
 ```
 
-Plansza korzysta z zaakceptowanego pliku `src/assets/waiting.png` i jest kodowana jako
-jedna klatka H.264 640×360. Numer Dextend pochodzi z głównego `VERSION`, tak
-samo jak numer IMG. Podczas startu dodatku firmware jest odczytywany z
-`/etc/software_version`, a odczyt rewizji przez `riddleBoxCfg -g hardwareVer`
-jest opcjonalny i wymaga sprawdzenia na fizycznym adapterze. Jeśli odczyt się
-nie powiedzie albo wartość nie pasuje do pola, na planszy pojawi się kreska.
-Plansza zapasowa w IMG zawiera numer Dextend także bez odczytów z urządzenia.
+Narzędzie sprawdza sumę wzorcowej klatki 1.20-beta i pakuje jej pierwsze 16 782 bajtów jako `card-top.bin`. Plik zawiera nagłówki H.264 i dwa górne wycinki z tytułem „Połączenie ze smartfonem”. Kod QR otwiera ten sam adres. Odstęp między matrycą 150 × 150 px a krawędzią planszy wynosi 16 px zarówno u góry, jak i po prawej stronie. Zachowano nagłówki kodeka i pozycje wycinków. Odbiór nowego obrazu na fizycznej Yamasze wymaga próby. Dongiel koduje stan i metadane w dwóch dolnych wycinkach każdej klatki, również przy otwarciu usługi wideo. [Zasady renderowania i odzyskiwania](plansza-dynamiczna.pl.md)
 
 Paczka zawiera runtime LZMA, koordynator i hook startowy. Pakowanie nie
 nadpisuje katalogu wynikowego i nie wykonuje zapisu flash ani instalacji.
@@ -173,3 +171,11 @@ się z adapterem. `service_compressed_bytes` i `service_unpacked_bytes`
 w manifeście określają koszt dodatkowego archiwum.
 
 © 2026 Overev · [overev.com](https://overev.com/)
+
+## Języki panelu i planszy
+
+Adapter przechowuje jeden język w `/etc/yamaha-sdl/ui-language`. Zakładka Język stosuje zapisany wybór w otwartym panelu, a renderer planszy odczytuje go przy następnej klatce. Inne otwarte karty przeglądarki pobierają ustawienie po odświeżeniu. Domyślnym językiem obu ekranów jest polski. Bieżący instalator zachowuje wybór przy wymianie wersji i usuwa go przy przywróceniu OEM.
+
+Słowniki panelu są w `src/web/locales/`, a pliki TSV planszy w `src/assets/locales/`. Oba zestawy trafiają do archiwum serwisowego. Zachowuj zgodność kluczy i argumentów. Gdy nowy tekst planszy wymaga dodatkowego znaku, dopisz go do atlasu renderera i uruchom `python3 tools/build-card-art.py --atlas-only /ścieżka/do/barlow src/assets` z plikami fontu Barlow Medium i SemiBold.
+
+Duży nagłówek ma osobny zasób H.264 dla każdego języka. Po jego zmianie w katalogu planszy uruchom `python3 tools/build-card-headings.py /ścieżka/do/Barlow-SemiBold.ttf src/assets/headings`. Polski nagłówek jest w grafice referencyjnej.

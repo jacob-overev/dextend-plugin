@@ -1,0 +1,84 @@
+Adapter nie może odczytać listy smartfonów.	Adapter nie może odczytać listy smartfonów.
+Nie udało się włączyć dodawania smartfonu.	Nie udało się włączyć dodawania smartfonu.
+Adapter nie może przyjąć połączenia Bluetooth.	Adapter nie może przyjąć połączenia Bluetooth.
+Bluetooth w adapterze jest niedostępny.	Bluetooth w adapterze jest niedostępny.
+Wi-Fi w adapterze jest niedostępne.	Wi-Fi w adapterze jest niedostępne.
+Adapter nie rozpoczął łączenia przez Bluetooth.	Adapter nie rozpoczął łączenia przez Bluetooth.
+Minął czas na połączenie.	Minął czas na połączenie.
+Minął czas na połączenie ze smartfonem.	Minął czas na połączenie ze smartfonem.
+Smartfon zaczął się łączyć, ale minął czas próby.	Smartfon zaczął się łączyć, ale minął czas próby.
+Przerwano uruchamianie CarPlay.	Przerwano uruchamianie CarPlay.
+CarPlay nie połączył się przez Wi-Fi na czas.	CarPlay nie połączył się przez Wi-Fi na czas.
+Przerwano łączenie CarPlay przez Bluetooth.	Przerwano łączenie CarPlay przez Bluetooth.
+Adapter przestał łączyć się ze smartfonem.	Adapter przestał łączyć się ze smartfonem.
+Adapter nie dokończył łączenia ze smartfonem.	Adapter nie dokończył łączenia ze smartfonem.
+Nie udało się uruchomić CarPlay przez USB.	Nie udało się uruchomić CarPlay przez USB.
+Nie udało się wyświetlić obrazu ze smartfona.	Nie udało się wyświetlić obrazu ze smartfona.
+Obraz ze smartfona przestał docierać.	Obraz ze smartfona przestał docierać.
+Adapter nie obsługuje tego formatu obrazu.	Adapter nie obsługuje tego formatu obrazu.
+Brak odpowiedzi z ekranu motocykla.	Brak odpowiedzi z ekranu motocykla.
+Ekran motocykla nie odpowiedział na czas.	Ekran motocykla nie odpowiedział na czas.
+Nie udało się połączyć z ekranem motocykla.	Nie udało się połączyć z ekranem motocykla.
+Adapter nie odczytał danych z motocykla.	Adapter nie odczytał danych z motocykla.
+Błąd połączenia z ekranem motocykla.	Błąd połączenia z ekranem motocykla.
+Nie udało się połączyć. Przyczyna jest nieznana.	Nie udało się połączyć. Przyczyna jest nieznana.
+Wersja sprzętu	Wersja sprzętu
+Program adaptera	Program adaptera
+SDL / ekran	SDL / ekran
+Strona WWW	Strona WWW
+Smartfon	Smartfon
+Następna próba najwcześniej za	Następna próba najwcześniej za
+Czekam na następną próbę.	Czekam na następną próbę.
+Na tę próbę zostało	Na tę próbę zostało
+Czekam na wynik próby.	Czekam na wynik próby.
+Smartfon przez USB	Smartfon przez USB
+Android Auto wstrzymane	Android Auto wstrzymane
+Wróć do Android Auto na ekranie motocykla.	Wróć do Android Auto na ekranie motocykla.
+Czekam na obraz z Android Auto.	Czekam na obraz z Android Auto.
+Czekam na obraz ze smartfona.	Czekam na obraz ze smartfona.
+Brak nowych informacji	Brak nowych informacji
+Ostatnia wiadomość z adaptera %u s temu.	Ostatnia wiadomość z adaptera %u s temu.
+Dodaj smartfon	Dodaj smartfon
+Dodaj pierwszy smartfon	Dodaj pierwszy smartfon
+Dodawanie smartfonu	Dodawanie smartfonu
+Czas na dodawanie smartfonu minął.	Czas na dodawanie smartfonu minął.
+Otwórz ustawienia Bluetooth w smartfonie.	Otwórz ustawienia Bluetooth w smartfonie.
+Wybierz %s z listy.	Wybierz %s z listy.
+nazwę adaptera	nazwę adaptera
+Automatyczne łączenie wróci za %u s.	Automatyczne łączenie wróci za %u s.
+Adapter czeka na odpowiedź smartfonu.	Adapter czeka na odpowiedź smartfonu.
+Smartfon próbuje się połączyć.	Smartfon próbuje się połączyć.
+Smartfon odpowiedział przez Bluetooth.	Smartfon odpowiedział przez Bluetooth.
+Łączenie CarPlay przez Wi-Fi.	Łączenie CarPlay przez Wi-Fi.
+Uruchamianie CarPlay.	Uruchamianie CarPlay.
+Uruchamianie Android Auto.	Uruchamianie Android Auto.
+Trwa łączenie ze smartfonem.	Trwa łączenie ze smartfonem.
+Smartfon %d z %d	Smartfon %d z %d
+Pierwsza próba połączenia	Pierwsza próba połączenia
+Pierwsza próba najwcześniej za	Pierwsza próba najwcześniej za
+Uruchamianie CarPlay przez USB.	Uruchamianie CarPlay przez USB.
+CarPlay czeka na połączenie przez Wi-Fi.	CarPlay czeka na połączenie przez Wi-Fi.
+Próba przez Wi-Fi najwcześniej za	Próba przez Wi-Fi najwcześniej za
+Problem z połączeniem	Problem z połączeniem
+Kod DX-%03u	Kod DX-%03u
+W panelu wybierz ponownie Dodaj telefon.	W panelu wybierz ponownie Dodaj telefon.
+Jeśli problem wraca, podaj kod w zgłoszeniu.	Jeśli problem wraca, podaj kod w zgłoszeniu.
+Adapter sprawdzi Bluetooth za	Adapter sprawdzi Bluetooth za
+Adapter sprawdzi Wi-Fi za	Adapter sprawdzi Wi-Fi za
+Czekam na wynik sprawdzenia.	Czekam na wynik sprawdzenia.
+Adapter spróbuje ponownie za	Adapter spróbuje ponownie za
+Smartfony nie odpowiedziały	Smartfony nie odpowiedziały
+Sprawdzone smartfony: %d	Sprawdzone smartfony: %d
+Sprawdź Bluetooth w ustawieniach smartfona.	Sprawdź Bluetooth w ustawieniach smartfona.
+Zmiana ustawień obrazu	Zmiana ustawień obrazu
+Przerwa w łączeniu	Przerwa w łączeniu
+Połącz smartfon	Połącz smartfon
+W ustawieniach Bluetooth wybierz swój adapter.	W ustawieniach Bluetooth wybierz swój adapter.
+Zapisane smartfony: %d	Zapisane smartfony: %d
+Przygotowanie połączenia	Przygotowanie połączenia
+Stan połączenia nieznany	Stan połączenia nieznany
+Adapter działa od %u s.	Adapter działa od %u s.
+Nowy smartfon? W Bluetooth wybierz %s.	Nowy smartfon? W Bluetooth wybierz %s.
+adapter	adapter
+Jeśli kod się zgadza, potwierdź na smartfonie.	Jeśli kod się zgadza, potwierdź na smartfonie.
+Połączenie ze smartfonem	Połączenie / ze smartfonem

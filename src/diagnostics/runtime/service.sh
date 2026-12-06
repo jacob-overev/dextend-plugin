@@ -145,11 +145,11 @@ log manager_started
 trap 'cleanup; rmdir "$r/lock"' EXIT
 trap 'exit 0' HUP INT TERM
 for name in network.conf hostkey authorized_keys; do [ ! -L "$s/$name" ] && [ ! -L "$s/$name.new" ] || exit 1; done
-if ! regular "$s/network.conf"; then
+if regular "$r/diagnostics.sh" && ! regular "$s/network.conf"; then
     printf 'ctrl_interface=%s/ctrl\nupdate_config=1\n' "$r" >"$s/network.conf.new"
     mv "$s/network.conf.new" "$s/network.conf"
 fi
-cp "$s/network.conf" "$r/network.conf"
+if regular "$r/diagnostics.sh"; then cp "$s/network.conf" "$r/network.conf"; fi
 # Legacy releases could lend a key to an OEM listener. Reconcile that journal first.
 if [ -e "$s/borrowed.before" ]; then sh "$r/borrow-key.sh" restore || exit 1; fi
 ensure_hostkey() {
@@ -201,7 +201,16 @@ publish_panel() {
     fi
 }
 while regular /etc/yamaha-sdl/enabled && regular "$s/format"; do
-    if ! running recovery && regular "$r/recovery.sh"; then
+    # In normal operation only recover the panel or updater if either disappears.
+    if ! regular "$r/diagnostics.sh" && regular "$r/heartbeat" &&
+        regular /tmp/boa/www/dextend/index.html && regular /tmp/boa/cgi-bin/dextend-phones &&
+        regular /tmp/boa/cgi-bin/dextend-restore && regular /tmp/dextend-updater/http.pid &&
+        read -r http_pid </tmp/dextend-updater/http.pid &&
+        [ /tmp/dextend-updater/updater-http -ef "/proc/$http_pid/exe" ]; then
+        sleep 3
+        continue
+    fi
+    if regular "$r/diagnostics.sh" && ! running recovery && regular "$r/recovery.sh"; then
         sh "$r/recovery.sh" "$$" "$(cat "$r/manager.start")" >/dev/null 2>&1 &
         track recovery $!
     fi
@@ -211,6 +220,10 @@ while regular /etc/yamaha-sdl/enabled && regular "$s/format"; do
     # Retry partial initialization or a stopped listener without changing its token.
     if [ -f "$r/start-updater.sh" ]; then
         sh "$r/start-updater.sh" >/dev/null 2>&1 || echo updater_unavailable >"$r/status"
+    fi
+    if ! regular "$r/diagnostics.sh"; then
+        sleep 3
+        continue
     fi
     if ! running recorder; then
         YAMAHA_LOG_SPOOL="$r/usb-debug" YAMAHA_LOG_VERSION_FILE="$r/waiting-version" \

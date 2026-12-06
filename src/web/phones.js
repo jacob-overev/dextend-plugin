@@ -7,13 +7,16 @@
   const form = document.querySelector('#phone-settings');
   const preference = document.querySelector('#phone-preferred');
   const list = document.querySelector('#phone-devices');
-  const save = document.querySelector('#phone-save');
   const refresh = document.querySelector('#phone-refresh');
   const status = document.querySelector('#phone-status');
+  const pair = document.querySelector('#phone-pair');
   let devices = [],
     token = '',
     saved = '',
     busy = false,
+    registryReady = false,
+    registryEmpty = false,
+    projectionActive = false,
     pendingForget = null,
     forgetFocus = null;
   const dialog = document.querySelector('#phone-forget-dialog');
@@ -50,7 +53,7 @@
       pendingForget = null;
       i18n.set(
         status,
-        'Usunięto sparowanie. Usuń adapter także w ustawieniach Bluetooth telefonu przed ponownym parowaniem.',
+        'Usunięto sparowanie. Zapomnij Dextend w ustawieniach Bluetooth starego telefonu. Na iPhonie usuń go również w Ustawienia → Ogólne → CarPlay.',
       );
     } catch (error) {
       dialog.close();
@@ -77,12 +80,15 @@
   });
   const dirty = () => JSON.stringify(payload()) !== saved;
   function controls() {
-    preference.disabled = busy || !token;
+    preference.disabled = busy || !registryReady || !token;
+    pair.disabled = busy || !token || projectionActive;
+    document.querySelector('#preference').hidden = devices.length < 2 && preference.value === 'none';
     refresh.disabled = busy || (!!token && dirty());
-    save.disabled = busy || !token || !dirty();
     form.setAttribute('aria-busy', String(busy));
+    refreshChanges();
   }
   function group(device) {
+    if (preference.value === 'none') return 0;
     if (device.platform === 'unknown') return 2;
     return preference.value !== 'none' && device.platform !== preference.value ? 1 : 0;
   }
@@ -90,10 +96,10 @@
   function render(focusId, direction) {
     devices.sort((a, b) => group(a) - group(b));
     list.replaceChildren();
-    if (!devices.length) {
+    if (!devices.length || !registryReady) {
       const empty = document.createElement('li');
       empty.className = 'muted';
-      i18n.set(empty, 'Nie ma jeszcze sparowanych telefonów.');
+      i18n.set(empty, registryReady || registryEmpty ? 'Nie ma jeszcze sparowanych telefonów.' : 'Rejestr parowań Bluetooth jest niedostępny.');
       list.append(empty);
     }
     devices.forEach((device, index) => {
@@ -109,11 +115,11 @@
       const platform = Object.hasOwn(labels, device.platform)
         ? labels[device.platform]
         : labels.unknown;
-      i18n.set(meta, '{platform} · {id}', { platform: () => i18n.t(platform), id: device.id });
+      i18n.set(meta, platform); meta.title = device.id;
       text.append(name, meta);
       const actions = document.createElement('div');
       actions.className = 'actions';
-      [-1, 1].forEach((step) => {
+      (devices.length > 1 ? [-1, 1] : []).forEach((step) => {
         const button = document.createElement('button');
         button.type = 'button';
         i18n.set(button, step < 0 ? '↑ Wyżej' : '↓ Niżej');
@@ -125,14 +131,14 @@
         );
         const target = index + step;
         button.disabled =
-          busy ||
+          busy || !registryReady ||
           target < 0 ||
           target >= devices.length ||
           group(devices[target]) !== group(device);
         button.addEventListener('click', () => {
           [devices[index], devices[target]] = [devices[target], devices[index]];
-          i18n.set(status, 'Kolejność zmieniona. Zapisz ją na donglu.');
           render(device.id, step);
+          refreshChanges();
         });
         actions.append(button);
         if (device.id === focusId && step === direction)
@@ -145,13 +151,13 @@
       forget.type = 'button';
       i18n.set(forget, 'Usuń');
       i18n.set(forget, 'Usuń sparowanie: {name}', { name: device.name }, 'aria-label');
-      forget.disabled = busy || !token;
+      forget.disabled = busy || !token || !registryReady;
       forget.addEventListener('click', () => {
         pendingForget = device;
         forgetFocus = forget;
         i18n.set(
           document.querySelector('#phone-forget-description'),
-          'Usunąć sparowanie z {name}? Może to zakończyć aktywne połączenie z tym telefonem.',
+          'Usunąć sparowanie z {name}? Dextend przestanie automatycznie łączyć się z tym telefonem. Aktywna sesja będzie trwała, dopóki nie rozłączysz jej na smartfonie.',
           { name: device.name },
         );
         dialog.showModal();
@@ -186,9 +192,12 @@
         throw new Error('Nieprawidłowa odpowiedź dongla.');
       devices = data.devices;
       token = data.token;
+      registryReady = data.registryReady !== false;
+      registryEmpty = data.registryEmpty === true;
+      projectionActive = data.projectionActive === true;
       preference.value = data.preferred;
       saved = JSON.stringify(payload());
-      i18n.set(status, 'Ustawienia odczytane z dongla.');
+      i18n.set(status, projectionActive ? 'Rozłącz aktywną projekcję.' : registryReady || registryEmpty ? 'Ustawienia odczytane z dongla.' : 'Odśwież listę po uruchomieniu Bluetooth.');
     } catch (error) {
       token = '';
       i18n.set(status, 'Nie udało się odczytać ustawień. {detail}', {
@@ -206,25 +215,20 @@
     }
   }
   preference.addEventListener('change', () => {
-    i18n.set(status, 'Priorytet zmieniony. Zapisz go na donglu.');
     render();
+    refreshChanges();
   });
   refresh.addEventListener('click', load);
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (save.disabled) return;
-    const body = JSON.stringify(payload());
+  pair.addEventListener('click', async () => {
     busy = true;
     render();
-    i18n.set(status, 'Zapisywanie na donglu…');
     try {
       await request({
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
-        body,
+        body: JSON.stringify({ action: 'pair' }),
       });
-      saved = body;
-      i18n.set(status, 'Zapisano na donglu. Kolejność obowiązuje przy następnym łączeniu.');
+      i18n.set(status, 'Żądanie przyjęte. Otwórz Bluetooth w nowym telefonie, wybierz Dextend i potwierdź parowanie. Następnie odśwież listę.');
     } catch (error) {
       i18n.set(status, i18n.errorKey(error));
     } finally {
@@ -232,11 +236,42 @@
       render();
     }
   });
-  window.addEventListener('beforeunload', (event) => {
-    if (token && dirty()) {
-      event.preventDefault();
-      event.returnValue = '';
+  function refreshVisible() {
+    if (!document.hidden && !document.querySelector('#phone-panel').hidden &&
+        !busy && !pendingForget && (!token || !dirty())) load();
+  }
+  document.addEventListener('dextend-tab-change', refreshVisible);
+  document.addEventListener('visibilitychange', refreshVisible);
+  form.addEventListener('submit', event => event.preventDefault());
+  async function savePhones() {
+    if (busy || !registryReady || !token || !dirty()) return;
+    const body = JSON.stringify(payload());
+    busy = true;
+    render();
+    settingNotice('phones', 'Zapisywanie na donglu…');
+    try {
+      const result = await request({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Dextend-Token': token },
+        body,
+      });
+      if (!result.saved) throw Error();
+      saved = body;
+      settingNotice('phones', 'Zapisano');
+      i18n.set(status, 'Zapisano na donglu. Kolejność obowiązuje przy następnym łączeniu.');
+    } catch (error) {
+      settingNotice('phones', 'Błąd zapisu');
+      i18n.set(status, i18n.errorKey(error));
+    } finally {
+      busy = false;
+      render();
     }
+  }
+  trackDraft('phones', () => !!token && dirty(), () => !busy && registryReady, savePhones, () => {
+    const previous = JSON.parse(saved);
+    preference.value = previous.preferred;
+    devices.sort((a,b) => previous.order.indexOf(a.id) - previous.order.indexOf(b.id));
+    render();
   });
   load();
 })();

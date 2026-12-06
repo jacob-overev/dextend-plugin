@@ -18,22 +18,34 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from check_licenses import OWN_LICENSE, validate
-from package import BINS, COMPACT_WAITING, package
-from service_package import render_panel_version
+from package import BINS, package
+from service_package import render_panel_version, stamp_web_assets
+from test_card_codec import upper_slices
 
 
 class LicensePackagingTests(unittest.TestCase):
     def test_panel_version_is_release_driven_and_safe(self):
         source = (ROOT / "src/web/index.html").read_bytes()
         for version in ("0.22-alpha", "1.200"):
-            rendered = render_panel_version(source, version)
+            rendered = render_panel_version(source, version, "abcd")
             self.assertEqual(rendered.count(b"data-plugin-version>" + version.encode()), 2)
             self.assertNotIn(b"?v=build", rendered)
             self.assertNotIn(b"2026.10.24-rc1", rendered)
         with self.assertRaisesRegex(ValueError, "Invalid panel version"):
-            render_panel_version(source, "<script>")
+            render_panel_version(source, "<script>", "abcd")
         with self.assertRaisesRegex(ValueError, "both panel version fields"):
-            render_panel_version(b"no version fields", "0.22-alpha")
+            render_panel_version(b"no version fields", "0.22-alpha", "abcd")
+
+    def test_same_version_gets_new_asset_urls_after_panel_changes(self):
+        original = {"web/index.html": (ROOT / "src/web/index.html").read_bytes(),
+                    "web/update/index.html": (ROOT / "src/web/update/index.html").read_bytes(),
+                    "web/console.js": b"first"}
+        first = original.copy()
+        second = {**original, "web/console.js": b"second"}
+        for panel in (first, second):
+            stamp_web_assets(panel, "1.24-beta")
+        for page in ("web/index.html", "web/update/index.html"):
+            self.assertNotEqual(first[page], second[page])
 
     def test_all_sources_have_explicit_status(self):
         validate()
@@ -95,14 +107,16 @@ class LicensePackagingTests(unittest.TestCase):
             (userspace / "third-party/build-provenance.txt").write_text("fixture build only\n")
             module, waiting = root / "module.ko", root / "waiting.h264"
             module.write_bytes(b"fixture-module")
-            waiting.write_bytes(b"fixture-frame")
-            (root / COMPACT_WAITING).write_bytes(b"compact-fixture-frame")
-            (root / "waiting-strip.bin").write_bytes(bytes(160 * 96 * 3 // 2))
-            (root / "waiting-font.bin").write_bytes(bytes(95 * 7 * 12))
+            waiting.write_bytes((ROOT / "src/assets/waiting.h264").read_bytes())
             version_file = root / "waiting-version"
             version_file.write_text("fixture-version\n")
             with self.assertRaisesRegex(ValueError, "does not match"):
                 package(userspace, module, waiting, root / "package", "other-version")
+            approved = waiting.read_bytes()
+            waiting.write_bytes(approved[:-1])
+            with self.assertRaisesRegex(ValueError, "Unexpected waiting frame"):
+                package(userspace, module, waiting, root / "damaged", "fixture-version")
+            waiting.write_bytes(approved)
             output = root / "package"
             manifest = package(userspace, module, waiting, output, "fixture-version")
             self.assertFalse(manifest["ready_for_installation"])
@@ -114,8 +128,13 @@ class LicensePackagingTests(unittest.TestCase):
                 )
             ) as archive:
                 members = {m.name: archive.extractfile(m).read() for m in archive.getmembers()}
+            self.assertFalse(any(n.startswith(("tests/", "tools/")) for n in members))
+            self.assertNotIn("test-unit.sh", members)
+            self.assertNotIn("run_units.py", members)
             self.assertEqual(members["waiting-version"], b"fixture-version\n")
-            self.assertEqual(members[COMPACT_WAITING], b"compact-fixture-frame")
+            self.assertNotIn("waiting.h264", members)
+            self.assertEqual(members["card-top.bin"], upper_slices(waiting.read_bytes()))
+            self.assertTrue({"waiting-frame", "waiting-strip.bin", "waiting-font.bin"}.isdisjoint(members))
             self.assertEqual(
                 members["web/index.html"].count(b"data-plugin-version>fixture-version"), 2
             )
@@ -133,10 +152,12 @@ class LicensePackagingTests(unittest.TestCase):
             own_scope = manifest["license_scope"]["own_programs_scripts_and_waiting_art"]
             self.assertEqual(members[own_scope["license_text"]], (ROOT / "LICENSE").read_bytes())
             self.assertEqual(members[own_scope["notice"]], (ROOT / "NOTICE").read_bytes())
-            self.assertEqual(
-                json.loads(members["licenses/source-file-map.json"]),
-                json.loads((ROOT / "licenses/file-map.json").read_bytes()),
-            )
+            packed_map = json.loads(members["licenses/source-file-map.json"])
+            source_map = json.loads((ROOT / "licenses/file-map.json").read_bytes())
+            expected_files = {name: record for name, record in source_map["files"].items()
+                              if not name.startswith("tests/")}
+            self.assertEqual(packed_map, {**source_map, "files": expected_files})
+            self.assertIn("tests/run_units.py", source_map["files"])
             for p in (ROOT / "src/runtime").glob("*.sh"):
                 self.assertEqual(members[p.name], p.read_bytes())
             for name, digest in manifest["members"].items():

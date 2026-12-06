@@ -100,4 +100,53 @@ for args, method in [
             assert not t.is_alive() and not errors, errors
             assert result.returncode == {"ok": 0, "reject": 5, "lost": 6}[outcome], result
             assert (b"accepted=1" in result.stdout) == (outcome == "ok")
-print("OK: fragmented D-Bus replies and signals handled; rejected AutoConnect fails")
+
+with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as server:
+    path = str(Path(tmp) / "bus")
+    server.bind(path)
+    server.listen()
+    for peer in ("02:00:00:00:00:0", "02-00:00:00:00:01", "02:00:00:00:00:0g"):
+        for args in (["--connect", peer, "AUTO"], ["--forget", peer]):
+            result = subprocess.run(
+                [os.environ["YAMAHA_BT_CONTROL_CMD"]] + args,
+                env=dict(os.environ, YAMAHA_DBUS_SOCKET=path),
+                capture_output=True,
+                timeout=2,
+            )
+            assert result.returncode == 2, result
+    server.setblocking(False)
+    try:
+        connection, _ = server.accept()
+    except BlockingIOError:
+        pass
+    else:
+        connection.close()
+        raise AssertionError("Invalid address reached the Bluetooth bus")
+
+print("OK: valid D-Bus requests handled; malformed addresses rejected before bus access")
+
+# A complete browse response without AA is distinct from an unavailable server.
+name = b"Wireless Android Auto Protocol"
+attribute = b"\x09\x01\x00\x25" + bytes([len(name)]) + name
+service = b"\x35" + bytes([len(attribute)]) + attribute
+present = b"\x35" + bytes([len(service)]) + service
+for records, continuation, wanted in [
+    (present, b"\0", 0),
+    (b"\x35\x00", b"\0", 1),
+    (present, b"\x01\x01", 2),
+]:
+    data = struct.pack(">H", len(records)) + records + continuation
+    response_bytes = struct.pack(">BHH", 7, 1, len(data)) + data
+    with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as server:
+        path = str(Path(tmp) / "sdp")
+        server.bind(path)
+        server.listen()
+        client = subprocess.Popen(
+            [os.environ["YAMAHA_BT_CONTROL_CMD"], "--aap-sdp"],
+            env=dict(os.environ, YAMAHA_SDP_SOCKET=path),
+        )
+        with server.accept()[0] as connection:
+            assert exact(connection, 18) == bytes.fromhex("060001000d35031910020fff350309010000")
+            connection.sendall(response_bytes)
+        assert client.wait(timeout=2) == wanted
+print("OK: local SDP distinguishes ready, missing and incomplete AAP results")

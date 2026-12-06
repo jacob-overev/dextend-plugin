@@ -23,25 +23,35 @@ Do the first setup while parked.
 
 The Polish labels below can help you find these settings if your panel opens in Polish.
 
-### Parowanie → Paired phones and priorities
+### Phones → Connection attempt order
 
-1. Open Parowanie (Pairing). After pairing a phone in its Bluetooth settings, choose Odśwież listę (Refresh list).
+1. Open Smartfony (Phones). After pairing a phone in its Bluetooth settings, choose Odśwież listę (Refresh list).
 2. Under Preferowana platforma (Preferred platform), choose Według listy (List order), CarPlay or Android Auto. The adapter tries phones on the selected platform first.
-3. Use ↑ Wyżej (Move up) and ↓ Niżej (Move down) to set the order within a group. Select Zapisz na donglu (Save to adapter). The new order takes effect the next time the adapter connects, and the current session stays active.
+3. Use ↑ Wyżej (Move up) and ↓ Niżej (Move down) to set the order within a group. Choose **Save changes** in the bottom bar. The new order takes effect the next time the adapter connects, and the current session stays active.
 
 After power returns and Bluetooth starts, the adapter automatically tries the first phone in the list. With an empty list, it waits for a phone to initiate pairing. If a phone is out of range or its negotiation fails, the adapter tries the next phone. After the last phone it returns to the first. When an active session ends, the search starts at the top of the list.
 
 After a failed attempt, the adapter waits at least 5, 10, 15, 20, 20 and then 30 seconds before trying the same phone again. Other phones keep their turns. A successful connection resets the delay for that phone. During the wait, you can initiate a connection from your phone. The adapter can accept it as soon as the phone opens its Bluetooth profile and the receiver is free.
 
+### Add another phone or remove an old one
+
+To add a phone and keep the current pairings, disconnect the active projection. Temporarily turn off Bluetooth and Wi-Fi in the previously used phones’ settings. In the panel, choose **Phones → Add phone**. On the new iPhone, turn on Wi-Fi, open **Settings → Bluetooth**, select **Dextend** and allow CarPlay. Then refresh the phone list in the panel. The adapter pauses new outgoing attempts for two minutes, then resumes using the saved priorities.
+
+To remove an old phone, choose **Remove** next to it and confirm. On the old iPhone, forget Dextend in Bluetooth settings and under **Settings → General → CarPlay → Dextend → Forget This Car**. The panel lists the Bluetooth bonds it can read from the adapter. If pairing records are unavailable, you can still choose **Add phone** and refresh the list after pairing.
+
 ### Debug → Debug / USB Wi-Fi
+
+Before testing, open **Diagnostics**, select **Debug mode**, save the changes and restart the dongle. Use the same switch to turn off logging and the service adapter after testing.
 
 This tab appears when the service network is available with a separate USB Wi-Fi adapter. The adapter’s built-in Wi-Fi handles regular pairing and projection.
 
-1. In Debug, select Skanuj ponownie (Scan again). Choose Wybierz (Select) next to your network or enter the name in SSID.
-2. Enter the WPA2 Personal password and choose Zapamiętaj i połącz (Remember and connect). Check progress under Połączenie (Connection).
-3. Under Zapamiętane sieci (Saved networks), use Połącz (Connect) or Zapomnij (Forget). Ponów połączenie (Retry connection) starts a new attempt.
+1. Select the sync icon beside **USB Wi-Fi** to refresh the list, then **Connect** beside the network. Enter its WPA2 password and choose **Remember and connect**. Use **Add network manually** to enter an SSID.
+2. The row shows the connection state and the IP address once assigned. **Disconnect** keeps the saved profile. **Forget** removes it.
+3. Expand the service details for storage information and connection events.
 
-Zapisz na donglu changes the adapter’s phone priorities. Zapisz lokalnie (Save locally) stores the other configuration in the browser.
+### Joystick and language
+
+In **Joystick controls**, select **Custom**, assign actions to gestures. Choose **Save changes** when the layout is ready. Keep at least one gesture for **Back** and one for **Select**. Choosing **Default** restores the standard layout and retains your saved custom assignments. In **Language**, select the language for the panel and the Dextend waiting screen. The preview updates immediately. **Revert** restores the last saved settings across tabs.
 
 ## Update or remove Dextend
 

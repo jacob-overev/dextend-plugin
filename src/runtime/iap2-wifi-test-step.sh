@@ -54,8 +54,7 @@ fps=${YAMAHA_WIRELESS_FPS:-20}
 case "$fps" in 15 | 20 | 30) ;; *) exit 1 ;; esac
 mkdir -p handover-test
 (
-    /tmp/yamaha-sdl/receiver-native --phone-audio /usr/sbin/ARMiPhoneIAP2 640 360 "$fps" 2 2>&1 |
-        debug_receiver iap2
+    receiver_output iap2 /tmp/yamaha-sdl/receiver-native --phone-audio /usr/sbin/ARMiPhoneIAP2 640 360 "$fps" 2
 ) </dev/null &
 echo "$((failures + 1))" >iap2-wifi-failures
 touch iap2-wifi-active

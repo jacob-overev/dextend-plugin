@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://127.0.0.1"
 
 
-class UpdaterTests(unittest.TestCase):
+class VerifierFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
@@ -57,6 +57,46 @@ class UpdaterTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
+class ManifestTests(VerifierFixture):
+    def verify(self, content):
+        manifest = self.root / "manifest"
+        manifest.write_bytes(content)
+        return subprocess.run([self.binary, "--verify", manifest], check=False).returncode
+
+    def signed(self, data, key=None):
+        signature = (key or self.key).sign(data)
+        return data + signature.hex().encode() + b"\n"
+
+    def test_signed_envelope_boundaries(self):
+        # The verifier reads at most 512 bytes. Field validation is a separate API step.
+        for length, valid in ((1, True), (2, True), (381, True), (382, True), (383, False)):
+            with self.subTest(length=length):
+                data = b"m" * (length - 1) + b"\n"
+                self.assertEqual(self.verify(self.signed(data)), 0 if valid else 1)
+
+    def test_signer_and_encoding(self):
+        data = b"version=1.4-beta\n"
+        valid = self.signed(data)
+        self.assertEqual(self.verify(valid), 0)
+        self.assertEqual(self.verify(data + valid[len(data):].upper()), 0)
+        for variant in (b"", data, valid[:-1], valid + b"\n", self.signed(data.rstrip()),
+                        data + b"z" + valid[len(data) + 1:], self.signed(data, Ed25519PrivateKey.generate())):
+            with self.subTest(variant=variant[:32], length=len(variant)):
+                self.assertEqual(self.verify(variant), 1)
+
+    def test_each_manifest_field_is_authenticated(self):
+        fields = [b"DEXTEND-IMG-1", b"1.4-beta", b"202611210001", b"1048576", b"a" * 64]
+        data = b"\n".join(fields) + b"\n"
+        signature_line = self.signed(data)[len(data):]
+        self.assertEqual(self.verify(data + signature_line), 0)
+        for index in range(len(fields)):
+            with self.subTest(field=index):
+                edited = fields.copy()
+                edited[index] += b"0"
+                self.assertEqual(self.verify(b"\n".join(edited) + b"\n" + signature_line), 1)
+
+
+class UpdaterTests(VerifierFixture):
     def setUp(self):
         self.work = tempfile.TemporaryDirectory()
         self.w = Path(self.work.name)
@@ -69,6 +109,9 @@ class UpdaterTests(unittest.TestCase):
             .replace("w=/tmp/dextend-updater", "w=" + str(self.w))
         )
         api = api.replace("s=/etc/yamaha-sdl/usb-v1", "s=" + str(self.w / "installed"))
+        api = api.replace("/tmp/dextend-aa-restart-required", str(self.w / "restart-required"))
+        api = api.replace("/tmp/dextend-usb-lock", str(self.w / "installer-lock"))
+        api = api.replace("sleep 2; sync; reboot;", "true;")
         self.script = self.w / "api.sh"
         self.script.write_text(api)
         (self.w / "updater-events.sh").write_bytes(
@@ -221,6 +264,9 @@ class UpdaterTests(unittest.TestCase):
         status, _, info = self.request("/v1/info")
         self.assertEqual(status, 200)
         self.assertEqual(info["version"], "0.15-alpha")
+        self.assertEqual(info["selection"], "none")
+        (state / "status").write_text("ACTIVE\n")
+        self.assertFalse(self.request("/v1/status")[2]["confirmed"])
         self.assertFalse(info["confirmed"])
 
     def test_log_is_bounded_and_filters_malformed_records(self):
@@ -317,6 +363,17 @@ class UpdaterTests(unittest.TestCase):
         self.request("/v1/begin", "POST", self.manifest())
         self.assertEqual(self.request("/v1/cancel", "POST", b"")[0], 200)
         self.assertFalse((self.w / "image.img").exists())
+
+    def test_restart_only_for_pending_settings_on_idle_adapter(self):
+        uri = "/v1/settings-reboot"
+        self.assertEqual(self.request(uri, "POST")[0], 409)
+        (self.w / "restart-required").touch()
+        self.assertTrue(self.request("/v1/info")[2]["settingsRestart"])
+        (self.w / "state").write_text("checking")
+        self.assertEqual(self.request(uri, "POST")[0], 409)
+        (self.w / "state").write_text("idle")
+        self.assertEqual(self.request(uri, "POST", token="invalid")[0], 403)
+        self.assertEqual(self.request(uri, "POST")[0], 202)
 
     def test_install_state_prevents_reset(self):
         (self.w / "state").write_text("installing\n")

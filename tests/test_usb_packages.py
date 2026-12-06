@@ -51,7 +51,7 @@ class ReleaseSequenceTests(unittest.TestCase):
                 (hook, boot),
                 [
                     (constants[key + "_hook_sha"], constants[key + "_boot_sha"])
-                    for key in ("beta1", "v033", "recent", "previous", "older")
+                    for key in ("beta15", "beta1", "v033", "recent", "previous", "older")
                 ],
             )
 
@@ -223,6 +223,36 @@ class RadioConfigTests(unittest.TestCase):
                     self.assertEqual(restored.returncode, 0, restored.stderr)
                     self.assertEqual(restored.stdout, raw)
 
+    def test_restore_merges_every_owned_field_combination_with_later_oem_edits(self):
+        from itertools import product
+
+        owned = ("CustomWifiName", "CustomBluetoothName")
+        for present in product((False, True), repeat=2):
+            original = {"channel": 1, "details": {"CustomWifiName": "nested"}, "legacy": True}
+            original.update({k: k + "-original" for k, exists in zip(owned, present) if exists})
+            raw = json.dumps(original, indent=2).encode() + b"\n"
+            applied = self.patch(["awk"], raw)
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            for change in ("added", "removed", "replaced", "nested"):
+                with self.subTest(present=present, change=change):
+                    current = json.loads(applied.stdout)
+                    if change == "added":
+                        current["user"] = [1, {"channel": 11}]
+                    elif change == "removed":
+                        del current["legacy"]
+                    elif change == "replaced":
+                        current["channel"] = 11
+                    else:
+                        current["details"]["CustomWifiName"] = "edited"
+                    run = self.patch(["awk"], json.dumps(current).encode(), raw)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    expected = {k: v for k, v in current.items() if k not in owned}
+                    expected.update({k: original[k] for k in owned if k in original})
+                    self.assertEqual(json.loads(run.stdout), expected)
+                    repeat = self.patch(["awk"], run.stdout, raw)
+                    self.assertEqual(repeat.returncode, 0, repeat.stderr)
+                    self.assertEqual(json.loads(repeat.stdout), expected)
+
     def test_malformed_json_refused_without_output(self):
         cases = [
             b"",
@@ -304,18 +334,21 @@ class TransactionTests(unittest.TestCase):
         # Run exact OEM doUpdate(), but replace disk-copy work with an observable
         # stub. The OEM extractor and ARM decoder are NOT executed by this test.
         oem_updater = OEM_ROOT / "script/update_box.sh"
-        if getattr(self, "release_image", None) is not None:
-            oem = "#!/bin/sh\n# Synthetic OEM updater for the release image check.\n"
-        elif oem_updater.is_file():
+        oem = "#!/bin/sh\n# Synthetic OEM updater for the release image check.\n"
+        if getattr(self, "release_image", None) is None and oem_updater.is_file():
             oem = oem_updater.read_text()
-        else:
-            self.skipTest("set DEXTEND_OEM_TEST_ROOT to the OEM fixture tree")
-        self.oem_functions = oem.split("\nif [ -e /etc/box_product_type ]; then\n")[0]
         self.write("script/update_box.sh", oem.encode())
         self.write(
             "script/quickly_update.sh", b"#!/bin/sh\ntouch /tmp/oem-copy-ran\nexit 0\n", 0o755
         )
         self.write("script/start_main_service.sh", b"fixture OEM service\n")
+
+    @property
+    def oem_functions(self):
+        source = OEM_ROOT / "script/update_box.sh"
+        if not source.is_file():
+            self.skipTest("set DEXTEND_OEM_TEST_ROOT to exercise the OEM controller")
+        return source.read_text().split("\nif [ -e /etc/box_product_type ]; then\n")[0]
 
     def write(self, name, data, mode=0o600):
         p = self.root / name
@@ -326,7 +359,13 @@ class TransactionTests(unittest.TestCase):
     def flash_space(self, kib):
         self.write(
             "fake-df",
-            f'#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "/dev/root 12800 0 {kib} 0% /"\n'.encode(),
+            f'''#!/bin/sh
+echo "Filesystem 1024-blocks Used Available Capacity Mounted"
+case "$2" in
+    /tmp/dextend-updater) echo "tmpfs 65536 0 32768 0% /tmp" ;;
+    *) echo "/dev/root 12800 0 {kib} 0% /" ;;
+esac
+'''.encode(),
             0o755,
         )
 
@@ -374,6 +413,9 @@ class TransactionTests(unittest.TestCase):
         }
         if hasattr(self, "additional_oem_profiles"):
             constants["additional_oem_profiles"] = self.additional_oem_profiles
+        if hasattr(self, "beta15_hook"):
+            constants["beta15_hook_sha"] = sha(self.beta15_hook)
+            constants["beta15_boot_sha"] = sha(self.beta15_boot)
         if hasattr(self, "previous_boot"):
             constants["previous_boot_sha"] = sha(self.previous_boot)
             constants["previous_hook_sha"] = sha(self.previous_hook)
@@ -597,22 +639,30 @@ class TransactionTests(unittest.TestCase):
         self.assert_rejected_unchanged("INVALID_RADIO_NAMES")
 
     def test_radio_interrupted_write_keeps_baseline_for_restore(self):
+        self.write("etc/.custom_wifi_name", b"original SSID", 0o640)
+        self.write("etc/.custom_bluetooth_name", b"original BT", 0o600)
         before = self.snapshot()
-        self.package("install")
-        self.write(
-            "fail-radio-mv",
-            b'#!/bin/sh\ncase "$*" in */etc/bluetooth_name) exit 1;; esac\nexec /usr/bin/busybox mv "$@"\n',
-            0o755,
-        )
-        run = self.run_sandbox(
-            "sh /tmp/update/tmp/once.sh", [(self.root / "fail-radio-mv", "/usr/bin/mv")]
-        )
-        self.assertNotEqual(run.returncode, 0)
-        self.assertIn("RADIO_BT_RENAME_FAILED", self.result())
-        self.assertTrue((self.root / "etc/yamaha-sdl/usb-v1/radio/SHA256SUMS").exists())
-        _, run = self.apply("restore-oem")
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.snapshot(), before)
+        fields = [("riddle.conf", "RIDDLE"), ("hostapd.conf", "HOSTAPD"),
+                  ("wifi_name", "WIFI"), ("bluetooth_name", "BT"),
+                  (".custom_wifi_name", "CUSTOM_WIFI"), (".custom_bluetooth_name", "CUSTOM_BT")]
+        for mode in ("install", "restore-oem"):
+            for name, label in fields:
+                with self.subTest(mode=mode, file=name):
+                    if mode == "restore-oem":
+                        _, install = self.apply("install")
+                        self.assertEqual(install.returncode, 0, install.stderr)
+                    self.package(mode)
+                    self.write("fail-radio-mv", (
+                        '#!/bin/sh\ncase "$*" in */etc/' + name + ') exit 1;; esac\n'
+                        'exec /usr/bin/busybox mv "$@"\n').encode(), 0o755)
+                    run = self.run_sandbox("sh /tmp/update/tmp/once.sh",
+                                           [(self.root / "fail-radio-mv", "/usr/bin/mv")])
+                    self.assertNotEqual(run.returncode, 0)
+                    self.assertIn("RADIO_" + label + "_RENAME_FAILED", self.result())
+                    self.assertTrue((self.root / "etc/yamaha-sdl/usb-v1/radio/SHA256SUMS").exists())
+                    _, retry = self.apply("restore-oem")
+                    self.assertEqual(retry.returncode, 0, retry.stderr)
+                    self.assertEqual(self.snapshot(), before)
 
     def private_bus_fixture(
         self, executable="/usr/sbin/dbus-daemon", namespace="mnt:[private]", complete=True
@@ -895,6 +945,7 @@ exec /usr/bin/busybox {command} "$@"
         self.assertEqual(list((self.root / "mnt/UPAN").glob(".dextend-result.*")), [])
 
     @unittest.skipUnless(shutil.which("qemu-arm"), "needs qemu-arm")
+    @unittest.skipUnless((OEM_ROOT / "bin/busybox").is_file(), "requires OEM BusyBox")
     def test_report_with_actual_oem_busybox_utilities(self):
         self.package("probe")
         wrappers = []
@@ -976,6 +1027,7 @@ exec /usr/bin/busybox {command} "$@"
             n: b"#!/bin/sh\nexit 0\n"
             for n in ("debug-api", "dropbearmulti", "wpa_supplicant", "service-key", "updater-http")
         }
+        files["diagnostics.sh"] = b"#!/bin/sh\nexit 0\n"
         files["service.sh"] = (
             b"#!/bin/sh\necho tick > /tmp/dextend-service/heartbeat\necho manager >> /tmp/service-starts\n"
         )
@@ -1082,6 +1134,38 @@ exec /usr/bin/busybox {command} "$@"
             json.loads((self.root / "etc/riddle.conf").read_text())["fixture"], "OEM settings"
         )
 
+    def test_network_flash_rejection_and_ram_rollback(self):
+        _, run = self.apply("install", installed_restore=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.boot_once().returncode, 0)
+        self.write("proc/mounts", b"/dev/root / jffs2 rw,relatime 0 0\n")
+        (self.root / "tmp/dextend-updater").mkdir()
+        self.package("install", "test-2", installed_restore=True)
+        before = self.snapshot()
+        self.write("fake-df", b"""#!/bin/sh
+available=128
+case "$2" in
+    /tmp/dextend-updater) available=32768 ;;
+    /etc) if [ -e /tmp/allow-preflight ] && [ -f /etc/yamaha-sdl/usb-v1/active ]; then available=4096; fi ;;
+esac
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/root 12800 0 %s 0%% /\n' "$available"
+""", 0o755)
+        command = (
+            "mkdir -p /tmp/dextend-updater/extracted/tmp; "
+            "cp -R /tmp/update/tmp/dextend /tmp/dextend-updater/extracted/tmp/; "
+            "sh /tmp/dextend-updater/extracted/tmp/dextend/transaction.sh ota"
+        )
+        report = self.root / "tmp/dextend-updater/DEXTEND-RESULT.txt"
+        self.assertNotEqual(self.run_sandbox(command).returncode, 0)
+        self.assertIn("detail=INSUFFICIENT_FLASH_AFTER_RECLAIM_ESTIMATE", report.read_text())
+        self.assertEqual(before, self.snapshot())
+        self.write("tmp/allow-preflight", b"")
+        run = self.run_sandbox(command)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("detail=PREVIOUS_RELEASE_RESTORED_RESTART_REQUIRED", report.read_text(), run.stderr)
+        self.assertIn("failed_install_detail=OEM_RESTORED_INSUFFICIENT_FLASH", report.read_text())
+        self.assertEqual(before, self.snapshot())
+
     def test_network_rejects_old_restore_contract_before_write(self):
         _, run = self.apply("install", installed_restore="v1")
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -1151,6 +1235,7 @@ exec /usr/bin/busybox {command} "$@"
         self.assertIn("result=PREPARED_FOR_BOOT", self.result())
         self.assertEqual((self.root / "etc/yamaha-sdl/usb-v1/active").read_text().strip(), ident)
 
+    @unittest.skipUnless((OEM_ROOT / "script/quickly_update.sh").is_file(), "requires OEM copy scripts")
     def test_real_oem_copy_does_not_double_count_consumed_payload(self):
         self.service_payload = b"x" * 900000
         ident = self.package("install", service=True)
@@ -1305,6 +1390,57 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertIn("mismatch=release/native-runtime.tar.lzma expected=", self.result())
         self.assertFalse((self.root / "etc/yamaha-sdl").exists())
 
+    def test_diagnostic_drive_guard_follows_media_and_preserves_existing_owner(self):
+        common = installer_inputs()
+        self.write("etc/yamaha-sdl/usb-v1/boot.sh", common["boot.sh"])
+        self.write("etc/yamaha-sdl/enabled", b"")
+        self.write("tmp/entry", common["hook.sh"])
+        guard = self.root / "tmp/not_change_mass_storage"
+        # Repeat invocation, and simulate media insertion and removal in the same mount tree.
+        run = self.run_sandbox("""
+            set -eu
+            sh /tmp/entry
+            sh /tmp/entry
+            test "$(readlink /tmp/not_change_mass_storage)" = /mnt/UPAN/dongle-logs/.
+            test ! -e /tmp/not_change_mass_storage
+            mkdir -p /mnt/UPAN/dongle-logs
+            test -d /tmp/not_change_mass_storage
+            rmdir /mnt/UPAN/dongle-logs
+            test ! -e /tmp/not_change_mass_storage
+        """)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        guard.unlink()
+        guard.symlink_to("/tmp/other-owner")
+        self.assertEqual(self.run_sandbox("sh /tmp/entry").returncode, 0)
+        self.assertEqual(os.readlink(guard), "/tmp/other-owner")
+        guard.unlink()
+        guard.write_bytes(b"factory marker")
+        self.assertEqual(self.run_sandbox("sh /tmp/entry").returncode, 0)
+        self.assertEqual(guard.read_bytes(), b"factory marker")
+        guard.unlink()
+        self.write("etc/yamaha-sdl/usb-v1/boot.sh", b"wrong digest")
+        self.assertNotEqual(self.run_sandbox("sh /tmp/entry").returncode, 0)
+        self.assertFalse(guard.is_symlink())
+
+    def test_restore_preserves_foreign_usb_guard(self):
+        guard = self.root / "tmp/not_change_mass_storage"
+        for target in (None, "/tmp/foreign-marker", "/mnt/UPAN/dongle-logs/."):
+            with self.subTest(target=target):
+                self.assertEqual(self.apply("install")[1].returncode, 0)
+                if target is None:
+                    guard.write_bytes(b"owned by OEM")
+                else:
+                    guard.symlink_to(target)
+                _, run = self.apply("restore-oem")
+                self.assertEqual(run.returncode, 0, run.stderr)
+                if target is None:
+                    self.assertEqual(guard.read_bytes(), b"owned by OEM")
+                elif target == "/tmp/foreign-marker":
+                    self.assertEqual(os.readlink(guard), target)
+                else:
+                    self.assertFalse(guard.is_symlink())
+                guard.unlink(missing_ok=True)
+
     def test_repeat_same_image_does_not_rewrite_flash(self):
         _, run = self.apply("install")
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -1378,12 +1514,14 @@ echo "/dev/root 13107200 0 $free 0% /"
         (state / "aa-video.conf").write_bytes(video)
         (state / "phone-policy.json").write_bytes(policy)
         (state / "phone-policy.lock").touch()
+        (state / "ui-language").write_bytes(b"pt-BR")
         self.write("etc/riddle.conf", b'{"fixture": "unchanged OEM settings"}')
         _, run = self.apply("install", "test-2")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertFalse((state / "phone-policy.json").exists())
         self.assertFalse((state / "phone-policy.lock").exists())
         self.assertFalse((state / "aa-video.conf").exists())
+        self.assertEqual((state / "ui-language").read_bytes(), b"pt-BR")
         self.assertEqual(
             json.loads((self.root / "etc/riddle.conf").read_text())["fixture"],
             "unchanged OEM settings",
@@ -1714,6 +1852,11 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertNotEqual(self.snapshot(trees), before, "IMG never exercised a persistent write")
         state = self.root / "etc/yamaha-sdl/usb-v1"
         active = (state / "active").read_bytes()
+        guard = self.root / "tmp/not_change_mass_storage"
+        has_log_guard = b"/mnt/UPAN/dongle-logs/." in members[prefix + "hook.sh"][0]
+        if has_log_guard:
+            guard.symlink_to("/mnt/UPAN/dongle-logs/.")
+            self.write("etc/yamaha-sdl/usb-v1/last-boot-failure", b"factory_not_ready rc=75\n")
         # Mark the installed build as booted; this test does not start ARM services.
         self.write("etc/yamaha-sdl/usb-v1/confirmed", active)
         for name in ("pending", "attempted"):
@@ -1726,6 +1869,7 @@ echo "/dev/root 13107200 0 $free 0% /"
             "etc/yamaha-sdl/phone-policy.json", b'{"schema":1,"preferred":"none","order":[]}\n'
         )
         self.write("etc/yamaha-sdl/phone-policy.lock", b"")
+        self.write("etc/yamaha-sdl/joystick-map", b"C76543210")
         self.write("etc/yamaha-sdl/aa-video.conf", b"[640,360,82,78,60,60]")
         if prefix + "release/service-runtime.tar.lzma" in members:
             from service_package import verify_service
@@ -1769,6 +1913,8 @@ echo "/dev/root 13107200 0 $free 0% /"
             "OEM_RESTORED_RESTART_REQUIRED" if transport == "web" else "FILES_COMMITTED"
         )
         self.assertIn(f"result={expected_status}\n", result)
+        if has_log_guard:
+            self.assertFalse(guard.is_symlink())
         after = self.snapshot(trees)
         self.assertEqual(
             [
@@ -1853,6 +1999,28 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertEqual((self.root / "etc/init.d/rcS.dextend-new").read_bytes(), self.stock)
         self.assertFalse((self.root / "etc/wifi-usb").exists())
         self.assertTrue((self.root / "etc/yamaha-sdl/usb-v1/releases" / ident).exists())
+
+    def test_beta15_hook_requires_its_matching_boot_controller_for_upgrade(self):
+        self.beta15_boot, self.beta15_hook = self.boot, self.hook
+        first, run = self.apply("install", installed_restore=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.boot_once().returncode, 0)
+        state = self.root / "etc/yamaha-sdl/usb-v1"
+        self.boot += b"\n# next controller\n"
+        self.hook += b"\n# next hook\n"
+        controller = state / "boot.sh"
+        controller.write_bytes(self.beta15_boot + b"# altered\n")
+        before = self.snapshot()
+        _, run = self.apply("install", "test-2")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(self.snapshot(), before)
+        controller.write_bytes(self.beta15_boot)
+        second, run = self.apply("install", "test-2")
+        self.assertEqual(run.returncode, 0, self.result())
+        self.assertFalse((state / "releases" / first).exists())
+        self.assertTrue((state / "releases" / second).is_dir())
+        self.assertEqual(controller.read_bytes(), self.boot)
+        self.assertEqual((self.root / "script/custom_init.sh").read_bytes(), self.hook)
 
     def test_update_can_run_remover_from_older_boot_contract(self):
         self.test_update_can_run_remover_from_previous_boot_contract(older=True)
@@ -2040,6 +2208,7 @@ echo "/dev/root 13107200 0 $free 0% /"
         self.assertEqual(before, self.snapshot())
 
     @unittest.skipUnless(shutil.which("qemu-arm"), "needs qemu-arm")
+    @unittest.skipUnless((OEM_ROOT / "bin/busybox").is_file(), "requires OEM BusyBox")
     def test_backup_with_actual_target_busybox_tar(self):
         oem = OEM_ROOT
         self.write(

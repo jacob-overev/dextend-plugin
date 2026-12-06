@@ -86,6 +86,36 @@ class PolicyTests(unittest.TestCase):
             [self.binary], env=env, input=body, capture_output=True, check=True
         ).stdout.decode()
 
+    def test_active_projection_prevents_pairing_window(self):
+        (self.root / "tmp/yamaha-sdl/phone-state").write_text("ready\n")
+        self.assertTrue(self.get()["projectionActive"])
+        self.assertIn("Status: 409", self.post({"action": "pair"}))
+        self.assertFalse((self.root / "tmp/yamaha-sdl/pairing-until").exists())
+
+    def test_joystick_round_trip_and_invalid_mapping(self):
+        self.env["QUERY_STRING"] = "view=joystick"
+        self.assertEqual(self.get()["map"], "D01234567")
+        for setting in ("C76543210", "D76543210"):
+            self.assertIn('"saved":true', self.post(setting))
+            self.assertEqual(self.get()["map"], setting)
+        for invalid in ("C00000000", "C01234566", "X01234567", "C012345678"):
+            self.assertIn("Status: 400", self.post(invalid))
+        self.assertEqual(self.get()["map"], "D76543210")
+        self.assertIn("Status: 403", self.post("C76543210", HTTP_X_DEXTEND_TOKEN=""))
+
+    def test_language_is_shared_and_persisted_with_no_phone_registry(self):
+        self.env["QUERY_STRING"] = "view=language"
+        for keys in (self.root / "tmp/bluetooth").glob("*/linkkeys"):
+            keys.unlink()
+        self.assertEqual(self.get()["language"], "pl")
+        for locale in ("en", "de", "fr", "es", "pt-BR", "it", "cs", "pl"):
+            self.assertIn(f'"language":"{locale}"', self.post(locale))
+            self.assertEqual(self.get()["language"], locale)
+        self.assertIn("Status: 400", self.post("pt"))
+        self.assertIn("Status: 403", self.post("de", HTTP_X_DEXTEND_TOKEN=""))
+        self.assertEqual(self.get()["language"], "pl")
+        self.assertEqual((self.root / "etc/yamaha-sdl/ui-language").read_text(), "pl")
+
     def test_aa_video_profile_is_persisted_and_validated(self):
         self.env["QUERY_STRING"] = "view=aa-video"
         default = [624, 352, 44, 76, 32, 40]
@@ -105,6 +135,38 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(self.get()["geometry"], custom)
         (self.root / "etc/yamaha-sdl/aa-video.conf").write_text("[640")
         self.assertEqual(self.get()["geometry"], default)
+
+    def test_video_dpi_and_legacy_geometry_saves(self):
+        self.env["QUERY_STRING"] = "view=aa-video"
+        config = self.root / "etc/yamaha-sdl/aa-video.conf"
+        reload = self.root / "tmp/yamaha-sdl/aa-video-reload"
+        custom = [640, 360, 82, 78, 62, 58]
+        config.write_text(json.dumps(custom))
+        old = self.get()
+        self.assertEqual((old["geometry"], old["dpi"], old["defaultDpi"]), (custom, 120, 120))
+        for dpi in (130, 171, 240):
+            with self.subTest(dpi=dpi):
+                self.assertIn('"reloadRequested":true', self.post([*custom, dpi]))
+                self.assertTrue(reload.is_file())
+                reload.unlink()
+                current = self.get()
+                self.assertEqual((current["geometry"], current["dpi"]), (custom, dpi))
+                self.assertEqual(current["defaultGeometry"], old["defaultGeometry"])
+                self.assertEqual(json.loads(config.read_bytes()), [*custom, dpi])
+        other = old["defaultGeometry"]
+        self.assertIn("Status: 200", self.post(other))
+        self.assertEqual(json.loads(config.read_bytes()), [*other, 240])
+        reload.unlink()
+        before = config.read_bytes()
+        for extra in ([119], [241], [0], [160.5], [160.0], ["160"], [True], [None], [140, 160]):
+            with self.subTest(extra=extra):
+                self.assertIn("Status: 400", self.post(custom + extra))
+                self.assertEqual(config.read_bytes(), before)
+                self.assertFalse(reload.exists())
+        self.assertIn("Status: 200", self.post([*other, 120]))
+        self.assertEqual(json.loads(config.read_bytes()), other)
+        self.assertEqual(self.get()["dpi"], 120)
+
 
     def forget_helper(self, remove=True):
         helper = self.root / "tmp/yamaha-sdl/bluetooth-autoconnect"
@@ -127,7 +189,65 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("Status: 200", self.post({"action": "forget", "id": B}))
         self.assertEqual([d["id"] for d in self.get()["devices"]], [A, C])
         self.assertEqual((self.root / "tmp/called").read_text(), B)
+        self.assertTrue((self.root / f"tmp/yamaha-sdl/forgotten-{B}").exists())
+        self.assertTrue((self.root / "tmp/yamaha-sdl/phone-list-changed").exists())
         self.assertNotIn(B, self.run_cli("--candidates"))
+
+    def test_card_on_controller_with_only_config(self):
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        keys.unlink()
+        keys.with_name("config").write_text("mode discoverable\n")
+        self.assertEqual(self.run_cli("--card-candidates"), "")
+        self.assertFalse(self.get()["registryReady"])
+        self.assertTrue(self.get()["registryEmpty"])
+        os.mkfifo(keys)
+        self.assertFalse(self.get()["registryEmpty"])
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_cli("--card-candidates")
+
+    def test_unreadable_registry_is_distinct_from_an_empty_list(self):
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        keys.write_text("")
+        self.assertTrue(self.get()["registryReady"])
+        self.assertEqual(self.get()["devices"], [])
+        keys.unlink()
+        os.mkfifo(keys)
+        self.assertFalse(self.get()["registryReady"])
+        self.assertIn("Status: 503", self.post({"schema": 1, "preferred": "none", "order": []}))
+        self.assertIn("Status: 200", self.post({"action": "pair"}))
+
+    def test_forget_cannot_confirm_when_the_registry_disappears(self):
+        self.forget_helper(remove=False)
+        helper = self.root / "tmp/yamaha-sdl/bluetooth-autoconnect"
+        with helper.open("a") as f:
+            f.write("(root/'bluetooth').rename(root/'unavailable')\n")
+        self.assertIn("Status: 503", self.post({"action": "forget", "id": B}))
+        self.assertFalse(self.get()["registryReady"])
+
+    def test_forget_removes_only_selected_priority(self):
+        self.post({"schema": 1, "preferred": "carplay", "order": [C, B, A]})
+        self.forget_helper()
+        self.assertIn("Status: 200", self.post({"action": "forget", "id": B}))
+        saved = json.loads((self.root / "etc/yamaha-sdl/phone-policy.json").read_text())
+        self.assertEqual(saved, {"schema": 1, "preferred": "carplay", "order": [C, A]})
+
+    def test_pairing_request_is_timed_authenticated_and_keeps_bonds(self):
+        import time
+
+        marker = self.root / "tmp/yamaha-sdl/pairing-until"
+        for body, env, status in [
+            ({"action": "pair"}, {"HTTP_X_DEXTEND_TOKEN": ""}, 403),
+            ({"action": "pair"}, {"HTTP_ORIGIN": "http://localhost"}, 403),
+            ({"action": "pair", "id": A}, {}, 400),
+        ]:
+            self.assertIn(f"Status: {status}", self.post(body, **env))
+            self.assertFalse(marker.exists())
+        before = self.run_cli("--candidates")
+        now = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+        self.assertIn('"requested":true', self.post({"action": "pair"}))
+        self.assertIn(int(marker.read_text()), range(now + 120, now + 122))
+        self.assertEqual(before, self.run_cli("--candidates"))
+        self.assertFalse((self.root / "etc/yamaha-sdl/phone-policy.json").exists())
 
     def test_forget_acknowledged_but_not_removed_is_failure(self):
         self.forget_helper(remove=False)
@@ -233,6 +353,68 @@ class PolicyTests(unittest.TestCase):
         lock.rmdir()
         self.assertIn("Status: 200", self.post(payload))
         self.assertFalse(lock.exists())
+
+    def test_all_preferences_and_partial_orders_with_an_unidentified_bond(self):
+        from itertools import permutations
+
+        # The Android, iPhone and unidentified phone arrive in a different
+        # order from the fallback address tie-break.
+        services = {A: "AAP", B: "IAP2", C: "AUTO"}
+        (self.root / "tmp/bluetooth/services").write_text(f"{B} IAP2\n{A} AAP\n")
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        keys.write_text("".join(f"{peer} fixture\n" for peer in (C, B, A)))
+        for preferred, groups in [
+            ("none", [(A, B, C)]),
+            ("carplay", [(B,), (A,), (C,)]),
+            ("android-auto", [(A,), (B,), (C,)]),
+        ]:
+            for length in range(4):
+                for order in permutations((A, B, C), length):
+                    with self.subTest(preferred=preferred, order=order):
+                        result = self.post(dict(schema=1, preferred=preferred, order=order))
+                        self.assertIn("Status: 200", result)
+                        ranked = [*order, *sorted(set(services) - set(order))]
+                        expected = [p for group in groups for p in ranked if p in group]
+                        self.assertEqual(self.run_cli("--candidates").splitlines(),
+                                         [f"{p} {services[p]}" for p in expected])
+                        self.assertEqual([d["id"] for d in self.get()["devices"]], expected)
+                        chosen = "carplay" if expected.index(B) < expected.index(A) else "aa-wireless"
+                        self.assertEqual(self.run_cli("--choose", A, B).strip(), chosen)
+
+    def test_full_bond_registry_and_overflow_have_distinct_write_permissions(self):
+        keys = next((self.root / "tmp/bluetooth").glob("*/linkkeys"))
+        peers = [f"02:00:00:00:00:{n:02X}" for n in range(1, 34)]
+        keys.write_text("".join(f"{peer} synthetic\n" for peer in peers[:32]))
+        order = peers[31::-1]
+        policy = dict(schema=1, preferred="none", order=order)
+        self.assertIn("Status: 200", self.post(policy))
+        self.assertEqual([d["id"] for d in self.get()["devices"]], order)
+        with keys.open("a") as f:
+            f.write(f"{peers[-1]} fixture\n")
+        self.assertFalse(self.get()["registryReady"])
+        self.assertIn("Status: 503", self.post(dict(policy, order=[])))
+        self.assertEqual([d["id"] for d in self.get()["devices"]], order)
+
+    def test_geometry_boundaries_and_fallback_after_interrupted_save(self):
+        self.env["QUERY_STRING"] = "view=aa-video"
+        default = self.get()["defaultGeometry"]
+        config = self.root / "etc/yamaha-sdl/aa-video.conf"
+        for i, (low, high) in enumerate([(2, 800), (2, 480), (0, 798),
+                                         (0, 798), (0, 478), (0, 478)]):
+            for value in (low - 2, low, low + 1, high - 1, high, high + 2):
+                with self.subTest(field=i, value=value):
+                    geometry = [640, 360, 0, 0, 0, 0]
+                    geometry[i] = value
+                    before = self.get()["geometry"]
+                    valid = value in (low, high)
+                    self.assertIn("Status: 200" if valid else "Status: 400", self.post(geometry))
+                    self.assertEqual(self.get()["geometry"], geometry if valid else before)
+        for data in (b"", b" " * 128, b"[2,2,0,0,0,0]\0", b"[2,2,0,0,0,0]x",
+                     b"[02,2,0,0,0,0]", b"[2,2,0,0,0]", b"[2,2,0,0,0,0,0]"):
+            with self.subTest(data=data):
+                config.write_bytes(data)
+                self.assertEqual(self.get()["geometry"], default)
+                self.assertEqual(config.read_bytes(), data)
 
     def test_manual_order_with_no_platform_preference(self):
         result = self.post({"schema": 1, "preferred": "none", "order": [C, B]})

@@ -7,6 +7,7 @@
 import argparse
 import hashlib
 import io
+import json
 import lzma
 from pathlib import Path
 import re
@@ -23,6 +24,11 @@ BINS = (
     "wpa_supplicant",
     "dropbearmulti",
 )
+CARD_FILES = {"card-paint", "card.yuv", "card.font"}
+LOCALES = ("pl", "en", "de", "fr", "es", "pt-BR", "it", "cs")
+CARD_LOCALES = {f"card-locales/{code}.tsv" for code in LOCALES}
+CARD_HEADINGS = {f"card-headings/{code}.bin" for code in LOCALES if code != "pl"}
+WEB_LOCALES = {f"web/locales/{code}.json" for code in LOCALES}
 REQUIRED = set(BINS) | {
     "debug-api",
     "authorized_keys",
@@ -57,16 +63,62 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def render_panel_version(html, version):
+def render_panel_version(html, version, cache_key):
     """Stamp both panel copies from the release parameter, without an API dependency."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", version):
         raise ValueError("Invalid panel version")
     placeholder = "data-plugin-version>—".encode()
     if html.count(placeholder) != 2:
         raise ValueError("Expected both panel version fields")
+    # Keep the readable template on disk and omit indentation before tags in the IMG.
+    html = re.sub(rb"(?m)^ +(?=<)", b"", html)
     return html.replace(placeholder, b"data-plugin-version>" + version.encode()).replace(
-        b"?v=build", b"?v=" + version.encode()
+        b"?v=build", b"?v=" + version.encode() + b"-" + cache_key.encode()
     )
+
+
+def stamp_web_assets(files, version):
+    # Locale requests inherit the query string of i18n.js.
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        if name.startswith("web/"):
+            digest.update(name.encode() + b"\0" + hashlib.sha256(files[name]).digest())
+    key = digest.hexdigest()[:16]
+    files["web/index.html"] = render_panel_version(files["web/index.html"], version, key)
+    bridge = "web/update/index.html"
+    files[bridge] = files[bridge].replace(b"?v=build-language", b"?v=" + key.encode())
+
+
+def validate_catalogs(files):
+    card_reference = None
+    web_reference = None
+    formats = re.compile(r"%0?\d*[uds]")
+    args = re.compile(r"{\w+}")
+    for code in LOCALES:
+        card = files[f"card-locales/{code}.tsv"].decode("utf-8")
+        entries = [line.split("\t") for line in card.splitlines()]
+        if not card.endswith("\n") or len(entries) > 96 or any(
+            len(row) != 2 or not all(row) or len("\t".join(row).encode()) > 510
+            for row in entries
+        ):
+            raise ValueError(f"Malformed card catalog: {code}")
+        keys = [row[0] for row in entries]
+        if card_reference is None:
+            card_reference = keys
+        if not keys or len(set(keys)) != len(keys) or keys != card_reference:
+            raise ValueError(f"Card catalog key mismatch: {code}")
+        for key, text in entries:
+            # printf placeholders must keep their type, count and order.
+            if formats.findall(key) != formats.findall(text) or "%" in formats.sub("", text):
+                raise ValueError(f"Invalid card format: {code}: {key}")
+        web = json.loads(files[f"web/locales/{code}.json"])
+        if web_reference is None:
+            web_reference = set(web)
+        if set(web) != web_reference:
+            raise ValueError(f"Web catalog key mismatch: {code}")
+        for key, text in web.items():
+            if not isinstance(text, str) or not text or sorted(args.findall(key)) != sorted(args.findall(text)):
+                raise ValueError(f"Invalid web translation: {code}: {key}")
 
 
 def verify_service(payload, version=None):
@@ -87,11 +139,26 @@ def verify_service(payload, version=None):
                 raise ValueError("Unsafe service member")
             files[entry.name] = t.extractfile(entry).read()
     if not REQUIRED <= files.keys() or any(
-        n not in REQUIRED | {"phone-policy", "recovery.sh"}
+        n not in REQUIRED | CARD_FILES | CARD_LOCALES | CARD_HEADINGS | {"phone-policy", "recovery.sh"}
         and not n.startswith(("licenses/", "web/", "restore/"))
         for n in files
     ):
         raise ValueError("Service inventory mismatch")
+    if files.keys() & (CARD_LOCALES | WEB_LOCALES | CARD_HEADINGS):
+        if not (CARD_LOCALES | WEB_LOCALES | CARD_HEADINGS) <= files.keys():
+            raise ValueError("Incomplete language catalogs")
+        validate_catalogs(files)
+        reference = (ROOT / "src/assets/waiting.h264").read_bytes()
+        start = re.compile(rb"\x00\x00(?:\x00)?\x01")
+        cuts = list(start.finditer(reference))
+        prefix = reference[:cuts[4].start()]
+        for name in CARD_HEADINGS:
+            top = files[name]
+            nals = list(start.finditer(top))
+            if not top.startswith(prefix) or len(nals) != 6 or len(top) > cuts[6].start() or any(
+                top[nals[i].end()] != 0x65 for i in (4, 5)
+            ):
+                raise ValueError(f"Invalid card heading: {name}")
     checks = "".join(
         f"{sha(v)}  {n}\n" for n, v in sorted(files.items()) if n != "SHA256SUMS"
     ).encode()
@@ -115,6 +182,17 @@ def verify_service(payload, version=None):
         data = files[n]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
             raise ValueError("Service executable must be ARM little-endian")
+    if CARD_FILES & files.keys():
+        if (
+            not CARD_FILES <= files.keys()
+            or len(files["card.yuv"]) != 640 * 168 * 3 // 2
+            or len(files["card.font"]) % (3 * 513)
+            or not 115 <= len(files["card.font"]) // (3 * 513) <= 255
+        ):
+            raise ValueError("Incomplete card renderer")
+        data = files["card-paint"]
+        if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
+            raise ValueError("Card executable must be ARM little-endian")
     if "phone-policy" in files:
         data = files["phone-policy"]
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\x00":
@@ -156,6 +234,26 @@ def package(dependencies, api, output, userspace):
             if p.is_file()
         }
     )
+    files["licenses/Barlow-OFL.txt"] = (ROOT / "licenses/Barlow-OFL.txt").read_bytes()
+    files["card-paint"] = (userspace / "card-paint").read_bytes()
+    for asset in ("card.yuv", "card.font"):
+        files[asset] = (ROOT / "src/assets" / asset).read_bytes()
+    for code in LOCALES:
+        files[f"card-locales/{code}.tsv"] = (
+            ROOT / "src/assets/locales" / f"{code}.tsv"
+        ).read_bytes()
+    for name in CARD_HEADINGS:
+        files[name] = (ROOT / "src/assets/headings" / Path(name).name).read_bytes()
+    renderer = (ROOT / "src/native/card-paint.c").read_text()
+    extra = re.search(r'static const char \*extra = "([^"]+)";', renderer)[1]
+    glyphs = set(extra) | set(map(chr, range(32, 127)))
+    if len(files["card.font"]) != 3 * len(glyphs) * 513:
+        raise ValueError("Regenerate card.font for the renderer glyph set")
+    for name in sorted(CARD_LOCALES):
+        for row in files[name].decode("utf-8").splitlines():
+            _, text = row.split("\t")
+            if set(text) - glyphs:
+                raise ValueError(f"Missing card glyphs: {name}: {sorted(set(text) - glyphs)}")
     files["debug-api"] = api.read_bytes()
     files["service-key"] = (userspace / "service-key").read_bytes()
     files["phone-policy"] = (userspace / "phone-policy").read_bytes()
@@ -181,7 +279,7 @@ def package(dependencies, api, output, userspace):
 
     version = (ROOT / "VERSION").read_text().strip()
     files["waiting-version"] = (version + "\n").encode()
-    files["web/index.html"] = render_panel_version(files["web/index.html"], version)
+    stamp_web_assets(files, version)
     files.update({"restore/" + n: data for n, data in restore_inputs(version).items()})
     for n in (
         "musl-COPYRIGHT.txt",
@@ -199,7 +297,9 @@ def package(dependencies, api, output, userspace):
     files["SHA256SUMS"] = "".join(f"{sha(v)}  {n}\n" for n, v in sorted(files.items())).encode()
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as t:
-        for n, v in sorted(files.items()):
+        # Keep shared ARM code within the decoder's one-MiB dictionary.
+        for n in sorted(files, key=lambda name: (not files[name].startswith(b"\x7fELF"), name)):
+            v = files[n]
             e = tarfile.TarInfo(n)
             e.size = len(v)
             e.mode = (
@@ -207,6 +307,7 @@ def package(dependencies, api, output, userspace):
                 if n.endswith(".sh")
                 or n
                 in (
+                    "card-paint",
                     "debug-api",
                     "wpa_supplicant",
                     "dropbearmulti",
