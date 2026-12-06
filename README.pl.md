@@ -22,6 +22,18 @@ To jeden dodatek rozwijany dla różnych motocykli i pośredników. Sprawdź na 
 - Potwierdzona obsługa modeli Yamaha wskazanych w [tabeli zgodności](#wybierz-motocykl).
 - Instalacja i działanie dodatku na pośredniku Carlinkit CPC200-CCPA / A15W.
 
+## Co nowego w 1.4-beta
+
+- Usprawniłem wybór telefonu po włączeniu zapłonu. Gdy lista sparowań jeszcze się ładuje, adapter ponawia odczyt i wraca do ustawionej kolejności priorytetów.
+- Dodałem aktualny kod parowania Bluetooth na ekranie Yamahy, żeby można było porównać go z kodem na telefonie przed potwierdzeniem. Ekran motocykla tylko wyświetla kod, a parowanie nadal potwierdza się na telefonie. Kod pojawia się po sekundzie i znika po zakończeniu próby.
+- Przebudowałem planszę Yamahy. Od pierwszej klatki pokazuje aktualny etap łączenia, odliczanie lub pasek aktywności, a w razie błędu także jego kod. Na planszy są dane adaptera i kod QR. Po zakończeniu projekcji wraca komunikat „Połącz smartfon”.
+- Przeorganizowałem zakładki panelu i dodałem dolną belkę z zapisem i cofnięciem zmian. Panel podpowiada reinstalację, gdy projekcja jest wyłączona, i pokazuje ekran ładowania aktualizatora.
+- Dodałem sprawdzanie wolnego miejsca we flashu przed aktualizacją przez Wi-Fi i możliwość przywrócenia poprzedniej wersji z RAM-u po błędzie zapisu.
+
+Nie jestem jeszcze w pełni zadowolony z tej wersji, ale udostępniam ją głównie po to, żeby można było sprawdzić, czy połączenie działa na zestawach, na których wcześniej sprawiało problemy. Dalej pracuję nad dwoma błędami: po uruchomieniu dźwięku w Android Auto zdarza się rozłączenie Bluetooth lub utrata transmisji danych, a czasem obraz zatrzymuje się na jednej klatce.
+
+[Pełna lista zmian i pliki wydania](https://github.com/jacob-overev/dextend-plugin/releases/tag/1.4-beta)
+
 <a id="wybierz-motocykl"></a>
 
 ## 🏍️ Zgodność motocykli

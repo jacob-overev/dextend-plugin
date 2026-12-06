@@ -22,6 +22,18 @@ Dextend is a single plugin designed for different motorcycles and adapters. Chec
 - Verified support for the Yamaha models listed in the [compatibility table](#wybierz-motocykl).
 - Plugin installation and operation on the Carlinkit CPC200-CCPA / A15W adapter.
 
+## What’s new in 1.4-beta
+
+- I improved phone selection at startup. If the pairing list is still loading, the adapter retries and then follows your saved priority order.
+- I added the current Bluetooth pairing code to the Yamaha display so you can compare it with the code on your phone before confirming. The motorcycle display shows the code, and you still confirm pairing on your phone. The code appears after one second and clears when the attempt ends.
+- I redesigned the Yamaha status screen. It shows live connection progress from the first frame, with a countdown or activity bar and an error code when needed. It also shows adapter details and a QR code. After projection ends, it returns to “Connect a phone.”
+- I reorganized the panel tabs and added a bottom bar for saving or undoing edits. The panel suggests reinstalling when projection is disabled and shows a loading screen for the updater.
+- I added a flash space check before Wi-Fi updates and the ability to restore the previous version from RAM after an installation error.
+
+I’m still not fully happy with this version, but I’m releasing it mainly so you can check whether it connects on setups that had trouble before. I’m still working on two issues: starting audio in Android Auto can drop Bluetooth or the data connection, and the picture sometimes freezes on a single frame.
+
+[Full release notes and downloads](https://github.com/jacob-overev/dextend-plugin/releases/tag/1.4-beta)
+
 <a id="wybierz-motocykl"></a>
 
 ## 🏍️ Motorcycle compatibility
