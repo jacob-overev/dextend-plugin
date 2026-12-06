@@ -21,7 +21,7 @@
       "path": "src/native/bluetooth-autoconnect.c",
       "origin": "dongle-sdl/bluetooth-autoconnect.c",
       "import_sha256": "2274b0d882f83c6a7b68b640e0e71581abae25dc0e40e26542a771eccbd44958",
-      "current_sha256": "ad09e1e2aaea5378745a250921ffd9064035bae8b75a3d05c1af3efe96ebf993"
+      "current_sha256": "d9d09bc4837fd10bb7b1ec66a5783a6e870a95c3b9ccf9bd12b4adb853409ed3"
     },
     {
       "path": "src/native/receiver-native.c",
@@ -81,7 +81,7 @@
       "path": "tests/test_bluetooth_autoconnect.py",
       "origin": "dongle-sdl/test_bluetooth_autoconnect.py",
       "import_sha256": "93d04ab5e8c02e20f12e7e282ea5c51b136df7ffd3a95eda0495946c6b00f7ce",
-      "current_sha256": "fd19cf1d705529409367453c8a516e4ab42a60fa4f4952526ed75ef453e0bf28"
+      "current_sha256": "fdd794e72682b07369631a4955be22c9fa670f907d74e8fcb831222067465fc0"
     },
     {
       "path": "tests/test_receiver_native.py",

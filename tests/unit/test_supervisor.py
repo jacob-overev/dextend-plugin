@@ -22,6 +22,31 @@ class SupervisorTests(HostCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.decode().splitlines()
 
+    def test_aap_recovery_waits_for_confirmed_absence_and_idle_radio(self):
+        for status, link, expected in [
+            (0, "Connections:", "0 0"),
+            (2, "Connections:", "0 0"),
+            (1, "Connections:", "2 1"),
+            (1, "Connections: ACL present", "2 0"),
+        ]:
+            with self.subTest(status=status, link=link):
+                output = self.invoke(
+                    'pid=42 now=100\n'
+                    'timeout() { case "$*" in *--aap-sdp) return "$probe_status";; *) echo "$radio_links";; esac; }\n'
+                    'probe_status=$1 radio_links=$2\n'
+                    'awk() { return 0; }\n'
+                    'readlink() { echo /usr/sbin/bluetoothDaemon; }\n'
+                    'pidof() { echo 42; }\n'
+                    'kill() { :; }\n'
+                    'verify_aap\n'
+                    'test "$aap_restarts" = 0\n'
+                    'now=105\n'
+                    'verify_aap\n'
+                    'echo "$aap_missing $aap_restarts"',
+                    str(status), link,
+                )
+                self.assertEqual(output, [expected])
+
     def test_usb_mode_from_vendor_product_interfaces_and_device_role(self):
         for vendor, pid, iface, sub, expected in [
                 ("05ac", "1234", "ff", "00", "carplay"),

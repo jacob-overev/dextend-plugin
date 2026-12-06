@@ -181,12 +181,56 @@ static int valid_peer(const char *peer)
             return 0;
     return 1;
 }
+/* Read the service-name attribute of the local SDP public browse group.
+ * Exit 1 only for a complete response without AAP. Incomplete responses retry. */
+static int aap_sdp(void)
+{
+    unsigned char request[] = {
+        0x06, 0, 1, 0, 13, 0x35, 3, 0x19, 0x10, 0x02, 0x0f, 0xff,
+        0x35, 3, 0x09, 0x01, 0x00, 0
+    };
+    static const char name[] = "Wireless Android Auto Protocol";
+    struct sockaddr_un addr = {.sun_family = AF_UNIX};
+    const char *path = getenv("YAMAHA_SDP_SOCKET");
+    if (!path)
+        path = "/var/run/sdp";
+    if (strlen(path) >= sizeof(addr.sun_path))
+        return 2;
+    strcpy(addr.sun_path, path);
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0)
+        return 2;
+    unsigned char header[5], data[4098];
+    int result = 2;
+    if (!connect(fd, (void *)&addr, sizeof(addr)) &&
+        !all(fd, request, sizeof(request), 1) &&
+        !all(fd, header, sizeof(header), 0) &&
+        header[0] == 7 && header[1] == 0 && header[2] == 1) {
+        size_t length = (size_t)header[3] * 256 + header[4];
+        if (length >= 5 && length <= sizeof(data) && !all(fd, data, length, 0) &&
+            (size_t)data[0] * 256 + data[1] == length - 3 && !data[length - 1]) {
+            /* The response contains only attribute 0x0100 (service name). */
+            result = 1;
+            for (size_t i = 2; i + sizeof(name) + 1 <= length - 1; i++) {
+                if (data[i] == 0x25 && data[i + 1] == sizeof(name) - 1 &&
+                    !memcmp(data + i + 2, name, sizeof(name) - 1)) {
+                    result = 0;
+                    break;
+                }
+            }
+        }
+    }
+    close(fd);
+    return result;
+}
 int main(int argc, char **argv)
 {
     unsigned char message[512];
     const unsigned char *call = autoconnect;
     size_t call_size = sizeof(autoconnect);
     const char *label = "AUTOCONNECT";
+    if (argc == 2 && !strcmp(argv[1], "--aap-sdp"))
+        return aap_sdp();
     if (argc == 2 && !strcmp(argv[1], "--listen")) {
         call_size = request(message, "Listen", NULL, NULL);
         call = message;

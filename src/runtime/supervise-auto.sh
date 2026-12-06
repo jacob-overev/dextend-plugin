@@ -362,6 +362,53 @@ card_read_radio_name() {
     (umask 077; printf '%s\n' "$label" >card-bluetooth-name.new &&
         mv -f card-bluetooth-name.new card-bluetooth-name)
 }
+verify_aap() {
+    [ -n "$pid" ] && [ "$now" -ge "$aap_due" ] || return 0
+    aap_due=$((now + 5))
+    if timeout 2 ./bluetooth-autoconnect --aap-sdp; then
+        [ "$aap_ready" = 1 ] || debug 'bluetooth_aap_ready'
+        aap_ready=1
+        aap_due=$((now + 120)) aap_missing=0 aap_restarts=0
+        return 0
+    else
+        [ "$?" = 1 ] || { aap_missing=0; return 0; }
+    fi
+    aap_ready=0 aap_missing=$((aap_missing + 1))
+    [ "$aap_missing" -ge 2 ] || return 0
+    if [ "$aap_restarts" -ge 2 ]; then
+        debug 'bluetooth_aap_unavailable'
+        aap_due=$((now + 60))
+        return 0
+    fi
+    # Leave an active or incoming session alone, including Wi-Fi handover.
+    [ -z "$peer$(usb_kind)" ] && [ "$was_ready" = 0 ] &&
+        [ "$(cat phone-state 2>/dev/null || :)" != ready ] &&
+        [ ! -e /tmp/rfcomm_AAP ] && [ ! -e /tmp/rfcomm_IAP2 ] &&
+        [ ! -f iap2-wifi-request ] && [ ! -f iap2-wifi-active ] &&
+        [ ! -f manual-pairing ] || return 0
+    for marker in pairing-until incoming-pair-until; do
+        if [ -f "$marker" ] && read -r until <"$marker" &&
+            [ "$now" -lt "$until" ] 2>/dev/null; then return 0; fi
+    done
+    # Recovery is only safe if the replacement will inherit our RAM override.
+    awk '$4 ~ /^\/yamaha-sdl\/android-mode-/ && $5 == "/etc/android_work_mode" {found=1}
+         END {exit !found}' /proc/self/mountinfo || return 0
+    case "$(readlink "/proc/$pid/exe" 2>/dev/null || :)" in
+        /usr/sbin/bluetoothDaemon) ;;
+        /tmp/bin/bluetoothDaemon) cmp -s /tmp/bin/bluetoothDaemon /usr/sbin/bluetoothDaemon || return 0 ;;
+        *) return 0 ;;
+    esac
+    links=$(timeout 2 hcitool con) || return 0
+    [ "$(printf '%s' "$links" | tr -d '[:space:]')" = Connections: ] &&
+        [ "$(pidof bluetoothDaemon 2>/dev/null || :)" = "$pid" ] || return 0
+    # The OEM process ignores TERM. The supervisor starts its replacement
+    # inside the auto runtime, which already binds AndroidWorkMode=1 in RAM.
+    if kill -KILL "$pid" 2>/dev/null; then
+        aap_restarts=$((aap_restarts + 1))
+        pid= next_listen=0 next_slot=$((now + 5))
+        debug 'bluetooth_aap_restart'
+    fi
+}
 prepare_bluetooth() {
     pid=$(pidof bluetoothDaemon 2>/dev/null || true)
     if [ -z "$pid" ]; then
@@ -371,6 +418,7 @@ prepare_bluetooth() {
         next_listen=0
     elif [ "$pid" != "$bt_pid" ]; then
         bt_pid=$pid
+        aap_due=$((now + 3)) aap_missing=0 aap_ready=0
         touch radio-eir-check
         next_listen=0
         card_name_attempts=0 card_name_due=0
@@ -442,6 +490,7 @@ discover_phones() {
 }
 allow_carplay pending
 card_name_attempts=0 card_name_due=0 idle_eir_due=0
+aap_due=0 aap_missing=0 aap_restarts=0 aap_ready=0
 rm -f card-state card-radio card-wired card-bluetooth-name
 while [ -f /etc/yamaha-sdl/enabled ]; do
     exec 8>&-
@@ -471,6 +520,7 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
         registry_changed=1
     fi
     if [ "$finding" = 1 ]; then
+        verify_aap
         discover_phones
     else
         aa_peer= cp_peer=
@@ -628,7 +678,8 @@ while [ -f /etc/yamaha-sdl/enabled ]; do
             if [ "$mode" != "$usb" ]; then select_mode "$usb" ''; fi
         elif [ -z "$usb" ] && [ -z "$peer" ]; then
             if [ "$mode" = aa-usb ]; then select_mode carplay ''; fi
-            if [ "$finding" = 1 ] && [ -n "$pid" ] && [ -n "$child" ] && [ "$pairing_busy" = 0 ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ]; then
+            if [ "$finding" = 1 ] && [ -n "$pid" ] && [ -n "$child" ] && [ "$pairing_busy" = 0 ] && [ -z "$incoming_cp$incoming_aa" ] && [ "$now" -ge "$next_slot" ] &&
+                [ "$aap_missing" -ne 1 ]; then
                 next_slot=$((now + 3))
                 start_slot
             fi

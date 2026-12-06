@@ -50,7 +50,7 @@ class PriorityCycle(unittest.TestCase):
             shutil.copy(self.policy, work)
             script(work / "debug-log.sh", 'debug() { echo "$*" >>/tmp/events; echo "$(cat /tmp/tick) $*" >>/tmp/timed; }')
             script(work / "restore-radio-eir.sh", 'echo "$(cat /tmp/tick) eir $*" >>/tmp/timed')
-            script(work / "bluetooth-autoconnect", 'echo "bt $*" >>/tmp/events')
+            script(work / "bluetooth-autoconnect", '[ "$1" != --aap-sdp ] || exit 0\necho "bt $*" >>/tmp/events')
             script(work / "receiver-native", 'echo $$ >/tmp/aa-pid; exec /bin/sleep 300')
             script(work / "supervise-phone.sh", "exec /bin/sleep 300")
             for name in ["hciconfig", "killall"]:

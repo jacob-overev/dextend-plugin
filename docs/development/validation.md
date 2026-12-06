@@ -12,6 +12,25 @@ Add a case under `tests/unit/` as `test_*.py`, a C program (`*.c`) or a panel te
 
 We run `sh tools/test.sh` from the repository root. The suite covers the protocol bridge, phone selection, recovery, installer transactions and driver ABI. Some installer tests need an external OEM fixture tree (`DEXTEND_OEM_TEST_ROOT`). When we report results, we list any skipped tests. For changes to packaging or rollback, we also [test the finished IMG](build.md).
 
+### Wireless Android Auto service recovery
+
+The 2026.07.31.1733 bench adapter started in OEM Android work mode 4 and did
+not advertise AAP in SDP. Starting the same OEM Bluetooth executable with
+mode 1 in RAM restored AAP, hands-free presentation, and Android Auto video.
+The 2025.02.25.1521 control already advertised AAP and projected video.
+
+The auto supervisor checks local SDP after a Bluetooth process change and
+periodically while idle. Two complete responses without AAP allow a bounded
+restart using the existing private mode-1 mount. An incomplete or unavailable
+response is retried. Pairing, an active link or projection defers recovery.
+The existing EIR and listener recovery runs on the replacement process.
+
+Validate the packaged build by cold-starting both OEM versions with the same
+Android phone. On 2026, check AAP registration and the first video frame after
+initial start and Bluetooth process loss. On 2025, check that the existing
+process is preserved. Also verify wireless CarPlay reconnects after a cold
+start and that an active session defers Bluetooth recovery.
+
 ### SDL client and host tests for 1.9-beta
 
 The build starts from local 1.8-beta commit `8b8e834`. The bridge tests exercise seven USB protocol versions (2, 3, 4 and 5.0–5.3), multipart registration, MTU-based H.264 fragmentation, HMI window changes and video refusal. Five passes included secondary-transport-only video, explicit HMI refusal, an incompatible video format and a conflicting size returned in the video start acknowledgement.
